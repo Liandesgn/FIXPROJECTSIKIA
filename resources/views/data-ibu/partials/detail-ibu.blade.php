@@ -159,34 +159,102 @@
             </dl>
         </div>
 
-        <div class="{{ $kartu }}">
-            <div class="{{ $kepala }}">
-                <div class="flex items-center gap-3">
-                    <span class="{{ $ikon }}"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11Z"/></svg></span>
-                    <h2 class="text-base font-bold text-[#542D3D]">Status Kehamilan</h2>
-                </div>
-            </div>
 
-            <div class="p-5">
-                <div class="mb-3">
-                    @include('data-ibu.partials.badge', ['status' => $ibu->status_kehamilan])
-                </div>
+<div class="{{ $kartu }}">
+    <div class="{{ $kepala }}">
+        <div class="flex items-center gap-3">
+            <span class="{{ $ikon }}">
+                <svg class="h-4 w-4" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor"
+                     stroke-width="1.8" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                          d="M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11Z"/>
+                </svg>
+            </span>
 
-                @if ($ibu->sedangHamil())
-                    <p class="text-sm text-slate-700">
-                        Usia kehamilan:
-                        <span class="font-semibold text-[#542D3D]">
-                            {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang.' minggu' : '0 minggu' }}
-                        </span>
-                    </p>
-                    <p class="mt-1 text-sm text-slate-700">
-                        HPL: <span class="font-semibold text-[#542D3D]">{{ $formatTanggal($ibu->hpl) }}</span>
-                    </p>
-                @else
-                    <p class="text-sm text-slate-600">Ibu saat ini tidak dalam status kehamilan.</p>
-                @endif
-            </div>
+            <h2 class="text-base font-bold text-[#542D3D]">
+                {{ $base === 'ibu' ? 'Status Risiko Kehamilan' : 'Status Kehamilan' }}
+            </h2>
         </div>
+    </div>
+
+    <div class="p-5">
+
+        @if ($base === 'ibu')
+            @php
+                $tingkatRisiko = $pemeriksaanIbuTerakhir?->tingkat_risiko;
+                $warnaRisiko = match (strtolower((string) $tingkatRisiko)) {
+                    'rendah' => 'bg-green-100 text-green-700',
+                    'sedang' => 'bg-yellow-100 text-yellow-700',
+                    'tinggi' => 'bg-red-100 text-red-700',
+                    default => 'bg-slate-100 text-slate-600',
+                };
+            @endphp
+
+            <div class="mb-4">
+                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $warnaRisiko }}">
+                    {{ $tingkatRisiko ? ucfirst($tingkatRisiko) : 'Belum diperiksa' }}
+                </span>
+            </div>
+
+            <div class="space-y-2 text-sm text-slate-700">
+                <div class="flex justify-between gap-3">
+                    <span>Skor risiko</span>
+                    <span class="font-semibold text-[#542D3D]">
+                        {{ $pemeriksaanIbuTerakhir?->skor_risiko ?? '-' }}
+                    </span>
+                </div>
+
+                <div class="flex justify-between gap-3">
+                    <span>Faktor risiko</span>
+                    <span class="text-right font-semibold text-[#542D3D]">
+                        {{ $pemeriksaanIbuTerakhir?->faktor_risiko ?: '-' }}
+                    </span>
+                </div>
+
+                <div class="flex justify-between gap-3">
+                    <span>Pemeriksaan Terakhir</span>
+                    <span class="font-semibold text-[#542D3D]">
+                        {{ $pemeriksaanIbuTerakhir?->tgl_pemeriksaan
+                            ? $formatTanggal($pemeriksaanIbuTerakhir->tgl_pemeriksaan)
+                            : '-' }}
+                    </span>
+                </div>
+            </div>
+
+        @else
+            <div class="mb-3">
+                @include('data-ibu.partials.badge', [
+                    'status' => $ibu->status_kehamilan
+                ])
+            </div>
+
+            @if ($ibu->sedangHamil())
+                <p class="text-sm text-slate-700">
+                    Usia kehamilan:
+                    <span class="font-semibold text-[#542D3D]">
+                        {{ $ibu->usia_kehamilan_sekarang !== null
+                            ? $ibu->usia_kehamilan_sekarang . ' minggu'
+                            : '0 minggu' }}
+                    </span>
+                </p>
+
+                <p class="mt-1 text-sm text-slate-700">
+                    HPL:
+                    <span class="font-semibold text-[#542D3D]">
+                        {{ $formatTanggal($ibu->hpl) }}
+                    </span>
+                </p>
+            @else
+                <p class="text-sm text-slate-600">
+                    Ibu saat ini tidak dalam status kehamilan.
+                </p>
+            @endif
+        @endif
+
+    </div>
+</div>
+
     </div>
 
     {{-- Data Anak --}}

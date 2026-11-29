@@ -121,7 +121,8 @@ private static function superAdmin(): array
                     self::link('Data Ibu', 'admin.data-ibu.index', 'admin.data-ibu.*'),
                     self::link('Data Anak', 'admin.data-anak.index', 'admin.data-anak.*'),
                     self::link('Data Posyandu', 'admin.data-posyandu.index', 'admin.data-posyandu.*'),
-                    self::link('Jadwal', 'admin.jadwal.index', 'admin.jadwal.*'),
+                    self::link('Kelola 
+                    Jadwal', 'admin.jadwal.index', 'admin.jadwal.*'),
                 ],
             ],
             [
@@ -157,7 +158,7 @@ private static function superAdmin(): array
                     self::link('Data Ibu', 'bidan.data-ibu.index', 'bidan.data-ibu.*'),
                     self::link('Data Anak', 'bidan.data-anak.index', 'bidan.data-anak.*'),
                     self::link(
-                        'Pemeriksaan',
+                        'Pemeriksaan Pasien',
                         'bidan.pemeriksaan-ibu.index'
                     ),
                     self::link(

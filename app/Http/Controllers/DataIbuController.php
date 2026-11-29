@@ -77,11 +77,20 @@ class DataIbuController extends Controller
      * Bidan dan Kader hanya dapat melihat Ibu di wilayah tugasnya.
      * Ibu hanya dapat melihat data miliknya sendiri.
      */
-    public function show(Request $request, Ibu $ibu): View
-    {
-        $user = $request->user();
+  
+public function show(Request $request, Ibu $ibu): View
+{
+    $user = $request->user();
 
-        // Periksa apakah data Ibu termasuk cakupan akses pengguna.
+    // Ibu hanya boleh melihat data miliknya sendiri.
+    if ($user->isOrangTua()) {
+        abort_unless(
+            (int) $ibu->user_id === (int) $user->id,
+            403,
+            'Akses ditolak.'
+        );
+    } else {
+        // Admin, Super Admin, Bidan, dan Kader mengikuti cakupan akses.
         abort_unless(
             Ibu::visibleTo($user)
                 ->whereKey($ibu->id)
@@ -89,36 +98,28 @@ class DataIbuController extends Controller
             403,
             'Akses ditolak.'
         );
-
-        // Pengguna dengan role Ibu hanya boleh melihat datanya sendiri.
-        if ($user->isOrangTua()) {
-            abort_unless(
-                (int) $ibu->user_id === (int) $user->id,
-                403,
-                'Akses ditolak.'
-            );
-        }
-
-        $ibu->load([
-            'user',
-            'wilayahKerja',
-            'anak',
-        ]);
-
-        $riwayatPemeriksaanIbu = PemeriksaanIbu::query()
-            ->where('ibu_id', $ibu->id)
-            ->orderByDesc('tgl_pemeriksaan')
-            ->get();
-
-        $pemeriksaanIbuTerakhir = $riwayatPemeriksaanIbu->first();
-
-        return view('data-ibu.show', [
-            'ibu' => $ibu,
-            'base' => $this->base($request),
-            'riwayatPemeriksaanIbu' => $riwayatPemeriksaanIbu,
-            'pemeriksaanIbuTerakhir' => $pemeriksaanIbuTerakhir,
-        ]);
     }
+
+    $ibu->load([
+        'user',
+        'wilayahKerja',
+        'anak',
+    ]);
+
+    $riwayatPemeriksaanIbu = PemeriksaanIbu::query()
+        ->where('ibu_id', $ibu->id)
+        ->orderByDesc('tgl_pemeriksaan')
+        ->get();
+
+    $pemeriksaanIbuTerakhir = $riwayatPemeriksaanIbu->first();
+
+    return view('data-ibu.show', [
+        'ibu' => $ibu,
+        'base' => $this->base($request),
+        'riwayatPemeriksaanIbu' => $riwayatPemeriksaanIbu,
+        'pemeriksaanIbuTerakhir' => $pemeriksaanIbuTerakhir,
+    ]);
+}
 
     /**
      * Menampilkan form edit data Ibu.
@@ -199,6 +200,7 @@ class DataIbuController extends Controller
 
             $ibu->update([
                 'wilayah_kerja_id' => $wilayah->id,
+                'alamat_lengkap' => $data['alamat_lengkap'] ?? null,
                 'nik' => $data['nik'],
                 'tempat_lahir' => $data['tempat_lahir'],
                 'tgl_lahir' => $data['tgl_lahir'],

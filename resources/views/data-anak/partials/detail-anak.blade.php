@@ -121,11 +121,33 @@
         ? $usiaAnak . ' bulan'
         : '-';
 
-    // Data pemeriksaan terakhir.
-    $statusTerakhir = $pemeriksaanTerakhir?->status_kesehatan;
-    $beratTerakhir = $pemeriksaanTerakhir?->berat_badan;
-    $tinggiTerakhir = $pemeriksaanTerakhir?->tinggi_badan;
-    $tanggalTerakhir = $pemeriksaanTerakhir?->kegiatan?->tanggal;
+// Data pemeriksaan terakhir.
+$statusTerakhir = $pemeriksaanTerakhir?->status_kesehatan;
+$beratTerakhir = $pemeriksaanTerakhir?->berat_badan;
+$tinggiTerakhir = $pemeriksaanTerakhir?->tinggi_badan;
+
+$tanggalTerakhir = $pemeriksaanTerakhir?->tgl_pemeriksaan
+    ?? $pemeriksaanTerakhir?->kegiatan?->tanggal;
+
+// Data status stunting untuk akun Ibu.
+$statusStunting = $pemeriksaanTerakhir?->status_stunting;
+$zScoreTbu = $pemeriksaanTerakhir?->z_score_tbu;
+
+$labelStunting = match ($statusStunting) {
+    'normal' => 'Normal',
+    'pendek' => 'Pendek',
+    'sangat_pendek' => 'Sangat Pendek',
+    default => $statusStunting
+        ? \Illuminate\Support\Str::headline($statusStunting)
+        : 'Belum ada status',
+};
+
+$warnaStunting = match ($statusStunting) {
+    'normal' => 'bg-green-100 text-green-700',
+    'pendek' => 'bg-yellow-100 text-yellow-700',
+    'sangat_pendek' => 'bg-red-100 text-red-700',
+    default => 'bg-gray-100 text-gray-600',
+};
 
     // Siapkan data grafik berat badan dan tinggi badan.
     $kolomGrafik = [
@@ -238,7 +260,11 @@
 
     // Data identitas ibu.
     $nikIbu = $ambil($ibu, ['nik']);
-    $tanggalLahirIbu = $ambil($ibu, ['tanggal_lahir']);
+
+    $tanggalLahirIbu = $ambil($ibu, [
+        'tanggal_lahir',
+        'tgl_lahir',
+    ]);
 
     $nomorHp = $ambil($ibu, [
         'nomor_hp',
@@ -335,44 +361,92 @@
                 </dl>
             </section>
 
-            {{-- Status Gizi --}}
-            <section class="{{ $kartu }} p-4 sm:p-5">
-                <div class="mb-4 flex items-center justify-between gap-2">
-                    <h2 class="{{ $judulBagian }}">
-                        Status Gizi
-                    </h2>
 
-                    <a
-                        href="{{ route($base . '.data-anak.detail-status', $anak) }}"
-                        class="inline-flex items-center rounded-lg border border-[#D9D9D9] bg-white px-3 py-2 text-xs font-semibold text-[#C9517E] transition hover:bg-[#FFF5F8]"
-                    >
-                        Lihat Detail Status
-                    </a>
-                </div>
+{{-- Status Gizi / Status Stunting --}}
+<section class="{{ $kartu }} p-4 sm:p-5">
 
-                <dl class="space-y-3">
-                    <div class="grid grid-cols-[130px_1fr] gap-3">
-                        <dt class="{{ $labelData }}">Berat Badan</dt>
-                        <dd class="{{ $nilaiData }}">
-                            {{ $angka($beratTerakhir) }}{{ $beratTerakhir !== null ? ' kg' : '' }}
-                        </dd>
-                    </div>
+    <div class="mb-4 flex items-center justify-between gap-2">
+        <h2 class="{{ $judulBagian }}">
+            {{ $base === 'ibu' ? 'Status Stunting' : 'Status Gizi' }}
+        </h2>
 
-                    <div class="grid grid-cols-[130px_1fr] gap-3">
-                        <dt class="{{ $labelData }}">Tinggi Badan</dt>
-                        <dd class="{{ $nilaiData }}">
-                            {{ $angka($tinggiTerakhir) }}{{ $tinggiTerakhir !== null ? ' cm' : '' }}
-                        </dd>
-                    </div>
+        <a
+            href="{{ route($base . '.data-anak.detail-status', $anak) }}"
+            class="inline-flex items-center rounded-lg border border-[#D9D9D9] bg-white px-3 py-2 text-xs font-semibold text-[#C9517E] transition hover:bg-[#FFF5F8]"
+        >
+            Lihat Detail Status
+        </a>
+    </div>
 
-                    <div class="grid grid-cols-[130px_1fr] gap-3">
-                        <dt class="{{ $labelData }}">Pengukuran Terakhir</dt>
-                        <dd class="{{ $nilaiData }}">
-                            {{ $formatTanggal($tanggalTerakhir) }}
-                        </dd>
-                    </div>
-                </dl>
-            </section>
+    @if ($base === 'ibu')
+        {{-- Tampilan khusus akun Ibu --}}
+        <dl class="space-y-4">
+
+            <div class="grid grid-cols-[130px_1fr] items-center gap-3">
+                <dt class="{{ $labelData }}">
+                    Status
+                </dt>
+
+                <dd>
+                    <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {{ $warnaStunting }}">
+                        {{ $labelStunting }}
+                    </span>
+                </dd>
+            </div>
+
+            <div class="grid grid-cols-[130px_1fr] gap-3">
+                <dt class="{{ $labelData }}">
+                    Z-score TBU
+                </dt>
+
+                <dd class="{{ $nilaiData }}">
+                    {{ $zScoreTbu !== null
+                        ? number_format((float) $zScoreTbu, 2, '.', '')
+                        : '-' }}
+                </dd>
+            </div>
+
+            <div class="grid grid-cols-[130px_1fr] gap-3">
+                <dt class="{{ $labelData }}">
+                    Pemeriksaan Terakhir
+                </dt>
+
+                <dd class="{{ $nilaiData }}">
+                    {{ $formatTanggal($tanggalTerakhir) }}
+                </dd>
+            </div>
+
+        </dl>
+    @else
+        {{-- Tampilan Bidan, Kader, dan Admin tetap seperti sebelumnya --}}
+        <dl class="space-y-3">
+
+            <div class="grid grid-cols-[130px_1fr] gap-3">
+                <dt class="{{ $labelData }}">Berat Badan</dt>
+                <dd class="{{ $nilaiData }}">
+                    {{ $angka($beratTerakhir) }}{{ $beratTerakhir !== null ? ' kg' : '' }}
+                </dd>
+            </div>
+
+            <div class="grid grid-cols-[130px_1fr] gap-3">
+                <dt class="{{ $labelData }}">Tinggi Badan</dt>
+                <dd class="{{ $nilaiData }}">
+                    {{ $angka($tinggiTerakhir) }}{{ $tinggiTerakhir !== null ? ' cm' : '' }}
+                </dd>
+            </div>
+
+            <div class="grid grid-cols-[130px_1fr] gap-3">
+                <dt class="{{ $labelData }}">Pengukuran Terakhir</dt>
+                <dd class="{{ $nilaiData }}">
+                    {{ $formatTanggal($tanggalTerakhir) }}
+                </dd>
+            </div>
+
+        </dl>
+    @endif
+
+</section>
+
         </div>
 
         {{-- Data Ibu --}}

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class LaporanPdfController extends Controller
 {
@@ -13,33 +14,46 @@ class LaporanPdfController extends Controller
         $laporanController = app(LaporanController::class);
         $data = $laporanController->buildData($request);
 
-        // Cek apakah laporan pada tab yang dipilih kosong.
         if ($data['kosong']) {
             return redirect()
                 ->route('superadmin.laporan.index', $request->query())
-                ->with('error', 'Belum ada data untuk laporan ini. Silakan pilih periode lain.');
+                ->with(
+                    'error',
+                    'Belum ada data untuk laporan ini. Silakan pilih periode atau Puskesmas lain.'
+                );
         }
 
         $tab = $data['tab'];
         $judul = $data['judulTab'][$tab];
 
         $dataPdf = match ($tab) {
-            'rekap-kesehatan' => $data['rekapWilayah'],
-            'kegiatan-posyandu' => $data['kegiatanPosyandu'],
+            'rekap-kesehatan' => $data['rekapPuskesmas'],
+            'laporan-kegiatan' => $data['kegiatanPosyandu'],
             'data-risiko' => $data['dataRisiko'],
-            'rekap-pemeriksaan' => $data['rekapPemeriksaan'],
+            'rekap-kegiatan' => $data['rekapKegiatan'],
+            default => collect(),
         };
+
+        $periodeLabel = $data['periode']
+            ? \Carbon\Carbon::createFromFormat(
+                'Y-m',
+                $data['periode']
+            )->translatedFormat('F Y')
+            : 'Semua Periode';
 
         $pdf = Pdf::loadView('superadmin.laporan.pdf', [
             'judul' => $judul,
-            'periode' => $data['periode'],
-            'namaWilayah' => $data['namaWilayah'],
+            'periode' => $periodeLabel,
+            'namaPuskesmas' => $data['namaPuskesmas'],
             'tab' => $tab,
             'data' => $dataPdf,
+            'ringkasan' => $data['ringkasan'],
         ])->setPaper('a4', 'landscape');
 
-        return $pdf->download(
-            'laporan-'.$tab.'-'.$data['periode'].'.pdf'
-        );
+        $namaFile = Str::slug(
+            'laporan-'.$tab.'-'.$data['namaPuskesmas'].'-'.$periodeLabel
+        ).'.pdf';
+
+        return $pdf->download($namaFile);
     }
 }

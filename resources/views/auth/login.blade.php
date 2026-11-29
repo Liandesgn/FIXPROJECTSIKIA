@@ -38,9 +38,9 @@
                 <div class="sikia-apung pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-white/10" style="animation-delay: -2s;"></div>
 
                 <div class="relative z-10 flex w-full max-w-sm flex-col items-center">
-                    {{-- Logo: simpan gambar di public/images/logo-si-kia.png --}}
+                    {{-- Logo: simpan gambar di public/images/logo-kia-new.png --}}
                     <div class="flex h-24 w-24 items-center justify-center overflow-hidden rounded-[1.75rem] bg-white p-3 shadow-xl ring-8 ring-white/20 sm:h-36 sm:w-36 sm:rounded-[2rem] sm:p-4 lg:h-44 lg:w-44">
-                        <img src="{{ asset('images/logo-si-kia.png') }}" alt="Logo SI-KIA" class="h-full w-full object-contain">
+                        <img src="{{ asset('images/logo-kia-new.png') }}" alt="Logo SI-KIA" class="h-full w-full object-contain">
                     </div>
 
                     <h1 class="mt-5 text-3xl font-bold tracking-wide sm:mt-6 sm:text-5xl">SI-KIA</h1>

@@ -198,19 +198,19 @@ class PemeriksaanIbuService
             $faktor[] = 'Kehamilan mencapai 42 minggu atau lebih';
         }
 
-        // Menentukan tingkat risiko.
-        if (
-            $risikoTinggiLangsung ||
-            $posttermBerat ||
-            $preeklamsia ||
-            $skor >= 12
-        ) {
-            $tingkatRisiko = 'tinggi';
-        } elseif ($skor === 2) {
-            $tingkatRisiko = 'rendah';
-        } else {
-            $tingkatRisiko = 'sedang';
-        }
+// Menentukan tingkat risiko.
+if (
+    $risikoTinggiLangsung ||
+    $posttermBerat ||
+    $preeklamsia ||
+    $skor >= 10
+) {
+    $tingkatRisiko = 'tinggi';
+} elseif ($skor === 2) {
+    $tingkatRisiko = 'rendah';
+} else {
+    $tingkatRisiko = 'sedang';
+}
 
         return [
             'skor_risiko' => $skor,
@@ -221,3 +221,4 @@ class PemeriksaanIbuService
         ];
     }
 }
+

@@ -207,14 +207,24 @@
                                 </td>
 
                                 <td class="px-4 py-3.5 text-center">
-                                    <a href="{{ route('bidan.data-posyandu.pemeriksaan.edit', [
-                                        'kegiatan' => $kegiatan->id,
-                                        'anak' => $p->anak_id,
-                                        'pemeriksaan' => $p->pemeriksaan_id,
-                                    ]) }}"
-                                       class="inline-flex items-center rounded-lg bg-[#C9517E] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#a93f67]">
-                                        Edit
-                                    </a>
+@if (!empty($p->pemeriksaan_id))
+    <a href="{{ route('bidan.data-posyandu.pemeriksaan.edit', [
+        'kegiatan' => $kegiatan->id,
+        'anak' => $p->anak_id,
+        'pemeriksaan' => $p->pemeriksaan_id,
+    ]) }}"
+       class="inline-flex items-center rounded-lg bg-[#C9517E] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#a93f67]">
+        Edit
+    </a>
+@else
+    <a href="{{ route('bidan.data-posyandu.pemeriksaan.create', [
+        'kegiatan' => $kegiatan->id,
+        'anak' => $p->anak_id,
+    ]) }}"
+       class="inline-flex items-center rounded-lg bg-[#C9517E] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#a93f67]">
+        Input
+    </a>
+@endif
                                 </td>
                             </tr>
                         @empty

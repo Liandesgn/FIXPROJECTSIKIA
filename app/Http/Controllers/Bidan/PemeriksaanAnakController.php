@@ -29,17 +29,31 @@ class PemeriksaanAnakController extends Controller
         Anak $anak,
         PemeriksaanPosyandu $pemeriksaan
     ): View {
-        $wilayahId = $request->user()
-            ->loadMissing('bidan')
-            ->bidan?->wilayah_kerja_id;
+$user = $request->user()->loadMissing('bidan');
 
-        abort_unless(
-            $wilayahId && (int) $kegiatan->id_wilayah === (int) $wilayahId,
-            403,
-            'Kegiatan berada di luar wilayah kerja Anda.'
-        );
+$wilayahId = $user->bidan?->wilayah_kerja_id;
 
-        $this->pastikanAnakDalamWilayah($anak, $wilayahId);
+$kelurahanDesaId = $wilayahId
+    ? DB::table('wilayah_kerja')
+        ->where('id', $wilayahId)
+        ->value('kelurahan_desa_id')
+    : null;
+
+abort_unless(
+    $kelurahanDesaId,
+    403,
+    'Wilayah kerja Bidan belum tersedia.'
+);
+
+$this->pastikanKegiatanDalamWilayah(
+    $kegiatan,
+    (int) $kelurahanDesaId
+);
+
+$this->pastikanAnakDalamWilayah(
+    $anak,
+    (int) $kelurahanDesaId
+);
 
         abort_unless(
             (int) $pemeriksaan->anak_id === (int) $anak->id
@@ -105,16 +119,31 @@ class PemeriksaanAnakController extends Controller
         Anak $anak,
         PemeriksaanPosyandu $pemeriksaan
     ) {
-        $user = $request->user()->loadMissing('bidan');
-        $wilayahId = $user->bidan?->wilayah_kerja_id;
+       $user = $request->user()->loadMissing('bidan');
 
-        abort_unless(
-            $wilayahId && (int) $kegiatan->id_wilayah === (int) $wilayahId,
-            403,
-            'Kegiatan berada di luar wilayah kerja Anda.'
-        );
+$wilayahId = $user->bidan?->wilayah_kerja_id;
 
-        $this->pastikanAnakDalamWilayah($anak, $wilayahId);
+$kelurahanDesaId = $wilayahId
+    ? DB::table('wilayah_kerja')
+        ->where('id', $wilayahId)
+        ->value('kelurahan_desa_id')
+    : null;
+
+abort_unless(
+    $kelurahanDesaId,
+    403,
+    'Wilayah kerja Bidan belum tersedia.'
+);
+
+$this->pastikanKegiatanDalamWilayah(
+    $kegiatan,
+    (int) $kelurahanDesaId
+);
+
+$this->pastikanAnakDalamWilayah(
+    $anak,
+    (int) $kelurahanDesaId
+);
 
         abort_unless(
             (int) $pemeriksaan->anak_id === (int) $anak->id
@@ -258,9 +287,9 @@ class PemeriksaanAnakController extends Controller
             }
         });
 
-        return redirect()
-            ->route('bidan.data-posyandu.show', $kegiatan->id)
-            ->with('success', 'Pemeriksaan anak berhasil diperbarui.');
+     return redirect()
+    ->route('bidan.data-posyandu.index')
+    ->with('success', 'Pemeriksaan anak berhasil diperbarui.');
     }
 
   private function jadwalImunisasiTersedia(
@@ -397,20 +426,51 @@ private function jadwalVitaminTersedia(
 }
 
 
-    private function pastikanAnakDalamWilayah(
-        Anak $anak,
-        int $wilayahId
-    ): void {
-        $terdaftar = DB::table('anak as a')
-            ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
-            ->where('a.id', $anak->id)
-            ->where('i.wilayah_kerja_id', $wilayahId)
-            ->exists();
+/**
+ * Memastikan kegiatan Posyandu berada di kelurahan/desa
+ * wilayah kerja Bidan berdasarkan RW kegiatan.
+ */
+private function pastikanKegiatanDalamWilayah(
+    KegiatanPosyandu $kegiatan,
+    int $kelurahanDesaId
+): void {
+    $terdaftar = DB::table('kegiatan_posyandu as kp')
+        ->join('rw as r', 'r.id', '=', 'kp.rw_id')
+        ->where('kp.id', $kegiatan->getKey())
+        ->where('r.kelurahan_desa_id', $kelurahanDesaId)
+        ->exists();
 
-        abort_unless(
-            $terdaftar,
-            403,
-            'Anak berada di luar wilayah kerja Anda.'
-        );
-    }
+    abort_unless(
+        $terdaftar,
+        403,
+        'Kegiatan berada di luar wilayah kerja Anda.'
+    );
+}
+
+/**
+ * Memastikan anak terdaftar melalui Ibu yang tinggal
+ * di kelurahan/desa wilayah kerja Bidan.
+ */
+private function pastikanAnakDalamWilayah(
+    Anak $anak,
+    int $kelurahanDesaId
+): void {
+    $terdaftar = DB::table('anak as a')
+        ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
+        ->join(
+            'wilayah_kerja as wk',
+            'wk.id',
+            '=',
+            'i.wilayah_kerja_id'
+        )
+        ->where('a.id', $anak->getKey())
+        ->where('wk.kelurahan_desa_id', $kelurahanDesaId)
+        ->exists();
+
+    abort_unless(
+        $terdaftar,
+        403,
+        'Anak berada di luar wilayah kerja Anda.'
+    );
+}
 }

@@ -538,9 +538,15 @@ $this->pastikanKegiatanDalamWilayah($request, $kegiatan);
         ]);
     });
 
+  if ($base === 'bidan') {
     return redirect()
-        ->route($base . '.data-posyandu.show', $kegiatan->id)
+        ->route('bidan.data-posyandu.index')
         ->with('success', 'Pemeriksaan anak berhasil disimpan.');
+}
+
+return redirect()
+    ->route($base . '.data-posyandu.index', $kegiatan->id)
+    ->with('success', 'Pemeriksaan anak berhasil disimpan.');
 }
 
 /**
@@ -764,10 +770,11 @@ $this->pastikanKegiatanDalamWilayah($request, $kegiatan);
         ]);
     }
 
-    /**
+
+/**
  * Memastikan kegiatan berada dalam cakupan wilayah pengguna.
- * Kader menggunakan cakupan kelurahan/desa.
- * Bidan tetap menggunakan wilayah kerja yang ditugaskan.
+ * Kader dan Bidan menggunakan cakupan kelurahan/desa.
+ * Admin tetap menggunakan pemeriksaan wilayah kerja sebelumnya.
  */
 private function pastikanKegiatanDalamWilayah(
     Request $request,
@@ -775,6 +782,7 @@ private function pastikanKegiatanDalamWilayah(
 ): void {
     $base = $this->base($request);
 
+    // Kader: seluruh RW dalam kelurahan/desa wilayah kerjanya.
     if ($base === 'kader') {
         $kader = $request->user()
             ->loadMissing('kader.wilayahKerja')
@@ -797,6 +805,30 @@ private function pastikanKegiatanDalamWilayah(
         return;
     }
 
+    // Bidan: seluruh RW dalam kelurahan/desa wilayah kerjanya.
+    if ($base === 'bidan') {
+        $bidan = $request->user()
+            ->loadMissing('bidan.wilayahKerja')
+            ->bidan;
+
+        $kelurahanDesaId = $bidan?->wilayahKerja?->kelurahan_desa_id;
+
+        $kegiatan->loadMissing('rw');
+
+        $kelurahanKegiatanId = $kegiatan->rw?->kelurahan_desa_id;
+
+        abort_unless(
+            $kelurahanDesaId
+            && $kelurahanKegiatanId
+            && (int) $kelurahanDesaId === (int) $kelurahanKegiatanId,
+            403,
+            'Kegiatan berada di luar wilayah kerja.'
+        );
+
+        return;
+    }
+
+    // Admin: pertahankan aturan sebelumnya.
     $wilayahId = $this->wilayahId($request);
 
     abort_unless(
@@ -807,10 +839,12 @@ private function pastikanKegiatanDalamWilayah(
     );
 }
 
+
+
 /**
  * Memastikan anak berasal dari wilayah yang boleh diakses pengguna.
- * Kader menggunakan cakupan kelurahan/desa.
- * Bidan tetap menggunakan wilayah kerja yang ditugaskan.
+ * Kader dan Bidan menggunakan cakupan kelurahan/desa.
+ * Admin tetap menggunakan wilayah kerja yang ditugaskan sebelumnya.
  */
 private function pastikanAnakDalamWilayah(
     Request $request,
@@ -823,6 +857,7 @@ private function pastikanAnakDalamWilayah(
         ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
         ->where('a.id', $anak->id);
 
+    // Kader: seluruh RW dalam kelurahan/desa.
     if ($base === 'kader') {
         $kader = $request->user()
             ->loadMissing('kader.wilayahKerja')
@@ -836,6 +871,23 @@ private function pastikanAnakDalamWilayah(
                 ->where('wk.kelurahan_desa_id', $kelurahanDesaId)
                 ->exists()
             : false;
+
+    // Bidan: seluruh RW dalam kelurahan/desa.
+    } elseif ($base === 'bidan') {
+        $bidan = $request->user()
+            ->loadMissing('bidan.wilayahKerja')
+            ->bidan;
+
+        $kelurahanDesaId = $bidan?->wilayahKerja?->kelurahan_desa_id;
+
+        $terdaftar = $kelurahanDesaId
+            ? $query
+                ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
+                ->where('wk.kelurahan_desa_id', $kelurahanDesaId)
+                ->exists()
+            : false;
+
+    // Admin: pertahankan aturan sebelumnya.
     } else {
         $terdaftar = $wilayahId
             ? $query
@@ -851,27 +903,28 @@ private function pastikanAnakDalamWilayah(
     );
 }
 
-    /**
-     * Kader hanya boleh mengubah pemeriksaan yang dicatat olehnya.
-     * Bidan dapat mengubah pemeriksaan dalam wilayah kerjanya.
-     */
-    private function pastikanBolehMengubahPemeriksaan(
-        Request $request,
-        PemeriksaanPosyandu $pemeriksaan,
-        string $base
-    ): void {
-        if ($base === 'kader') {
-            $kaderId = $request->user()
-                ->loadMissing('kader')
-                ->kader?->id;
 
-            abort_unless(
-                $kaderId
-                && (int) $pemeriksaan->kader_id === (int) $kaderId,
-                403
-            );
-        }
+
+/**
+ * Kader dan Bidan boleh mengubah pemeriksaan
+ * selama pemeriksaan berada dalam wilayah kerja masing-masing.
+ */
+private function pastikanBolehMengubahPemeriksaan(
+    Request $request,
+    PemeriksaanPosyandu $pemeriksaan,
+    string $base
+): void {
+    // Pemeriksaan wilayah dan kepemilikan data
+    // sudah divalidasi melalui:
+    // pastikanKegiatanDalamWilayah()
+    // pastikanAnakDalamWilayah()
+    // serta pencocokan anak_id dan kegiatan_posyandu_id.
+    
+    if (! in_array($base, ['kader', 'bidan'], true)) {
+        abort(403);
     }
+}
+
 
     private function base(Request $request): string
     {

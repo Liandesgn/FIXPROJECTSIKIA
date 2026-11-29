@@ -285,7 +285,7 @@
 
             <a href="{{ $dashboardUrl }}" class="flex items-center gap-2.5">
                 <span class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-[#FCE7F0] p-1">
-                    <img src="{{ asset('images/logo-si-kia.png') }}" alt="" class="h-full w-full object-contain">
+                    <img src="{{ asset('images/logo-kia-new.png') }}" alt="" class="h-full w-full object-contain">
                 </span>
                 <span class="text-lg font-bold tracking-wide text-[#C9517E]">SI-KIA</span>
             </a>

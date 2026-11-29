@@ -32,8 +32,8 @@
             'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6l4 4v12a2 2 0 0 1-2 2',
         ],
         [
-            'label' => 'Jumlah Pasien Perlu Perhatian',
-            'value' => $stats['perlu_perhatian'] ?? 0,
+            'label' => 'Jumlah Ibu Risiko Tinggi',
+            'value' => $stats['ibu_risiko_tinggi'] ?? 0,
             'icon' => 'M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Zm4 9.5a2 2 0 0 0 4 0',
         ],
         [
@@ -146,7 +146,7 @@
                             </span>
                             <div class="min-w-0">
                                 <p class="text-sm font-bold text-[#542D3D]">
-                                    Pasien perlu perhatian: {{ $notifikasi->ibu?->user?->name ?? 'Nama ibu tidak tersedia' }}
+                                    Ibu Risiko Tinggi: {{ $notifikasi->ibu?->user?->name ?? 'Nama ibu tidak tersedia' }}
                                 </p>
                                 <p class="mt-0.5 text-xs text-slate-600">
                                     {{ $notifikasi->tgl_pemeriksaan?->format('d/m/Y') ?? '-' }}

@@ -154,28 +154,41 @@ public function store(AnakRequest $request): RedirectResponse
 }
 
    
+
 public function show(Request $request, Anak $anak): View
 {
     $user = $request->user();
 
-    // Pastikan anak termasuk dalam cakupan akses pengguna.
-    // Admin, Bidan, dan Kader dibatasi berdasarkan wilayah.
-    // Ibu hanya dapat melihat anak miliknya sendiri.
-    abort_unless(
-        Anak::visibleTo($user)
+    // Ibu hanya boleh membuka detail anak yang terhubung dengannya.
+    if ($user->isOrangTua()) {
+        $anakMilikIbu = Anak::query()
             ->whereKey($anak->id)
-            ->exists(),
-        403,
-        'Akses ditolak.'
-    );
+            ->whereHas('ibu', function ($query) use ($user) {
+                $query->where('user_id', $user->id);
+            })
+            ->exists();
 
-    // Ambil data anak dan ibu yang terhubung.
+        abort_unless(
+            $anakMilikIbu,
+            403,
+            'Akses ditolak. Anak bukan milik akun Anda.'
+        );
+    } else {
+        // Admin, Super Admin, Bidan, dan Kader mengikuti cakupan akses.
+        abort_unless(
+            Anak::visibleTo($user)
+                ->whereKey($anak->id)
+                ->exists(),
+            403,
+            'Akses ditolak.'
+        );
+    }
+
     $anak->load([
         'ibu.user',
         'ibu.wilayahKerja',
     ]);
 
-    // Ambil seluruh riwayat pemeriksaan anak.
     $riwayatPemeriksaan = PemeriksaanPosyandu::query()
         ->with('kegiatan')
         ->where('anak_id', $anak->id)
@@ -186,7 +199,6 @@ public function show(Request $request, Anak $anak): View
         })
         ->values();
 
-    // Pemeriksaan terakhir.
     $pemeriksaanTerakhir = $riwayatPemeriksaan->last();
 
     return view('data-anak.show', [
@@ -198,23 +210,37 @@ public function show(Request $request, Anak $anak): View
 }
 
 
+
 public function detailStatus(Request $request, Anak $anak): View
 {
     $user = $request->user();
 
-    // Pastikan anak termasuk dalam cakupan akses pengguna.
-    abort_unless(
-        Anak::visibleTo($user)
+    // Ibu hanya boleh melihat status anak miliknya sendiri.
+    if ($user->isOrangTua()) {
+        $anakMilikIbu = Anak::query()
             ->whereKey($anak->id)
-            ->exists(),
-        403,
-        'Akses ditolak.'
-    );
+            ->whereHas('ibu', function ($query) use ($user) {
+                $query->where('user_id', $user->id);
+            })
+            ->exists();
 
-    // Ambil data anak.
+        abort_unless(
+            $anakMilikIbu,
+            403,
+            'Akses ditolak. Anak bukan milik akun Anda.'
+        );
+    } else {
+        abort_unless(
+            Anak::visibleTo($user)
+                ->whereKey($anak->id)
+                ->exists(),
+            403,
+            'Akses ditolak.'
+        );
+    }
+
     $anak->load('ibu.user');
 
-    // Ambil pemeriksaan terakhir berdasarkan tanggal kegiatan Posyandu.
     $pemeriksaanTerakhir = PemeriksaanPosyandu::query()
         ->with('kegiatan')
         ->where('anak_id', $anak->id)
@@ -231,6 +257,7 @@ public function detailStatus(Request $request, Anak $anak): View
         'pemeriksaan' => $pemeriksaanTerakhir,
     ]);
 }
+
 
 
 

@@ -9,7 +9,7 @@
     <title>@yield('title', 'Masuk') — SI-KIA</title>
 
     {{-- Favicon SI-KIA --}}
-    <link rel="icon" type="image/png" href="{{ asset('Images/logo-si-kia.png') }}?v=5">
+    <link rel="icon" type="image/png" href="{{ asset('Images/logo-kia-new.png') }}?v=5">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

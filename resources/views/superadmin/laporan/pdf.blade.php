@@ -3,7 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <title>{{ $judul }}</title>
+
     <style>
+        @page {
+            margin: 25px;
+        }
+
         body {
             font-family: DejaVu Sans, sans-serif;
             font-size: 10px;
@@ -15,12 +20,13 @@
             margin-bottom: 5px;
             color: #C9517E;
             letter-spacing: 1px;
+            font-size: 17px;
         }
 
         h3 {
-            margin: 18px 0 6px;
+            margin: 20px 0 8px;
             color: #542D3D;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         p {
@@ -32,17 +38,21 @@
         table {
             width: 100%;
             border-collapse: collapse;
+            margin-bottom: 12px;
         }
 
-        th, td {
+        th,
+        td {
             border: 1px solid #E99AB7;
-            padding: 7px;
+            padding: 8px;
+            vertical-align: middle;
         }
 
         th {
             background: #FCE7F0;
             color: #542D3D;
             text-align: center;
+            font-weight: bold;
         }
 
         tbody tr:nth-child(even) td {
@@ -52,147 +62,293 @@
         td.center {
             text-align: center;
         }
+
+        td.bold {
+            font-weight: bold;
+            color: #542D3D;
+        }
+
+        .ringkasan {
+            width: 100%;
+            margin-bottom: 18px;
+        }
+
+        .ringkasan td {
+            width: 25%;
+            text-align: center;
+            background: #FFF8FA;
+        }
+
+        .ringkasan .label {
+            display: block;
+            color: #542D3D;
+            font-size: 9px;
+            margin-bottom: 6px;
+        }
+
+        .ringkasan .angka {
+            display: block;
+            color: #C9517E;
+            font-size: 19px;
+            font-weight: bold;
+        }
+
+        .info {
+            margin-bottom: 18px;
+            padding: 9px;
+            border: 1px solid #E99AB7;
+            background: #FFF8FA;
+            color: #542D3D;
+            text-align: left;
+        }
     </style>
 </head>
+
 <body>
+
     <h2>LAPORAN {{ strtoupper($judul) }}</h2>
-    <p>Periode: {{ $periode }} | Wilayah: {{ $namaWilayah }}</p>
 
-    {{-- 1. REKAP KESEHATAN: ringkasan + tabel per wilayah --}}
+    <p>
+        Periode: {{ $periode }}
+        |
+        Puskesmas: {{ $namaPuskesmas }}
+    </p>
+
+    {{-- 1. REKAP KESEHATAN --}}
     @if ($tab === 'rekap-kesehatan')
-        @php
-            $baris = collect($data);
 
-            // Bila controller tidak mengirim $ringkasan, hitung dari baris data per wilayah
-            $ringkasan = $ringkasan ?? [
-                'ibu_hamil'       => $baris->sum('ibu_hamil'),
-                'anak'            => $baris->sum('anak'),
-                'perlu_perhatian' => $baris->sum(fn ($r) => $r->risiko ?? $r->perlu_perhatian ?? 0),
-            ];
-        @endphp
-
-        <table>
-            <thead>
-                <tr>
-                    <th>Ibu Hamil</th>
-                    <th>Anak Terdaftar</th>
-                    <th>Perlu Perhatian</th>
-                </tr>
-            </thead>
+        <table class="ringkasan">
             <tbody>
                 <tr>
-                    <td class="center">{{ $ringkasan['ibu_hamil'] }}</td>
-                    <td class="center">{{ $ringkasan['anak'] }}</td>
-                    <td class="center">{{ $ringkasan['perlu_perhatian'] }}</td>
+                    <td>
+                        <span class="label">Ibu Hamil</span>
+                        <span class="angka">
+                            {{ number_format($ringkasan['ibu_hamil'] ?? 0) }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <span class="label">Anak</span>
+                        <span class="angka">
+                            {{ number_format($ringkasan['anak'] ?? 0) }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <span class="label">Ibu Risiko Tinggi</span>
+                        <span class="angka">
+                            {{ number_format($ringkasan['ibu_risiko_tinggi'] ?? 0) }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <span class="label">Anak Stunting</span>
+                        <span class="angka">
+                            {{ isset($ringkasan['anak_stunting'])
+                                ? number_format($ringkasan['anak_stunting'])
+                                : '—' }}
+                        </span>
+                    </td>
                 </tr>
             </tbody>
         </table>
 
-        <h3>Rekap Per Wilayah</h3>
+        <h3>Rekap per Puskesmas</h3>
+
         <table>
             <thead>
                 <tr>
-                    <th>Wilayah</th><th>Ibu Hamil</th><th>Anak</th>
-                    <th>Diperiksa</th><th>Perlu Perhatian</th><th>Persentase</th>
+                    <th>Puskesmas</th>
+                    <th>Ibu Hamil</th>
+                    <th>Anak</th>
+                    <th>Risiko Rendah</th>
+                    <th>Risiko Sedang</th>
+                    <th>Risiko Tinggi</th>
+                    <th>Stunting</th>
                 </tr>
             </thead>
+
             <tbody>
                 @forelse ($data as $item)
                     <tr>
-                        <td>{{ $item->wilayah ?? $item->nama_wilayah ?? '-' }}</td>
-                        <td class="center">{{ $item->ibu_hamil ?? 0 }}</td>
-                        <td class="center">{{ $item->anak ?? 0 }}</td>
-                        <td class="center">{{ $item->diperiksa ?? 0 }}</td>
-                        <td class="center">{{ $item->risiko ?? $item->perlu_perhatian ?? 0 }}</td>
-                        <td class="center">{{ $item->persentase ?? 0 }}%</td>
+                        <td class="bold">
+                            {{ $item->nama_puskesmas }}
+                        </td>
+
+                        <td class="center">
+                            {{ number_format($item->ibu_hamil) }}
+                        </td>
+
+                        <td class="center">
+                            {{ number_format($item->anak) }}
+                        </td>
+
+                        <td class="center">
+                            {{ number_format($item->risiko_rendah) }}
+                        </td>
+
+                        <td class="center">
+                            {{ number_format($item->risiko_sedang) }}
+                        </td>
+
+                        <td class="center">
+                            {{ number_format($item->risiko_tinggi) }}
+                        </td>
+
+                        <td class="center">
+                            {{ $item->anak_stunting !== null
+                                ? number_format($item->anak_stunting)
+                                : '—' }}
+                        </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="center">Belum ada data.</td></tr>
+                    <tr>
+                        <td colspan="7" class="center">
+                            Belum ada data.
+                        </td>
+                    </tr>
                 @endforelse
             </tbody>
         </table>
 
-    {{-- 2. KEGIATAN POSYANDU --}}
-    @elseif ($tab === 'kegiatan-posyandu')
+    {{-- 2. LAPORAN KEGIATAN --}}
+    @elseif ($tab === 'laporan-kegiatan')
+
         <table>
             <thead>
                 <tr>
-                    <th>No</th><th>Tanggal</th><th>Wilayah</th><th>Jenis Kegiatan</th>
-                    <th>Lokasi</th><th>Anak Diperiksa</th>
+                    <th>Tanggal</th>
+                    <th>Jenis Kegiatan</th>
+                    <th>Puskesmas</th>
+                    <th>Posyandu</th>
+                    <th>Lokasi</th>
+                    <th>Anak Diperiksa</th>
                 </tr>
             </thead>
+
             <tbody>
                 @forelse ($data as $item)
                     <tr>
-                        <td class="center">{{ $loop->iteration }}</td>
-                        <td>{{ $item->tanggal?->format('d/m/Y') ?? '-' }}</td>
-                        <td>{{ $item->wilayah?->nama_wilayah ?? '-' }}</td>
+                        <td class="center">
+                            {{ $item->tanggal
+                                ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y')
+                                : '-' }}
+                        </td>
+
                         <td>{{ $item->jenis_kegiatan ?? '-' }}</td>
+
+                        <td>{{ $item->nama_puskesmas ?? '-' }}</td>
+
+                        <td>{{ $item->nama_posyandu ?? '-' }}</td>
+
                         <td>{{ $item->lokasi ?? '-' }}</td>
-                        <td class="center">{{ $item->pemeriksaan_count ?? $item->anak_diperiksa ?? 0 }}</td>
+
+                        <td class="center">
+                            {{ number_format($item->pemeriksaan_count ?? 0) }}
+                        </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="center">Belum ada data.</td></tr>
+                    <tr>
+                        <td colspan="6" class="center">
+                            Belum ada data kegiatan.
+                        </td>
+                    </tr>
                 @endforelse
             </tbody>
         </table>
 
     {{-- 3. DATA RISIKO --}}
     @elseif ($tab === 'data-risiko')
+
         <table>
             <thead>
                 <tr>
-                    <th>No</th><th>Nama</th><th>Jenis</th><th>Wilayah</th>
-                    <th>Pemeriksaan Terakhir</th><th>Indikator</th><th>Penanda</th>
+                    <th>Nama</th>
+                    <th>Jenis</th>
+                    <th>Puskesmas</th>
+                    <th>Kelurahan/Desa</th>
+                    <th>Risiko</th>
+                    <th>Stunting</th>
+                    <th>Pemeriksaan Terakhir</th>
                 </tr>
             </thead>
+
             <tbody>
                 @forelse ($data as $item)
-                    @php
-                        $penanda = $item->penanda ?? null;
-                        $penanda = $penanda instanceof \Illuminate\Support\Collection
-                            ? $penanda->all()
-                            : \Illuminate\Support\Arr::wrap($penanda);
-                    @endphp
                     <tr>
-                        <td class="center">{{ $loop->iteration }}</td>
-                        <td>{{ $item->nama }}</td>
+                        <td class="bold">
+                            {{ $item->nama }}
+                        </td>
+
                         <td>{{ $item->jenis }}</td>
-                        <td>{{ $item->wilayah }}</td>
-                        <td>{{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}</td>
-                        <td>{{ $item->indikator }}</td>
-                        <td>{{ implode(', ', array_filter($penanda)) ?: '-' }}</td>
+
+                        <td>{{ $item->nama_puskesmas }}</td>
+
+                        <td>{{ $item->kelurahan_desa }}</td>
+
+                        <td>{{ $item->risiko }}</td>
+
+                        <td>{{ $item->stunting }}</td>
+
+                        <td class="center">
+                            {{ $item->tanggal
+                                ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y')
+                                : '-' }}
+                        </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="center">Belum ada data.</td></tr>
+                    <tr>
+                        <td colspan="7" class="center">
+                            Belum ada data risiko.
+                        </td>
+                    </tr>
                 @endforelse
             </tbody>
         </table>
 
-    {{-- 4. REKAP PEMERIKSAAN --}}
-    @elseif ($tab === 'rekap-pemeriksaan')
+    {{-- 4. REKAP KEGIATAN --}}
+    @elseif ($tab === 'rekap-kegiatan')
+
         <table>
             <thead>
                 <tr>
-                    <th>Bulan</th><th>Pemeriksaan Ibu Hamil</th>
-                    <th>Pemeriksaan Anak</th><th>Kegiatan Posyandu</th>
-                    <th>Total Pemeriksaan</th>
+                    <th>Bulan</th>
+                    <th>Pemeriksaan Ibu Hamil</th>
+                    <th>Pemeriksaan Anak</th>
+                    <th>Kegiatan Posyandu</th>
                 </tr>
             </thead>
+
             <tbody>
                 @forelse ($data as $item)
                     <tr>
-                        <td>{{ $item->bulan }}</td>
-                        <td class="center">{{ $item->ibu ?? $item->pemeriksaan_ibu ?? 0 }}</td>
-                        <td class="center">{{ $item->anak ?? $item->pemeriksaan_anak ?? 0 }}</td>
-                        <td class="center">{{ $item->kegiatan ?? $item->kegiatan_posyandu ?? 0 }}</td>
-                        <td class="center">{{ $item->total ?? 0 }}</td>
+                        <td class="bold">
+                            {{ $item->bulan }}
+                        </td>
+
+                        <td class="center">
+                            {{ number_format($item->pemeriksaan_ibu) }}
+                        </td>
+
+                        <td class="center">
+                            {{ number_format($item->pemeriksaan_anak) }}
+                        </td>
+
+                        <td class="center">
+                            {{ number_format($item->kegiatan_posyandu) }}
+                        </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5" class="center">Belum ada data.</td></tr>
+                    <tr>
+                        <td colspan="4" class="center">
+                            Belum ada rekap kegiatan.
+                        </td>
+                    </tr>
                 @endforelse
             </tbody>
         </table>
+
     @endif
+
 </body>
 </html>

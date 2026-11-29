@@ -159,6 +159,27 @@
                     ])
                 </div>
 
+                {{-- Alamat Lengkap --}}
+                <div class="sm:col-span-2">
+                    <label for="alamat_lengkap" class="{{ $labelClass }}">
+                        Alamat Lengkap
+                        <span class="text-[#C9517E]">*</span>
+                    </label>
+
+                    <textarea
+                        id="alamat_lengkap"
+                        name="alamat_lengkap"
+                        rows="3"
+                        maxlength="1000"
+                        placeholder="Contoh: Jl. Melati No. 10, Gang 2, dekat balai desa"
+                        class="{{ $fieldClass }}"
+                    >{{ old('alamat_lengkap', $ibu->alamat_lengkap) }}</textarea>
+
+                    @error('alamat_lengkap')
+                        <p class="{{ $errorClass }}">{{ $message }}</p>
+                    @enderror
+                </div>
+
                 <div>
                     <label for="status_kehamilan" class="{{ $labelClass }}">Status Kehamilan <span class="text-[#C9517E]">*</span></label>
                     <select id="status_kehamilan" name="status_kehamilan" class="{{ $fieldClass }}">

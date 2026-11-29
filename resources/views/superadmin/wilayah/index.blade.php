@@ -143,28 +143,27 @@
                             $namaPus = $pus?->nama_puskesmas ?? '-';
 
                         
-                            // Nama Kelurahan / Desa tanpa awalan ganda
-                            $jenis = strtolower(trim($desa?->jenis ?? ''));
+// Nama Kelurahan / Desa tanpa awalan ganda
+$jenis = strtolower(trim($desa?->jenis ?? ''));
 
-                            $awalan = match ($jenis) {
-                                'kelurahan' => 'Kelurahan',
-                                'desa' => 'Desa',
-                                default => '',
-                            };
+$awalan = match ($jenis) {
+    'kelurahan' => 'Kelurahan',
+    'desa' => 'Desa',
+    default => ucfirst($jenis),
+};
 
-                            $namaDasarDesa = trim($desa?->nama_kelurahan_desa ?? '');
+$namaDasarDesa = trim($desa?->nama_kelurahan_desa ?? '');
 
-                            // Hapus awalan jika nama dari database sudah memilikinya
-                            $namaDasarDesa = preg_replace(
-                                '/^(kelurahan|desa)\s+/i',
-                                '',
-                                $namaDasarDesa
-                            );
+// Hapus awalan jika nama dari database sudah memilikinya
+$namaDasarDesa = preg_replace(
+    '/^(kelurahan|desa)\s+/i',
+    '',
+    $namaDasarDesa
+);
 
-                            $namaDesa = $desa
-                                ? trim($awalan . ' ' . $namaDasarDesa)
-                                : '-';
-
+$namaDesa = $desa
+    ? trim($awalan . ' ' . $namaDasarDesa)
+    : '-';
                             // RW
                             $namaRw = $rw?->nomor_rw
                                 ? 'RW ' . $rw->nomor_rw

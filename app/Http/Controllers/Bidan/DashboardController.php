@@ -26,7 +26,7 @@ class DashboardController extends Controller
             'ibu_hamil' => 0,
             'anak' => 0,
             'pemeriksaan_hari_ini' => 0,
-            'perlu_perhatian' => 0,
+            'ibu_risiko_tinggi' => 0,
             'kegiatan_posyandu' => 0,
             'konsultasi_menunggu' => 0,
         ];
@@ -70,13 +70,15 @@ class DashboardController extends Controller
                 })
                 ->count();
 
-            // Jumlah pemeriksaan ibu yang perlu perhatian.
-            $stats['ibu_perlu_perhatian'] = PemeriksaanIbu::query()
-                ->whereIn('tingkat_risiko', ['sedang', 'tinggi'])
+            // Jumlah ibu dengan hasil pemeriksaan terakhir berisiko tinggi.
+            $stats['ibu_risiko_tinggi'] = PemeriksaanIbu::query()
+                ->terakhirPerIbu()
+                ->where('tingkat_risiko', 'tinggi')
                 ->whereHas('ibu', function ($query) use ($wilayahId) {
                     $query->where('wilayah_kerja_id', $wilayahId);
                 })
-                ->count();
+                ->distinct()
+                ->count('ibu_id');
 
             // Jumlah seluruh kegiatan Posyandu di wilayah Bidan.
             $stats['kegiatan_posyandu'] = KegiatanPosyandu::query()
@@ -96,16 +98,19 @@ class DashboardController extends Controller
                 ->limit(5)
                 ->get();
 
-        // Notifikasi pemeriksaan ibu dengan risiko sedang atau tinggi.
-        $notifikasiTerbaru = PemeriksaanIbu::query()
-            ->with(['ibu.user'])
-            ->whereIn('tingkat_risiko', ['sedang', 'tinggi'])
-            ->whereHas('ibu', function ($query) use ($wilayahId) {
-                $query->where('wilayah_kerja_id', $wilayahId);
-            })
-            ->orderByDesc('tgl_pemeriksaan')
-            ->limit(5)
-            ->get();
+            // Notifikasi hanya untuk ibu dengan risiko tinggi.
+            // Mengambil pemeriksaan terakhir setiap ibu agar tidak
+            // menampilkan pemeriksaan lama yang sudah berubah status.
+            $notifikasiTerbaru = PemeriksaanIbu::query()
+                ->terakhirPerIbu()
+                ->with(['ibu.user'])
+                ->where('tingkat_risiko', 'tinggi')
+                ->whereHas('ibu', function ($query) use ($wilayahId) {
+                    $query->where('wilayah_kerja_id', $wilayahId);
+                })
+                ->orderByDesc('tgl_pemeriksaan')
+                ->limit(5)
+                ->get();
         }
 
         return view('bidan.dashboard', [
