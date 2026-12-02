@@ -31,7 +31,7 @@
     {{-- Kartu ringkasan --}}
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
         @foreach ($kartu as [$label, $nilai, $ikon])
-            <div class="flex items-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm">
+            <div class="flex items-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none">
                 <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E]">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $ikon }}"/></svg>
                 </div>
@@ -54,13 +54,13 @@
                     <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
                     <input id="searchInput" type="search" name="search" value="{{ request('search') }}" autocomplete="off"
                            placeholder="Cari Posyandu"
-                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                 </div>
 
                 <div class="sm:w-56">
                     <label for="filterPeriode" class="sr-only">Filter periode</label>
                     <select id="filterPeriode" name="periode" onchange="this.form.submit()"
-                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                         <option value="">Semua Periode</option>
                         @foreach ($periodes as $p)
                             <option value="{{ $p }}" @selected(request('periode') === $p)>
@@ -112,7 +112,7 @@
 
                             <td class="whitespace-nowrap px-3 py-3.5 text-center sm:px-4">
                                 <a href="{{ route($base . '.data-posyandu.show', $k) }}"
-                                   class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg border-2 border-[#E99AB7] bg-white px-3 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
+                                   class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#C9517E] px-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
                                     Detail
                                 </a>
                             </td>

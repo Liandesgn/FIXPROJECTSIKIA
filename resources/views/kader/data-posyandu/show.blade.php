@@ -6,24 +6,6 @@
 @php
     use Carbon\Carbon;
 
-    $sudahDiperiksa = $pemeriksaan->filter(
-        fn ($anak) => !empty($anak->pemeriksaan_id)
-    )->count();
-
-    $belumDiperiksa = $pemeriksaan->count() - $sudahDiperiksa;
-
-    $statusOptions = $pemeriksaan
-        ->filter(fn ($anak) => !empty($anak->pemeriksaan_id))
-        ->pluck('status_stunting')
-        ->filter()
-        ->unique()
-        ->sort()
-        ->values();
-
-    if ($belumDiperiksa > 0) {
-        $statusOptions->push('Belum diperiksa');
-    }
-
     $periodeOptions = $pemeriksaan
         ->filter(fn ($anak) => !empty($anak->tgl_pemeriksaan))
         ->map(fn ($anak) => Carbon::parse($anak->tgl_pemeriksaan)->format('Y-m'))
@@ -31,8 +13,40 @@
         ->sort()
         ->values();
 
-    $pilihClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
-    $btnAksi    = 'inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs font-bold shadow-sm transition focus:outline-none focus:ring-4';
+    $pilihClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+    $btnAksi    = 'inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs font-bold shadow-sm transition focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40';
+
+    // Pilihan status (sesuai tabel status stunting)
+    $opsiStatus = [
+        'belum'         => 'Belum Diperiksa',
+        'normal'        => 'Normal',
+        'waspada'       => 'Normal (Waspada)',
+        'pendek'        => 'Pendek (Stunting)',
+        'sangat_pendek' => 'Sangat Pendek (Stunting Berat)',
+    ];
+
+    // Samakan penulisan status dari server menjadi satu kunci
+    $kunciStatus = function ($s) {
+        $t = strtolower(str_replace('_', ' ', (string) $s));
+
+        return match (true) {
+            $t === '' => '',
+            str_contains($t, 'belum') => 'belum',
+            str_contains($t, 'sangat') => 'sangat_pendek',
+            str_contains($t, 'waspada') => 'waspada',
+            str_contains($t, 'pendek') => 'pendek',
+            str_contains($t, 'normal') => 'normal',
+            default => $t,
+        };
+    };
+
+    $infoStatus = [
+        'belum'         => ['Belum Diperiksa', 'bg-slate-100 text-slate-600'],
+        'normal'        => ['Normal', 'bg-green-100 text-green-700'],
+        'waspada'       => ['Normal (Waspada)', 'bg-yellow-100 text-yellow-700'],
+        'pendek'        => ['Pendek (Stunting)', 'bg-orange-100 text-orange-700'],
+        'sangat_pendek' => ['Sangat Pendek (Stunting Berat)', 'bg-red-100 text-red-700'],
+    ];
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -44,7 +58,7 @@
     </div>
 
     {{-- Informasi kegiatan --}}
-    <div class="rounded-2xl border border-[#F1D5E0] bg-white px-5 py-4 shadow-sm">
+    <div class="rounded-2xl border border-[#F1D5E0] bg-white px-5 py-4 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="text-base font-bold text-[#542D3D]">
@@ -77,16 +91,16 @@
                     <label for="cariAnak" class="sr-only">Cari nama atau NIK</label>
                     <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
                     <input type="text" id="cariAnak" autocomplete="off" placeholder="Cari nama / NIK"
-                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                 </div>
 
-                <div class="lg:w-48">
+                <div class="lg:w-64">
                     <label for="filterStatus" class="sr-only">Filter status</label>
                     <select id="filterStatus" class="{{ $pilihClass }}">
                         <option value="">Semua Status</option>
 
-                        @foreach ($statusOptions as $status)
-                            <option value="{{ strtolower($status) }}">{{ $status }}</option>
+                        @foreach ($opsiStatus as $kunci => $label)
+                            <option value="{{ $kunci }}">{{ $label }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -140,17 +154,10 @@
 
                             $sudah = !empty($anak->pemeriksaan_id);
 
-                            $statusText = $sudah
-                                ? ($anak->status_stunting ?? 'Belum ada hasil')
-                                : 'Belum diperiksa';
+                            $kunci = $sudah ? $kunciStatus($anak->status_stunting) : 'belum';
 
-                            $statusLower = strtolower($statusText);
-
-                            $statusClass = str_contains($statusLower, 'normal')
-                                ? 'bg-green-100 text-green-700'
-                                : (str_contains($statusLower, 'stunting') || str_contains($statusLower, 'pendek')
-                                    ? 'bg-red-100 text-red-700'
-                                    : 'bg-slate-100 text-slate-600');
+                            [$labelStatus, $statusClass] = $infoStatus[$kunci]
+                                ?? [($anak->status_stunting ?: 'Belum ada hasil'), 'bg-slate-100 text-slate-600'];
 
                             $periode = !empty($anak->tgl_pemeriksaan)
                                 ? Carbon::parse($anak->tgl_pemeriksaan)->format('Y-m')
@@ -159,7 +166,7 @@
 
                         <tr class="baris-anak transition hover:bg-[#FCE7F0]/50"
                             data-cari="{{ strtolower(($anak->nama_anak ?? '') . ' ' . ($anak->nik_anak ?? '')) }}"
-                            data-status="{{ strtolower($statusText) }}"
+                            data-status="{{ $kunci }}"
                             data-periode="{{ $periode }}">
 
                             <td class="whitespace-nowrap px-3 py-3.5 text-sm font-semibold text-slate-700 sm:px-4">
@@ -189,7 +196,7 @@
 
                             <td class="whitespace-nowrap px-3 py-3.5 text-center sm:px-4">
                                 <span class="inline-flex min-w-[5rem] justify-center rounded-full px-3 py-1 text-xs font-bold {{ $statusClass }}">
-                                    {{ $statusText }}
+                                    {{ $labelStatus }}
                                 </span>
                             </td>
 
@@ -198,7 +205,7 @@
 
                                     {{-- Detail --}}
                                     <a href="{{ route($routePrefix . '.data-anak.show', $anak->anak_id) }}"
-                                       class="{{ $btnAksi }} border-2 border-[#E99AB7] bg-white text-[#C9517E] hover:bg-[#FCE7F0] focus:ring-[#E99AB7]/30">
+                                       class="{{ $btnAksi }} bg-[#C9517E] text-white hover:bg-[#B7436D]">
                                         Detail
                                     </a>
 
@@ -210,7 +217,7 @@
                                                 'anak' => $anak->anak_id,
                                                 'pemeriksaan' => $anak->pemeriksaan_id,
                                             ]) }}"
-                                           class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8] focus:ring-[#E99AB7]/40">
+                                           class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
                                             Edit
                                         </a>
 
@@ -221,7 +228,7 @@
                                                 'kegiatan' => $kegiatan->id,
                                                 'anak' => $anak->anak_id,
                                             ]) }}"
-                                           class="{{ $btnAksi }} bg-[#C9517E] text-white hover:bg-[#B7436D] focus:ring-[#E99AB7]/40">
+                                           class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
                                             Input
                                         </a>
 

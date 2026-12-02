@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Kelola Wilayah Kerja')
@@ -13,11 +12,15 @@
         $pg->appends(request()->query());
     }
 
-    // Filter Puskesmas hanya tampil bila controller mengirim daftar puskesmas
-    $daftarPuskesmas = collect($puskesmasList ?? $puskesmas ?? []);
-    $sedangMencari   = request()->hasAny(['search', 'puskesmas_id']);
+    // Filter Puskesmas: satu pilihan per puskesmas (tidak dobel)
+    $daftarPuskesmas = collect($puskesmasList ?? $puskesmas ?? [])
+        ->filter()
+        ->unique('id')
+        ->sortBy('nama_puskesmas')
+        ->values();
 
-    // Relasi aman: gunakan relasi yang sudah dimuat atau ambil dari model
+    $sedangMencari = request()->hasAny(['search', 'puskesmas_id']);
+
     $relasi = function ($model, string $nama) {
         if ($model->relationLoaded($nama)) {
             return $model->getRelation($nama);
@@ -33,9 +36,8 @@
 
     {{-- Judul --}}
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
-            Kelola Wilayah
-        </h1>
+        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Kelola Wilayah</h1>
+        <p class="mt-1 text-sm font-medium text-slate-700">Kelola Wilayah</p>
     </div>
 
     {{-- Ringkasan + tombol Tambah --}}
@@ -62,7 +64,7 @@
     {{-- Daftar --}}
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
-        {{-- Pencarian (+ filter puskesmas) --}}
+        {{-- Pencarian + filter puskesmas --}}
         <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
             <form method="GET" action="{{ url()->current() }}" class="flex flex-col gap-3 sm:flex-row">
                 <div class="relative flex-1">
@@ -73,24 +75,18 @@
                         <path stroke-linecap="round" d="m20 20-3.5-3.5"/>
                     </svg>
 
-                    <input id="searchInput"
-                           type="search"
-                           name="search"
-                           value="{{ request('search') }}"
-                           autocomplete="off"
+                    <input id="searchInput" type="search" name="search" value="{{ request('search') }}" autocomplete="off"
                            placeholder="Cari nama wilayah / kelurahan / kecamatan"
-                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                 </div>
 
                 @if ($daftarPuskesmas->isNotEmpty())
                     <div class="sm:w-60">
                         <label for="filterPuskesmas" class="sr-only">Filter puskesmas</label>
 
-                        <select id="filterPuskesmas"
-                                name="puskesmas_id"
-                                onchange="this.form.submit()"
-                                class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
-                            <option value="">Puskesmas</option>
+                        <select id="filterPuskesmas" name="puskesmas_id" onchange="this.form.submit()"
+                                class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                            <option value="">Semua puskesmas</option>
 
                             @foreach ($daftarPuskesmas as $p)
                                 <option value="{{ $p->id }}" @selected((string) request('puskesmas_id') === (string) $p->id)>
@@ -117,8 +113,7 @@
                         <th class="whitespace-nowrap px-3 py-3 sm:px-4">Kecamatan</th>
                         <th class="hidden whitespace-nowrap px-4 py-3 md:table-cell">Puskesmas</th>
                         <th class="hidden whitespace-nowrap px-4 py-3 md:table-cell">Kelurahan / Desa</th>
-                        <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">RW</th>
-                        <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Jumlah RT</th>
+                        <th class="whitespace-nowrap px-3 py-3 sm:px-4">RW / RT</th>
                         <th class="whitespace-nowrap px-3 py-3 text-center sm:px-4">Aksi</th>
                     </tr>
                 </thead>
@@ -133,52 +128,42 @@
 
                             // Kecamatan
                             $kolomKec = $wilayah->getAttribute('kecamatan');
-
-                            $namaKec = $kec?->nama_kecamatan
-                                ?? (is_string($kolomKec) && $kolomKec !== ''
-                                    ? $kolomKec
-                                    : '-');
+                            $namaKec  = $kec?->nama_kecamatan
+                                ?? (is_string($kolomKec) && $kolomKec !== '' ? $kolomKec : '-');
 
                             // Puskesmas
                             $namaPus = $pus?->nama_puskesmas ?? '-';
 
-                        
-// Nama Kelurahan / Desa tanpa awalan ganda
-$jenis = strtolower(trim($desa?->jenis ?? ''));
+                            // Kelurahan / Desa tanpa awalan ganda
+                            $jenis  = strtolower(trim($desa?->jenis ?? ''));
+                            $awalan = match ($jenis) {
+                                'kelurahan' => 'Kelurahan',
+                                'desa' => 'Desa',
+                                default => ucfirst($jenis),
+                            };
 
-$awalan = match ($jenis) {
-    'kelurahan' => 'Kelurahan',
-    'desa' => 'Desa',
-    default => ucfirst($jenis),
-};
+                            $namaDasarDesa = preg_replace('/^(kelurahan|desa)\s+/i', '', trim($desa?->nama_kelurahan_desa ?? ''));
+                            $namaDesa      = $desa ? trim($awalan . ' ' . $namaDasarDesa) : '-';
 
-$namaDasarDesa = trim($desa?->nama_kelurahan_desa ?? '');
+                            // RW dan seluruh RT di dalamnya
+                            $namaRw = $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : '-';
 
-// Hapus awalan jika nama dari database sudah memilikinya
-$namaDasarDesa = preg_replace(
-    '/^(kelurahan|desa)\s+/i',
-    '',
-    $namaDasarDesa
-);
-
-$namaDesa = $desa
-    ? trim($awalan . ' ' . $namaDasarDesa)
-    : '-';
-                            // RW
-                            $namaRw = $rw?->nomor_rw
-                                ? 'RW ' . $rw->nomor_rw
-                                : '-';
-
-                            // Hitung seluruh RT yang berada di dalam RW
-                            $jumlahRt = $rw
+                            $daftarRt = $rw
                                 ? \Illuminate\Support\Facades\DB::table('rt')
                                     ->where('rw_id', $rw->id)
-                                    ->count()
-                                : 0;
+                                    ->pluck('nomor_rt')
+                                    ->sort(fn ($a, $b) => strnatcmp((string) $a, (string) $b))
+                                    ->values()
+                                : collect();
 
-                            $namaRt = $jumlahRt . ' RT';
+                            $jumlahRt = $daftarRt->count();
 
-                            // Label konfirmasi hapus
+                            $rentangRt = match (true) {
+                                $jumlahRt === 0 => 'Belum ada RT',
+                                $jumlahRt === 1 => 'RT ' . $daftarRt->first(),
+                                default => 'RT ' . $daftarRt->first() . ' – ' . $daftarRt->last() . ' · ' . $jumlahRt . ' RT',
+                            };
+
                             $labelHapus = trim($namaDesa . ' ' . $namaRw);
                         @endphp
 
@@ -188,37 +173,20 @@ $namaDesa = $desa
                             </td>
 
                             <td class="px-3 py-3.5 sm:px-4">
-                                <p class="break-words text-sm font-bold text-[#542D3D]">
-                                    {{ $namaKec }}
-                                </p>
-
-                                <p class="text-xs text-slate-700 md:hidden">
-                                    {{ $namaPus }}
-                                </p>
-
-                                <p class="text-xs text-slate-700 md:hidden">
-                                    {{ $namaDesa }}
-                                </p>
-
-                                <p class="text-xs font-semibold text-slate-700 lg:hidden">
-                                    {{ $namaRw }} · {{ $namaRt }}
-                                </p>
+                                <p class="break-words text-sm font-bold text-[#542D3D]">{{ $namaKec }}</p>
+                                <p class="text-xs text-slate-700 md:hidden">{{ $namaPus }}</p>
+                                <p class="text-xs text-slate-700 md:hidden">{{ $namaDesa }}</p>
                             </td>
 
-                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 md:table-cell">
-                                {{ $namaPus }}
-                            </td>
+                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 md:table-cell">{{ $namaPus }}</td>
+                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 md:table-cell">{{ $namaDesa }}</td>
 
-                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 md:table-cell">
-                                {{ $namaDesa }}
-                            </td>
-
-                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 lg:table-cell">
-                                {{ $namaRw }}
-                            </td>
-
-                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 lg:table-cell">
-                                {{ $namaRt }}
+                            {{-- RW dengan RT di dalamnya --}}
+                            <td class="px-3 py-3.5 sm:px-4">
+                                <p class="whitespace-nowrap text-sm font-bold text-[#542D3D]">{{ $namaRw }}</p>
+                                <span class="mt-1 inline-flex whitespace-nowrap rounded-full bg-[#FCE7F0] px-2.5 py-0.5 text-xs font-semibold text-[#542D3D]">
+                                    {{ $rentangRt }}
+                                </span>
                             </td>
 
                             <td class="whitespace-nowrap px-3 py-3.5 sm:px-4">
@@ -228,14 +196,12 @@ $namaDesa = $desa
                                         Edit
                                     </a>
 
-                                    <form action="{{ route('superadmin.wilayah-kerja.destroy', $wilayah) }}"
-                                          method="POST"
-                                          class="m-0"
+                                    <form action="{{ route('superadmin.wilayah-kerja.destroy', $wilayah) }}" method="POST" class="m-0"
                                           data-confirm-delete
                                           data-name="{{ $labelHapus }}"
                                           data-title="Apakah akan menghapus wilayah {{ $labelHapus }}?"
                                           data-text="Data Wilayah akan dihapus secara permanen dan tidak dapat dipulihkan. Lanjutkan?"
-                                          data-confirm-text="Hapus">
+                                          data-confirm-text="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
 
@@ -249,7 +215,7 @@ $namaDesa = $desa
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-5 py-12 text-center">
+                            <td colspan="6" class="px-5 py-12 text-center">
                                 <p class="font-bold text-[#542D3D]">
                                     {{ $sedangMencari ? 'Data tidak ditemukan.' : 'Belum ada data wilayah.' }}
                                 </p>
@@ -280,50 +246,29 @@ $namaDesa = $desa
                             @if ($pg->onFirstPage())
                                 <span class="{{ $btnOff }}" aria-disabled="true">‹</span>
                             @else
-                                <a href="{{ $pg->previousPageUrl() }}"
-                                   aria-label="Halaman sebelumnya"
-                                   class="{{ $btn }} text-lg text-[#C9517E]">
-                                    ‹
-                                </a>
+                                <a href="{{ $pg->previousPageUrl() }}" aria-label="Halaman sebelumnya" class="{{ $btn }} text-lg text-[#C9517E]">‹</a>
                             @endif
 
                             @if ($awal > 1)
                                 <a href="{{ $pg->url(1) }}" class="{{ $btn }}">1</a>
-
-                                @if ($awal > 2)
-                                    <span class="px-1 text-slate-400">…</span>
-                                @endif
+                                @if ($awal > 2) <span class="px-1 text-slate-400">…</span> @endif
                             @endif
 
                             @for ($i = $awal; $i <= $akhir; $i++)
                                 @if ($i === $pg->currentPage())
-                                    <span aria-current="page"
-                                          class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-[#C9517E] px-2 text-sm font-bold text-white shadow-sm">
-                                        {{ $i }}
-                                    </span>
+                                    <span aria-current="page" class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-[#C9517E] px-2 text-sm font-bold text-white shadow-sm">{{ $i }}</span>
                                 @else
-                                    <a href="{{ $pg->url($i) }}" class="{{ $btn }}">
-                                        {{ $i }}
-                                    </a>
+                                    <a href="{{ $pg->url($i) }}" class="{{ $btn }}">{{ $i }}</a>
                                 @endif
                             @endfor
 
                             @if ($akhir < $pg->lastPage())
-                                @if ($akhir < $pg->lastPage() - 1)
-                                    <span class="px-1 text-slate-400">…</span>
-                                @endif
-
-                                <a href="{{ $pg->url($pg->lastPage()) }}" class="{{ $btn }}">
-                                    {{ $pg->lastPage() }}
-                                </a>
+                                @if ($akhir < $pg->lastPage() - 1) <span class="px-1 text-slate-400">…</span> @endif
+                                <a href="{{ $pg->url($pg->lastPage()) }}" class="{{ $btn }}">{{ $pg->lastPage() }}</a>
                             @endif
 
                             @if ($pg->hasMorePages())
-                                <a href="{{ $pg->nextPageUrl() }}"
-                                   aria-label="Halaman berikutnya"
-                                   class="{{ $btn }} text-lg text-[#C9517E]">
-                                    ›
-                                </a>
+                                <a href="{{ $pg->nextPageUrl() }}" aria-label="Halaman berikutnya" class="{{ $btn }} text-lg text-[#C9517E]">›</a>
                             @else
                                 <span class="{{ $btnOff }}" aria-disabled="true">›</span>
                             @endif
@@ -331,9 +276,7 @@ $namaDesa = $desa
                     @endif
                 </nav>
             @else
-                <p class="text-xs font-medium text-slate-600">
-                    Total {{ $total }} data
-                </p>
+                <p class="text-xs font-medium text-slate-600">Total {{ $total }} data</p>
             @endif
         </div>
     </div>

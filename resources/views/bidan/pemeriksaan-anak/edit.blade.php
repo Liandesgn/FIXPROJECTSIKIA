@@ -6,6 +6,7 @@
 @php
     $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
     $errorFieldClass = 'mt-1.5 w-full rounded-xl border border-red-400 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-red-500 focus:ring-4 focus:ring-red-200';
+    $lockedClass = 'mt-1.5 w-full cursor-not-allowed rounded-xl border border-[#F1D5E0] bg-slate-100 px-3.5 py-2.5 text-sm font-semibold text-slate-700 outline-none';
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
 
@@ -18,28 +19,21 @@
     {{-- Judul --}}
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
-            Edit Pemeriksaan {{ $anak->nama_anak }}
+            Edit Pemeriksaan Posyandu
         </h1>
         <p class="mt-1 text-sm font-medium text-slate-700">Posyandu / Edit</p>
     </div>
 
-    {{-- Ringkasan error --}}
+    {{-- Pesan validasi (satu baris, sesuai wireframe) --}}
     @if ($errors->any())
-        <div class="flex gap-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-            <svg class="mt-0.5 h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-            <div>
-                <p class="font-semibold">Data belum valid. Mohon perbaiki isian yang ditandai.</p>
-                <ul class="mt-1.5 list-inside list-disc space-y-0.5 font-medium">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
+        <div class="flex items-center gap-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert">
+            <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Data belum valid. Mohon perbaiki isian yang ditandai.
         </div>
     @endif
 
     {{-- Form utama --}}
-    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
         <form action="{{ route('bidan.data-posyandu.pemeriksaan.update', [
                     'kegiatan' => $kegiatan->id,
                     'anak' => $anak->id,
@@ -66,9 +60,9 @@
 
                 <div>
                     <label for="tgl_pemeriksaan" class="{{ $labelClass }}">Tanggal Pemeriksaan</label>
-                    <input type="date" id="tgl_pemeriksaan" name="tgl_pemeriksaan"
+                    <input type="date" id="tgl_pemeriksaan" name="tgl_pemeriksaan" readonly
                            value="{{ old('tgl_pemeriksaan', $pemeriksaan->tgl_pemeriksaan?->format('Y-m-d')) }}"
-                           required class="{{ $field('tgl_pemeriksaan') }}">
+                           class="{{ $lockedClass }}">
                     @error('tgl_pemeriksaan')
                         <p class="{{ $errorClass }}">{{ $message }}</p>
                     @enderror
@@ -143,7 +137,7 @@
             {{-- Tombol aksi --}}
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
                 <a href="{{ route('bidan.data-posyandu.index') }}"
-                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">
+                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 sm:w-auto">
                     Batal
                 </a>
                 <button type="submit"

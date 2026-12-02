@@ -4,8 +4,8 @@
 
 @section('content')
 @php
-    $kartu      = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm';
-    $pilihClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+    $kartu      = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none';
+    $pilihClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
 
     $daftarBulan = [
         1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
@@ -14,6 +14,11 @@
     ];
 
     $sedangMencari = filled($cari) || filled($rwRt) || filled($bulan);
+
+    // Jadwal terbaru di atas, yang lama di bawah
+    $jadwalMendatang = collect($jadwalMendatang ?? [])
+        ->sortByDesc(fn ($j) => ($j->tanggal?->format('Y-m-d') ?? '') . ' ' . ($j->waktu ?? ''))
+        ->values();
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -37,7 +42,7 @@
                 <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
                 <input type="text" id="cari" name="cari" value="{{ $cari }}" autocomplete="off"
                        placeholder="Cari nama atau lokasi Posyandu"
-                       class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                       class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
             </div>
 
             {{-- Filter RW/RT --}}

@@ -20,6 +20,34 @@
     $colSearch = $readOnly ? 'md:col-span-5' : 'md:col-span-6';
     $colStatus = $readOnly ? 'md:col-span-3' : 'md:col-span-4';
     $colBtn    = $readOnly ? 'md:col-span-1' : 'md:col-span-2';
+
+    // Nama desa/kelurahan tanpa awalan ganda
+    $formatNamaWilayah = function ($kelurahanDesa) {
+        if (! $kelurahanDesa) {
+            return null;
+        }
+
+        $jenis = ucfirst(strtolower($kelurahanDesa->jenis ?? 'Desa'));
+        $nama  = preg_replace('/^(?:(?:Desa|Kelurahan)\s*)+/i', '', trim($kelurahanDesa->nama_kelurahan_desa ?? ''));
+
+        return trim($jenis . ' ' . $nama);
+    };
+
+    // Nama Puskesmas tanpa awalan ganda
+    $formatNamaPuskesmas = function ($nama) {
+        $nama = preg_replace('/^(?:Puskesmas\s*)+/i', '', trim($nama ?? ''));
+
+        return $nama === '' ? null : 'Puskesmas ' . $nama;
+    };
+
+    // Ambil RW dari wilayah kerja (aman bila relasi belum dimuat)
+    $ambilRw = function ($wilayah) {
+        $rw = $wilayah->relationLoaded('rw')
+            ? $wilayah->getRelation('rw')
+            : (method_exists($wilayah, 'rw') ? $wilayah->rw()->first() : null);
+
+        return $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : null;
+    };
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -32,7 +60,7 @@
 
     {{-- Ringkasan + tombol Registrasi --}}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="inline-flex items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 shadow-sm">
+        <div class="inline-flex items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
             <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FCE7F0] text-[#C9517E]">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 11a3 3 0 1 0 0-6m-8 6a3 3 0 1 0 0-6m-6 13a6 6 0 0 1 12 0m2-5a6 6 0 0 1 6 5"/>
@@ -47,7 +75,7 @@
         @if (!$readOnly)
             @can('user.create')
                 <a href="{{ route('admin.ibu.create') }}"
-                   class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
+                   class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:w-auto">
                     <span class="text-lg leading-none">+</span> Registrasi Ibu
                 </a>
             @endcan
@@ -59,9 +87,7 @@
 
         {{-- Pencarian + filter status (+ filter wilayah khusus Super Admin) --}}
         <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
-            <p class="mb-2.5 text-sm font-semibold text-[#542D3D]">
-                {{ $readOnly ? 'Temukan ibu lewat nama, wilayah, atau status akun' : 'Temukan ibu lewat nama, NIK, atau status akun' }}
-            </p>
+         
 
             <form method="GET" action="{{ url()->current() }}" class="grid grid-cols-1 gap-3 md:grid-cols-12">
                 <div class="relative {{ $colSearch }}">
@@ -69,24 +95,26 @@
                     <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
                     <input id="searchIbu" type="search" name="search" value="{{ request('search') }}" autocomplete="off"
                            placeholder="Cari nama / NIK"
-                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                 </div>
 
                 @if ($readOnly)
                     <div class="md:col-span-3">
                         <label for="filterWilayah" class="sr-only">Filter wilayah</label>
-                            <select id="filterWilayah" name="wilayah_kerja_id" onchange="this.form.submit()"
-                                class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                        <select id="filterWilayah" name="wilayah_kerja_id" onchange="this.form.submit()"
+                                class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                             <option value="">Semua wilayah</option>
                             @foreach ($listWilayah as $wilayah)
                                 @php
-                                    $kelurahanDesaOpsi = $wilayah->kelurahanDesa;
-                                    $namaOpsi = $kelurahanDesaOpsi
-                                        ? ucfirst($kelurahanDesaOpsi->jenis) . ' ' . $kelurahanDesaOpsi->nama_kelurahan_desa
-                                        : 'Wilayah #' . $wilayah->id;
+                                    // Desa — RW — Puskesmas, supaya tiap pilihan berbeda
+                                    $labelOpsi = collect([
+                                        $formatNamaWilayah($wilayah->kelurahanDesa) ?? 'Wilayah #' . $wilayah->id,
+                                        $ambilRw($wilayah),
+                                        $formatNamaPuskesmas($wilayah->puskesmas?->nama_puskesmas),
+                                    ])->filter()->implode(' — ');
                                 @endphp
                                 <option value="{{ $wilayah->id }}" @selected((string) request('wilayah_kerja_id') === (string) $wilayah->id)>
-                                    {{ $namaOpsi }} — {{ $wilayah->puskesmas?->nama_puskesmas ?? '-' }}
+                                    {{ $labelOpsi }}
                                 </option>
                             @endforeach
                         </select>
@@ -96,7 +124,7 @@
                 <div class="{{ $colStatus }}">
                     <label for="filterStatus" class="sr-only">Filter status akun</label>
                     <select id="filterStatus" name="status" onchange="this.form.submit()"
-                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                         <option value="">Semua status akun</option>
                         @foreach ($statuses as $status)
                             <option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ $status->label() }}</option>
@@ -106,7 +134,7 @@
 
                 <div class="{{ $colBtn }}">
                     <button type="submit"
-                            class="w-full rounded-xl bg-[#C9517E] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                            class="w-full rounded-xl bg-[#C9517E] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
                         Cari
                     </button>
                 </div>
@@ -187,12 +215,12 @@
 
                                                 @if ($isActive)
                                                     <button type="submit"
-                                                            class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-amber-500 px-3 text-xs font-bold text-amber-950 shadow-sm transition hover:bg-amber-600 focus:outline-none focus:ring-4 focus:ring-amber-200">
+                                                            class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-amber-500 px-3 text-xs font-bold text-amber-950 shadow-sm transition hover:bg-amber-600 focus:outline-none focus:ring-4 focus:ring-amber-200 active:scale-[0.97]">
                                                         Nonaktifkan
                                                     </button>
                                                 @else
                                                     <button type="submit"
-                                                            class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200">
+                                                            class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200 active:scale-[0.97]">
                                                         Aktifkan
                                                     </button>
                                                 @endif
@@ -310,8 +338,8 @@ document.addEventListener('submit', function (e) {
     SikiaConfirm({
         title: (active ? 'Apakah akan menonaktifkan akun ' : 'Apakah akan mengaktifkan akun ') + name + '?',
         text: active
-            ? 'Akun aktif dapat login ke sistem. Lanjutkan?'
-            : 'Akun nonaktif tidak dapat login ke sistem. Lanjutkan?',
+            ? 'Akun nonaktif tidak dapat login ke sistem. Lanjutkan?'
+            : 'Akun aktif dapat kembali login dan menggunakan sistem. Lanjutkan?',
         confirmText: active ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'
     }, function () {
         try {

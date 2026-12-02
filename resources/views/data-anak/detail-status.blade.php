@@ -1,25 +1,17 @@
-
 @extends('layouts.app')
 
 @section('title', 'Detail Status Gizi')
 
 @section('content')
-
 @php
-    $tanggal = $pemeriksaan?->kegiatan?->tanggal
-        ?? $pemeriksaan?->tgl_pemeriksaan;
+    $tanggal = $pemeriksaan?->kegiatan?->tanggal ?? $pemeriksaan?->tgl_pemeriksaan;
 
-    $formatAngka = fn ($nilai, $desimal = 1) =>
-        $nilai !== null
-            ? number_format((float) $nilai, $desimal, ',', '.')
-            : '-';
+    $formatAngka = fn ($nilai, $desimal = 1) => $nilai !== null
+        ? number_format((float) $nilai, $desimal, ',', '.')
+        : '-';
 
-    $formatTanggal = fn ($nilai) =>
-        $nilai
-            ? \Carbon\Carbon::parse($nilai)->format('d/m/Y')
-            : '-';
+    $formatTanggal = fn ($nilai) => $nilai ? \Carbon\Carbon::parse($nilai)->format('d/m/Y') : '-';
 
-    // Label status stunting.
     $labelStunting = match ($pemeriksaan?->status_stunting) {
         'normal' => 'Normal',
         'pendek' => 'Pendek (stunting)',
@@ -27,7 +19,6 @@
         default => 'Belum diperiksa',
     };
 
-    // Label tingkat risiko.
     $labelRisiko = match ($pemeriksaan?->tingkat_risiko) {
         'rendah' => 'Risiko Rendah',
         'sedang' => 'Risiko Sedang',
@@ -35,211 +26,110 @@
         default => 'Belum diketahui',
     };
 
+    $warnaStunting = match ($pemeriksaan?->status_stunting) {
+        'normal' => 'bg-green-100 text-green-700',
+        'pendek' => 'bg-orange-100 text-orange-700',
+        'sangat_pendek' => 'bg-red-100 text-red-700',
+        default => 'bg-slate-100 text-slate-600',
+    };
+
+    $warnaRisiko = match ($pemeriksaan?->tingkat_risiko) {
+        'rendah' => 'bg-green-100 text-green-700',
+        'sedang' => 'bg-yellow-100 text-yellow-700',
+        'tinggi' => 'bg-red-100 text-red-700',
+        default => 'bg-slate-100 text-slate-600',
+    };
+
     $statusTersedia = $pemeriksaan
         && $pemeriksaan->z_score_tbu !== null
         && $pemeriksaan->status_stunting !== null;
 
-    // Menentukan rumus sesuai posisi tinggi badan terhadap median.
-    $tinggi = $pemeriksaan?->tinggi_badan;
-    $median = $pemeriksaan?->median_tbu;
+    $tinggi  = $pemeriksaan?->tinggi_badan;
+    $median  = $pemeriksaan?->median_tbu;
     $sdMinus = $pemeriksaan?->sd_minus_1_tbu;
-    $sdPlus = $pemeriksaan?->sd_plus_1_tbu;
-    $zScore = $pemeriksaan?->z_score_tbu;
+    $sdPlus  = $pemeriksaan?->sd_plus_1_tbu;
+    $zScore  = $pemeriksaan?->z_score_tbu;
 
     $rumus = null;
 
-    if (
-        $statusTersedia
-        && $tinggi !== null
-        && $median !== null
-    ) {
+    if ($statusTersedia && $tinggi !== null && $median !== null) {
         if ((float) $tinggi < (float) $median && $sdMinus !== null) {
-            $pembilang = (float) $tinggi - (float) $median;
-            $penyebut = (float) $median - (float) $sdMinus;
-
-            $rumus = '('
-                . $formatAngka($tinggi)
-                . ' - '
-                . $formatAngka($median)
-                . ') / ('
-                . $formatAngka($median)
-                . ' - '
-                . $formatAngka($sdMinus)
-                . ') = '
-                . $formatAngka($zScore, 2);
-        } elseif (
-            (float) $tinggi >= (float) $median
-            && $sdPlus !== null
-        ) {
-            $rumus = '('
-                . $formatAngka($tinggi)
-                . ' - '
-                . $formatAngka($median)
-                . ') / ('
-                . $formatAngka($sdPlus)
-                . ' - '
-                . $formatAngka($median)
-                . ') = '
-                . $formatAngka($zScore, 2);
+            $rumus = '(' . $formatAngka($tinggi) . ' - ' . $formatAngka($median) . ') / ('
+                . $formatAngka($median) . ' - ' . $formatAngka($sdMinus) . ') = ' . $formatAngka($zScore, 2);
+        } elseif ((float) $tinggi >= (float) $median && $sdPlus !== null) {
+            $rumus = '(' . $formatAngka($tinggi) . ' - ' . $formatAngka($median) . ') / ('
+                . $formatAngka($sdPlus) . ' - ' . $formatAngka($median) . ') = ' . $formatAngka($zScore, 2);
         }
     }
 
-    // Saran berdasarkan hasil status.
     $saran = match ($pemeriksaan?->status_stunting) {
-        'sangat_pendek' =>
-            'Segera konsultasikan hasil pertumbuhan anak dengan bidan atau tenaga kesehatan untuk mendapatkan pemeriksaan dan tindak lanjut.',
-
-        'pendek' =>
-            'Konsultasikan hasil pertumbuhan anak dengan bidan dan lakukan pemantauan pertumbuhan secara berkala.',
-
-        'normal' =>
-            'Tetap jaga asupan gizi seimbang dan lakukan pemantauan pertumbuhan anak secara rutin.',
-
-        default =>
-            'Belum ada saran karena data pemeriksaan status gizi belum tersedia.',
+        'sangat_pendek' => 'Segera konsultasikan hasil pertumbuhan anak dengan bidan atau tenaga kesehatan untuk mendapatkan pemeriksaan dan tindak lanjut.',
+        'pendek' => 'Konsultasikan hasil pertumbuhan anak dengan bidan dan lakukan pemantauan pertumbuhan secara berkala.',
+        'normal' => 'Tetap jaga asupan gizi seimbang dan lakukan pemantauan pertumbuhan anak secara rutin.',
+        default => 'Belum ada saran karena data pemeriksaan status gizi belum tersedia.',
     };
+
+    $baris = [
+        'Pemeriksaan terakhir' => $formatTanggal($tanggal),
+        'Umur / TB' => ($pemeriksaan?->umur_bulan ?? '-') . ' bulan / ' . $formatAngka($tinggi) . ' cm',
+        'Median / -1 SD (tabel standar)' => $formatAngka($median) . ' / ' . $formatAngka($sdMinus) . ' cm',
+        'Rumus' => $rumus ?? 'Data rumus belum lengkap.',
+        'Saran' => $saran,
+    ];
+
+    $kembaliDiAtas = ($base ?? 'admin') !== 'ibu';
+
+    $btnKembali = 'inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30';
 @endphp
 
-<div class="mx-auto w-full max-w-5xl space-y-5">
+<div class="mx-auto w-full max-w-4xl space-y-5">
 
-    {{-- Judul halaman --}}
-    <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#222222] sm:text-3xl">
-            Detail {{ $anak->nama_anak }} Status Gizi
-        </h1>
+    {{-- Judul + tombol Kembali (kanan atas untuk admin, bidan, dan kader) --}}
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Detail Status Gizi</h1>
+            <p class="mt-1 text-sm font-medium text-slate-600">Data Anak / Detail / Detail Status</p>
+        </div>
 
-        <p class="mt-1 text-xs text-[#777777] sm:text-sm">
-            Pendataan Posyandu / Detail / Detail Status
-        </p>
+        @if ($kembaliDiAtas)
+            <a href="{{ route($base . '.data-anak.show', $anak) }}" class="{{ $btnKembali }}">Kembali</a>
+        @endif
     </div>
 
-    {{-- Kartu status anak --}}
-    <section class="rounded-xl border border-[#D9D9D9] bg-white p-5 shadow-sm sm:p-6">
-
-        <h2 class="mb-3 text-sm font-semibold text-[#333333]">
-            Status Anak - {{ $anak->nama_anak }}
-        </h2>
+    <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none">
+        <div class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-3.5">
+            <h2 class="text-base font-bold text-[#542D3D]">Status Anak — {{ $anak->nama_anak }}</h2>
+        </div>
 
         @if ($statusTersedia)
-
-            {{-- Badge status --}}
-            <div class="mb-5 flex flex-wrap gap-2">
-
-                @if ($pemeriksaan->status_stunting === 'normal')
-                    <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                        {{ $labelStunting }}
-                    </span>
-                @elseif ($pemeriksaan->status_stunting === 'pendek')
-                    <span class="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700">
-                        {{ $labelStunting }}
-                    </span>
-                @elseif ($pemeriksaan->status_stunting === 'sangat_pendek')
-                    <span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
-                        {{ $labelStunting }}
-                    </span>
+            <div class="flex flex-wrap gap-2 px-5 pt-5">
+                <span class="rounded-full px-3 py-1 text-xs font-bold {{ $warnaStunting }}">{{ $labelStunting }}</span>
+                @if ($pemeriksaan->tingkat_risiko)
+                    <span class="rounded-full px-3 py-1 text-xs font-bold {{ $warnaRisiko }}">{{ $labelRisiko }}</span>
                 @endif
-
-                @if ($pemeriksaan->tingkat_risiko === 'tinggi')
-                    <span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
-                        {{ $labelRisiko }}
-                    </span>
-                @elseif ($pemeriksaan->tingkat_risiko === 'sedang')
-                    <span class="rounded-full bg-yellow-100 px-3 py-1 text-xs font-semibold text-yellow-700">
-                        {{ $labelRisiko }}
-                    </span>
-                @elseif ($pemeriksaan->tingkat_risiko === 'rendah')
-                    <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                        {{ $labelRisiko }}
-                    </span>
-                @endif
-
             </div>
 
-            {{-- Informasi pemeriksaan --}}
-            <div class="space-y-3 text-sm">
-
-                <div class="grid grid-cols-[125px_1fr] gap-3 sm:grid-cols-[190px_1fr]">
-                    <span class="text-[#666666]">
-                        Pemeriksaan terakhir
-                    </span>
-                    <span class="font-medium text-[#333333]">
-                        {{ $formatTanggal($tanggal) }}
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-[125px_1fr] gap-3 sm:grid-cols-[190px_1fr]">
-                    <span class="text-[#666666]">
-                        Umur / TB
-                    </span>
-                    <span class="font-medium text-[#333333]">
-                        {{ $pemeriksaan->umur_bulan ?? '-' }} bulan
-                        /
-                        {{ $formatAngka($tinggi) }} cm
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-[125px_1fr] gap-3 sm:grid-cols-[190px_1fr]">
-                    <span class="text-[#666666]">
-                        Median / -1 SD
-                        <span class="block text-xs text-[#999999]">
-                            (tabel standar)
-                        </span>
-                    </span>
-
-                    <span class="font-medium text-[#333333]">
-                        {{ $formatAngka($median) }} /
-                        {{ $formatAngka($sdMinus) }} cm
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-[125px_1fr] gap-3 sm:grid-cols-[190px_1fr]">
-                    <span class="text-[#666666]">
-                        Rumus
-                    </span>
-
-                    <span class="break-words font-medium text-[#333333]">
-                        {{ $rumus ?? 'Data rumus belum lengkap.' }}
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-[125px_1fr] gap-3 sm:grid-cols-[190px_1fr]">
-                    <span class="text-[#666666]">
-                        Saran
-                    </span>
-
-                    <span class="font-medium text-[#333333]">
-                        {{ $saran }}
-                    </span>
-                </div>
-
-            </div>
-
+            <dl class="divide-y divide-[#F7E6ED] px-5 pb-2">
+                @foreach ($baris as $label => $nilai)
+                    <div class="grid grid-cols-1 gap-1 py-3 text-sm sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="font-semibold text-slate-600">{{ $label }}</dt>
+                        <dd class="break-words font-semibold text-[#542D3D]">{{ $nilai }}</dd>
+                    </div>
+                @endforeach
+            </dl>
         @else
-
-            <div class="rounded-lg bg-[#F8FAFC] px-4 py-8 text-center">
-                <p class="text-sm font-medium text-[#64748B]">
-                    Belum ada data status gizi anak.
-                </p>
-
-                <p class="mt-1 text-xs text-[#94A3B8]">
-                    Detail status akan ditampilkan setelah hasil pemeriksaan tersimpan.
-                </p>
+            <div class="px-5 py-10 text-center">
+                <p class="text-sm font-semibold text-slate-600">Belum ada data status gizi anak.</p>
+                <p class="mt-1 text-xs text-slate-500">Detail status akan ditampilkan setelah hasil pemeriksaan tersimpan.</p>
             </div>
-
         @endif
-
     </section>
 
-    {{-- Tombol kembali --}}
-    <div class="flex justify-end pb-3">
-        <a
-            href="{{ route($base . '.data-anak.show', $anak) }}"
-            class="inline-flex items-center justify-center rounded-lg border border-[#D1D5DB] bg-white px-5 py-2.5 text-sm font-medium text-[#333333] transition hover:bg-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#E99AB7]/40"
-        >
-            Kembali
-        </a>
-    </div>
+    @unless ($kembaliDiAtas)
+        <div class="flex justify-end pb-3">
+            <a href="{{ route($base . '.data-anak.show', $anak) }}" class="{{ $btnKembali }}">Kembali</a>
+        </div>
+    @endunless
 
 </div>
-
 @endsection

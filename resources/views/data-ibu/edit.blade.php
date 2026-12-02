@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+    $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 hover:border-[#C9517E]/70 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
     $statusDipilih = old('status_kehamilan', $ibu->status_kehamilan?->value);
@@ -17,7 +17,20 @@
         return method_exists($w, $nama) ? $w->{$nama}()->first() : null;
     };
 
-    $baris = $listWilayah->map(function ($w) use ($relasi) {
+    // Satu awalan saja ("Desa X" atau "Kelurahan X"), tanpa pengulangan
+    $bersihkanDesa = function (?string $nama, ?string $jenis = 'Desa') {
+        $nama = preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim((string) $nama));
+
+        if ($nama === '') {
+            return '';
+        }
+
+        $jenis = strtolower((string) $jenis) === 'kelurahan' ? 'Kelurahan' : 'Desa';
+
+        return $jenis . ' ' . $nama;
+    };
+
+    $baris = $listWilayah->map(function ($w) use ($relasi, $bersihkanDesa) {
         $kec  = $relasi($w, 'kecamatan');
         $desa = $relasi($w, 'kelurahanDesa');
         $rw   = $relasi($w, 'rw');
@@ -32,8 +45,8 @@
             'kec'     => $kec?->nama_kecamatan ?? (is_string($kolomKec) ? $kolomKec : ''),
             'desa_id' => (string) ($desa?->id ?? ''),
             'desa'    => $desa?->nama_kelurahan_desa
-                            ? (strtolower((string) $desa->jenis) === 'kelurahan' ? 'Kelurahan ' : 'Desa ') . $desa->nama_kelurahan_desa
-                            : (is_string($kolomDesa) && $kolomDesa !== '' ? 'Desa ' . $kolomDesa : ''),
+                            ? $bersihkanDesa($desa->nama_kelurahan_desa, $desa->jenis)
+                            : (is_string($kolomDesa) && $kolomDesa !== '' ? $bersihkanDesa($kolomDesa) : ''),
             'rw_id'   => (string) ($rw?->id ?? ''),
             'rw'      => $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : '',
             'rt'      => $rt?->nomor_rt ? 'RT ' . $rt->nomor_rt : '',
@@ -146,40 +159,6 @@
                     @error('tgl_lahir') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
                 </div>
 
-                {{-- Alamat: dropdown bertingkat --}}
-                <div class="sm:col-span-2">
-                    @include('partials.dropdown-bertingkat', [
-                        'ddId'          => 'alamat_drill',
-                        'ddLabel'       => 'Alamat',
-                        'ddPlaceholder' => 'Pilih Alamat',
-                        'ddLevels'      => $ddLevels,
-                        'ddHidden'      => $ddHidden,
-                        'ddSelected'    => $ddSelected,
-                        'ddRequired'    => true,
-                    ])
-                </div>
-
-                {{-- Alamat Lengkap --}}
-                <div class="sm:col-span-2">
-                    <label for="alamat_lengkap" class="{{ $labelClass }}">
-                        Alamat Lengkap
-                        <span class="text-[#C9517E]">*</span>
-                    </label>
-
-                    <textarea
-                        id="alamat_lengkap"
-                        name="alamat_lengkap"
-                        rows="3"
-                        maxlength="1000"
-                        placeholder="Contoh: Jl. Melati No. 10, Gang 2, dekat balai desa"
-                        class="{{ $fieldClass }}"
-                    >{{ old('alamat_lengkap', $ibu->alamat_lengkap) }}</textarea>
-
-                    @error('alamat_lengkap')
-                        <p class="{{ $errorClass }}">{{ $message }}</p>
-                    @enderror
-                </div>
-
                 <div>
                     <label for="status_kehamilan" class="{{ $labelClass }}">Status Kehamilan <span class="text-[#C9517E]">*</span></label>
                     <select id="status_kehamilan" name="status_kehamilan" class="{{ $fieldClass }}">
@@ -238,15 +217,46 @@
                         <p class="{{ $errorClass }}">{{ $message }}</p>
                     @enderror
                 </div>
+
+                {{-- Alamat: dropdown bertingkat (urutan sama dengan Kelola Ibu) --}}
+                <div class="sm:col-span-2">
+                    @include('partials.dropdown-bertingkat', [
+                        'ddId'          => 'alamat_drill',
+                        'ddLabel'       => 'Alamat',
+                        'ddPlaceholder' => 'Pilih Alamat',
+                        'ddLevels'      => $ddLevels,
+                        'ddHidden'      => $ddHidden,
+                        'ddSelected'    => $ddSelected,
+                        'ddRequired'    => true,
+                    ])
+                </div>
+
+                {{-- Catatan: blok rumah (sama dengan Kelola Ibu) --}}
+                <div class="sm:col-span-2">
+                    <label for="alamat_lengkap" class="{{ $labelClass }}">Catatan (Blok Rumah)</label>
+
+                    <textarea
+                        id="alamat_lengkap"
+                        name="alamat_lengkap"
+                        rows="2"
+                        maxlength="1000"
+                        placeholder="Contoh: Blok A No. 10, dekat masjid"
+                        class="{{ $fieldClass }}"
+                    >{{ old('alamat_lengkap', $ibu->alamat_lengkap) }}</textarea>
+
+                    @error('alamat_lengkap')
+                        <p class="{{ $errorClass }}">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
 
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
                 <a href="{{ route('admin.data-ibu.show', $ibu) }}"
-                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] active:scale-[0.98] sm:w-auto">
+                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">
                     Batal
                 </a>
                 <button type="submit"
-                        class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:w-auto">
+                        class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
                     Simpan
                 </button>
             </div>

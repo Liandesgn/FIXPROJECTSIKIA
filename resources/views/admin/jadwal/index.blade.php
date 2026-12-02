@@ -9,6 +9,9 @@
 
     $thClass = 'px-4 py-3 text-xs font-bold uppercase tracking-wide text-[#542D3D]';
     $tdClass = 'px-4 py-3.5 text-sm text-slate-800';
+
+    $btnEdit  = 'inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40';
+    $btnHapus = 'inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-200';
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -19,44 +22,36 @@
         <p class="mt-1 text-sm font-medium text-slate-700">Data Master / Kelola Jadwal</p>
     </div>
 
-    {{-- Tab + tombol Tambah (sejajar) --}}
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex w-full gap-2 rounded-2xl border border-[#F1D5E0] bg-white p-1.5 shadow-sm sm:w-auto" role="tablist" aria-label="Jenis jadwal">
-            <button type="button" id="tab-pemeriksaan" role="tab"
-                    class="tab-jadwal flex-1 whitespace-nowrap rounded-xl bg-[#C9517E] px-4 py-2 text-sm font-semibold text-white shadow-sm transition sm:flex-none">
-                Pemeriksaan Ibu Hamil
-            </button>
+    {{-- Tab --}}
+    <div class="flex w-full gap-2 rounded-2xl border border-[#F1D5E0] bg-white p-1.5 shadow-sm sm:w-fit" role="tablist" aria-label="Jenis jadwal">
+        <button type="button" id="tab-pemeriksaan" role="tab"
+                class="tab-jadwal flex-1 whitespace-nowrap rounded-xl bg-[#C9517E] px-4 py-2 text-sm font-semibold text-white shadow-sm transition sm:flex-none">
+            Pemeriksaan Ibu Hamil
+        </button>
 
-            <button type="button" id="tab-posyandu" role="tab"
-                    class="tab-jadwal flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0] sm:flex-none">
-                Posyandu
-            </button>
-        </div>
-
-        <a id="tambah-jadwal"
-           href="{{ route('admin.jadwal.create', ['tipe' => 'posyandu']) }}"
-           class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
-            <span class="text-lg leading-none">+</span> Tambah Jadwal
-        </a>
+        <button type="button" id="tab-posyandu" role="tab"
+                class="tab-jadwal flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0] sm:flex-none">
+            Posyandu
+        </button>
     </div>
 
     {{-- Daftar --}}
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
-        {{-- Pencarian dan filter bulan --}}
+        {{-- Pencarian, filter bulan, dan tombol Tambah (satu baris) --}}
         <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
-            <div class="flex flex-col gap-3 sm:flex-row">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
                 <div class="relative flex-1">
                     <label for="search-jadwal" class="sr-only">Cari jadwal</label>
                     <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
                     <input type="search" id="search-jadwal" autocomplete="off" placeholder="Cari Pemeriksaan"
-                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                 </div>
 
-                <div class="sm:w-56">
+                <div class="lg:w-52">
                     <label for="filter-bulan" class="sr-only">Filter bulan</label>
                     <select id="filter-bulan"
-                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                         <option value="">Semua Bulan</option>
 
                         @foreach (range(1, 12) as $bulan)
@@ -66,6 +61,12 @@
                         @endforeach
                     </select>
                 </div>
+
+                <a id="tambah-jadwal"
+                   href="{{ route('admin.jadwal.create', ['tipe' => 'posyandu']) }}"
+                   class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#C9517E] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                    <span class="text-lg leading-none">+</span> Tambah Jadwal
+                </a>
             </div>
         </div>
 
@@ -101,7 +102,7 @@
                             $namaBidan = $jadwal->bidan?->user?->name ?? '-';
                         @endphp
 
-                        <tr class="jadwal-row transition hover:bg-[#FCE7F0]/40"
+                        <tr class="jadwal-row transition hover:bg-[#FCE7F0]/50"
                             data-type="posyandu"
                             data-month="{{ $tanggal->format('m') }}"
                             data-search="{{ strtolower(
@@ -137,8 +138,7 @@
 
                             <td class="whitespace-nowrap px-4 py-3.5">
                                 <div class="flex items-center justify-center gap-2">
-                                    <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}"
-                                       class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                                    <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}" class="{{ $btnEdit }}">
                                         Edit
                                     </a>
 
@@ -150,8 +150,7 @@
                                           data-confirm-text="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit"
-                                                class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-200">
+                                        <button type="submit" class="{{ $btnHapus }}">
                                             Hapus
                                         </button>
                                     </form>
@@ -209,7 +208,7 @@
                             $namaBidan = $jadwal->bidan?->user?->name ?? '-';
                         @endphp
 
-                        <tr class="jadwal-row transition hover:bg-[#FCE7F0]/40"
+                        <tr class="jadwal-row transition hover:bg-[#FCE7F0]/50"
                             data-type="pemeriksaan"
                             data-month="{{ $tanggal->format('m') }}"
                             data-search="{{ strtolower(
@@ -245,8 +244,7 @@
 
                             <td class="whitespace-nowrap px-4 py-3.5">
                                 <div class="flex items-center justify-center gap-2">
-                                    <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}"
-                                       class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                                    <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}" class="{{ $btnEdit }}">
                                         Edit
                                     </a>
 
@@ -258,8 +256,7 @@
                                           data-confirm-text="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit"
-                                                class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-200">
+                                        <button type="submit" class="{{ $btnHapus }}">
                                             Hapus
                                         </button>
                                     </form>

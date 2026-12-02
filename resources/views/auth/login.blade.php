@@ -76,8 +76,7 @@
 
                     <div class="mb-7 sm:mb-8">
                         <h2 class="text-3xl font-bold tracking-tight text-[#542D3D]">Login</h2>
-                        <span class="mt-3 block h-1 w-10 rounded-full bg-[#E99AB7]"></span>
-                        <p class="mt-3 text-sm leading-6 text-slate-600">Silakan login dengan akun yang telah terdaftar.</p>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Silakan login dengan akun yang telah terdaftar.</p>
                     </div>
 
                     @if ($errors->any())

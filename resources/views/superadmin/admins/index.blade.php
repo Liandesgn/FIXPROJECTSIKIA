@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Admin Wilayah')
@@ -23,7 +22,7 @@
 
     {{-- Ringkasan + tombol Tambah --}}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="inline-flex items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 shadow-sm">
+        <div class="inline-flex items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
             <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FCE7F0] text-[#C9517E]">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 11a3 3 0 1 0 0-6m-8 6a3 3 0 1 0 0-6m-6 13a6 6 0 0 1 12 0m2-5a6 6 0 0 1 6 5"/>
@@ -36,7 +35,7 @@
         </div>
 
         <a href="{{ route('superadmin.admins.create') }}"
-           class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
+           class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:w-auto">
             <span class="text-lg leading-none">+</span> Tambah Admin
         </a>
     </div>
@@ -55,11 +54,11 @@
                     </svg>
                     <input id="searchInput" type="search" name="search" value="{{ request('search') }}" autocomplete="off"
                            placeholder="Cari nama / email"
-                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                 </div>
 
                 <button type="submit"
-                        class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                        class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
                     Cari
                 </button>
             </form>
@@ -73,8 +72,8 @@
                         <th class="whitespace-nowrap px-3 py-3 sm:px-4">No</th>
                         <th class="whitespace-nowrap px-3 py-3 sm:px-4">Nama</th>
                         <th class="hidden whitespace-nowrap px-4 py-3 md:table-cell">Email</th>
+                        <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Nomor HP</th>
                         <th class="whitespace-nowrap px-3 py-3 sm:px-4">Wilayah</th>
-                        <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Telepon</th>
                         <th class="whitespace-nowrap px-3 py-3 text-center sm:px-4">Aksi</th>
                     </tr>
                 </thead>
@@ -123,31 +122,31 @@
                                 {{ $admin->user?->email ?? '-' }}
                             </td>
 
-                            <td class="px-3 py-3.5 text-sm text-slate-800 sm:px-4">
-                                {{ $tampilanWilayah }}
-                            </td>
-
                             <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 lg:table-cell">
                                 {{ $admin->user?->phone ?? '-' }}
+                            </td>
+
+                            <td class="px-3 py-3.5 text-sm font-semibold text-slate-800 sm:px-4">
+                                {{ $tampilanWilayah }}
                             </td>
 
                             <td class="whitespace-nowrap px-3 py-3.5 sm:px-4">
                                 <div class="flex items-center justify-center gap-2">
                                     <a href="{{ route('superadmin.admins.edit', $admin) }}"
-                                       class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                                       class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.97]">
                                         Edit
                                     </a>
 
                                     <form method="POST" action="{{ route('superadmin.admins.destroy', $admin) }}" class="m-0"
                                           data-confirm-delete
                                           data-name="{{ $admin->user?->name }}"
-                                          data-title="Hapus {{ $admin->user?->name }}?"
-                                          data-text="Akun admin akan dihapus permanen. Lanjutkan?"
-                                          data-confirm-text="Ya, Hapus">
+                                          data-title="Apakah akan menghapus akun {{ $admin->user?->name }}?"
+                                          data-text="Data akun akan dihapus secara permanen dan tidak dapat dipulihkan. Lanjutkan?"
+                                          data-confirm-text="Ya, Hapus Akun">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit"
-                                                class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-200">
+                                                class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-200 active:scale-[0.97]">
                                             Hapus
                                         </button>
                                     </form>

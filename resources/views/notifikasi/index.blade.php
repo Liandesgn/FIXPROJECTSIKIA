@@ -8,22 +8,24 @@
         $notifikasi->appends(request()->query());
     }
 
-    // Lencana jenis notifikasi (pengingat_h3, pengingat_hari_h, pesan_konsultasi, risiko_tinggi)
+    // Lencana jenis notifikasi
     $jenisNotifikasi = [
-        'pengingat_h3'     => ['Pengingat H-3',     'bg-slate-100 text-slate-700'],
-        'pengingat_hari_h' => ['Pengingat Hari H',  'bg-amber-100 text-amber-700'],
-        'pesan_konsultasi' => ['Pesan Konsultasi',  'bg-pink-100 text-[#C9517E]'],
-        'risiko_tinggi'    => ['Risiko Tinggi',     'bg-red-100 text-red-700'],
+        'pengingat_h3'     => ['Pengingat H-3',    'bg-slate-100 text-slate-700'],
+        'pengingat_hari_h' => ['Pengingat Hari H', 'bg-amber-100 text-amber-700'],
+        'pesan_konsultasi' => ['Pesan Konsultasi', 'bg-[#FCE7F0] text-[#C9517E]'],
+        'risiko_tinggi'    => ['Risiko Tinggi',    'bg-red-100 text-red-700'],
     ];
 @endphp
 
-<div class="mx-auto w-full max-w-5xl space-y-5">
+<div class="mx-auto w-full max-w-4xl space-y-5">
 
     {{-- Judul + tombol tandai semua --}}
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Notifikasi</h1>
-            <p class="mt-1 text-sm font-medium text-slate-700">Informasi dan pemberitahuan terbaru.</p>
+            <p class="mt-1 text-sm font-medium text-slate-700">
+                {{ $jumlahBelumDibaca > 0 ? $jumlahBelumDibaca . ' belum dibaca' : 'Semua notifikasi sudah dibaca' }}
+            </p>
         </div>
 
         @if ($jumlahBelumDibaca > 0)
@@ -39,127 +41,92 @@
         @endif
     </div>
 
-    {{-- Jumlah belum dibaca --}}
-    <div class="inline-flex items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 shadow-sm">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FCE7F0] text-[#C9517E]">
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Zm4 9.5a2 2 0 0 0 4 0"/>
-            </svg>
-        </span>
-        <div class="leading-tight">
-            <p class="text-xs font-semibold text-slate-700">Belum dibaca</p>
-            <p class="text-xl font-bold text-[#C9517E]">{{ $jumlahBelumDibaca }}</p>
-        </div>
-    </div>
-
     {{-- Daftar notifikasi --}}
-    <div class="space-y-4">
+    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+
         @forelse ($notifikasi as $item)
             @php
                 $data     = $item->data ?? [];
                 $kategori = $data['kategori_jadwal'] ?? null;
 
-                $tanggal = !empty($data['tanggal'])
-                    ? \Carbon\Carbon::parse($data['tanggal'])->translatedFormat('d F Y')
-                    : '-';
-
-                $waktu = !empty($data['waktu'])
-                    ? \Carbon\Carbon::parse($data['waktu'])->format('H:i')
-                    : '-';
-
-                if ($kategori === 'pemeriksaan') {
-                    $detail = [
-                        'Tanggal' => $tanggal,
-                        'Waktu' => $waktu,
-                        'Lokasi' => $data['lokasi'] ?? '-',
-                        'Bidan Pemeriksa' => $data['bidan'] ?? '-',
-                        'Catatan' => $data['catatan'] ?? '-',
-                    ];
-
-                    $namaJadwal = $data['jenis_pemeriksaan']
-                        ?? 'Pemeriksaan Ibu Hamil';
-
-                } elseif ($kategori === 'posyandu') {
-                    $detail = [
-                        'Tanggal' => $tanggal,
-                        'Waktu' => $waktu,
-                        'Lokasi' => $data['lokasi'] ?? '-',
-                        'Kader' => $data['kader'] ?? '-',
-                        'Bidan Pemeriksa' => $data['bidan'] ?? '-',
-                    ];
-
-                    $namaJadwal = $data['jenis_kegiatan']
-                        ?? 'Kegiatan Posyandu';
-
-                } else {
-                    $detail = [];
-                    $namaJadwal = null;
-                }
-
-                // Jenis notifikasi: dicoba dari beberapa kemungkinan kunci data
                 $kunciJenis = $data['jenis'] ?? $data['tipe'] ?? $data['jenis_notifikasi'] ?? null;
                 $lencana    = $jenisNotifikasi[$kunciJenis] ?? null;
+
+                // Isi notifikasi: ringkasan jadwal atau pesan umum
+                if ($kategori === 'pemeriksaan' || $kategori === 'posyandu') {
+                    $namaJadwal = $kategori === 'pemeriksaan'
+                        ? ($data['jenis_pemeriksaan'] ?? 'Pemeriksaan Ibu Hamil')
+                        : ($data['jenis_kegiatan'] ?? 'Kegiatan Posyandu');
+
+                    $tanggalJadwal = !empty($data['tanggal'])
+                        ? \Carbon\Carbon::parse($data['tanggal'])->translatedFormat('l d/m/Y')
+                        : null;
+
+                    $waktuJadwal = !empty($data['waktu'])
+                        ? \Carbon\Carbon::parse($data['waktu'])->format('H.i')
+                        : null;
+
+                    $isi = trim(
+                        $namaJadwal
+                        . ($tanggalJadwal ? ', ' . $tanggalJadwal : '')
+                        . ($waktuJadwal ? ' pukul ' . $waktuJadwal : '')
+                        . (!empty($data['lokasi']) ? ' di ' . $data['lokasi'] : '')
+                    );
+                } else {
+                    $isi = $data['isi'] ?? 'Ada informasi baru untuk Anda.';
+                }
+
+                $dibuat = $item->created_at;
+
+                $waktuTampil = $dibuat?->isToday()
+                    ? 'Hari ini, ' . $dibuat->format('H.i')
+                    : $dibuat?->format('d/m/Y');
             @endphp
 
-            <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm
-                {{ $item->read_at ? '' : 'border-l-4 border-l-[#C9517E]' }}">
+            <div class="flex gap-3 border-b border-[#F7E6ED] p-4 transition-colors last:border-b-0 hover:bg-[#FCE7F0]/40 sm:p-5
+                        {{ $item->read_at ? '' : 'bg-[#FFF7FA]' }}">
 
-                <div class="flex flex-wrap items-start justify-between gap-3 p-5">
-                    <div class="min-w-0 flex-1">
+                {{-- Ikon --}}
+                <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FCE7F0] text-[#C9517E]">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 3h8l4 4v14H4V3h4Zm0 9h8m-8 4h8"/>
+                    </svg>
+                </span>
 
-                        {{-- Judul --}}
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h2 class="text-base font-bold text-[#542D3D]">
-                                {{ $data['judul'] ?? 'Notifikasi SI-KIA' }}
-                            </h2>
+                {{-- Isi --}}
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-base font-bold text-[#542D3D]">
+                            {{ $data['judul'] ?? 'Notifikasi SI-KIA' }}
+                        </h2>
 
-                            @if (!$item->read_at)
-                                <span class="rounded-full bg-[#C9517E] px-2.5 py-0.5 text-xs font-bold text-white">
-                                    Baru
-                                </span>
-                            @endif
-
-                            @if ($lencana)
-                                <span class="rounded-full px-2.5 py-0.5 text-xs font-bold {{ $lencana[1] }}">
-                                    {{ $lencana[0] }}
-                                </span>
-                            @endif
-                        </div>
-
-                        {{-- Detail jadwal --}}
-                        @if ($kategori && $namaJadwal)
-                            <div class="mt-4 overflow-hidden rounded-xl border border-[#F1D5E0] bg-white">
-
-                                <h3 class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-4 py-3 text-sm font-bold text-[#542D3D]">
-                                    {{ $namaJadwal }}
-                                </h3>
-
-                                <dl class="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2">
-                                    @foreach ($detail as $label => $value)
-                                        <div class="min-w-0 {{ $label === 'Catatan' ? 'sm:col-span-2' : '' }}">
-                                            <dt class="text-xs font-semibold text-slate-600">{{ $label }}</dt>
-                                            <dd class="mt-1 break-words text-sm font-bold text-[#542D3D]">
-                                                {{ $value ?: '-' }}
-                                            </dd>
-                                        </div>
-                                    @endforeach
-                                </dl>
-                            </div>
-                        @else
-                            {{-- Notifikasi lama / notifikasi umum --}}
-                            <p class="mt-2 text-sm font-medium leading-relaxed text-slate-700">
-                                {{ $data['isi'] ?? 'Ada informasi baru untuk Anda.' }}
-                            </p>
+                        @if (! $item->read_at)
+                            <span class="inline-flex items-center gap-1 rounded-full bg-[#C9517E] px-2.5 py-0.5 text-xs font-bold text-white">
+                                Baru
+                            </span>
                         @endif
-
-                        {{-- Waktu notifikasi --}}
-                        <p class="mt-3 text-xs font-medium text-slate-500">
-                            {{ $item->created_at?->translatedFormat('d F Y, H:i') }}
-                        </p>
                     </div>
 
-                    {{-- Status dibaca --}}
-                    @if (!$item->read_at)
+                    <p class="mt-1 break-words text-sm font-medium leading-relaxed text-slate-700">
+                        {{ $isi }}
+                    </p>
+
+                    @if (! empty($data['catatan']) && $kategori === 'pemeriksaan')
+                        <p class="mt-1 text-xs font-medium text-slate-600">Catatan: {{ $data['catatan'] }}</p>
+                    @endif
+                </div>
+
+                {{-- Waktu, lencana, dan aksi --}}
+                <div class="flex shrink-0 flex-col items-end gap-2">
+                    <span class="whitespace-nowrap text-xs font-medium text-slate-500">{{ $waktuTampil }}</span>
+
+                    @if ($lencana)
+                        <span class="whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold {{ $lencana[1] }}">
+                            {{ $lencana[0] }}
+                        </span>
+                    @endif
+
+                    @if (! $item->read_at)
                         <form action="{{ route('notifikasi.read', $item->id) }}" method="POST" class="m-0">
                             @csrf
                             @method('PATCH')
@@ -169,14 +136,12 @@
                                 Tandai dibaca
                             </button>
                         </form>
-                    @else
-                        <span class="text-xs font-semibold text-slate-500">Sudah dibaca</span>
                     @endif
                 </div>
             </div>
 
         @empty
-            <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white px-4 py-12 text-center shadow-sm">
+            <div class="px-4 py-12 text-center">
                 <svg class="mx-auto mb-3 h-10 w-10 text-[#E99AB7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Zm4 9.5a2 2 0 0 0 4 0"/></svg>
                 <p class="font-bold text-[#542D3D]">Belum ada notifikasi</p>
                 <p class="mt-1 text-sm font-medium text-slate-600">Notifikasi baru akan muncul di halaman ini.</p>

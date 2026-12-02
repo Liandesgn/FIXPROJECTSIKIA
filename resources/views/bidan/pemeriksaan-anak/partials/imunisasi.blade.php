@@ -7,7 +7,7 @@
     </p>
 
     @php
-        $vaksinDipilih = old('vaksin', $vaksinTerpilih);
+        $vaksinDipilih = old('vaksin', $vaksinTerpilih ?? []);
         $vaksinDipilih = array_map('intval', (array) $vaksinDipilih);
     @endphp
 
@@ -17,7 +17,7 @@
     </div>
 
     <div class="space-y-2">
-        @forelse ($jadwalImunisasi as $jadwal)
+        @forelse (($jadwalImunisasi ?? []) as $jadwal)
             <label class="grid cursor-pointer grid-cols-2 items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-3 transition hover:border-[#E99AB7] hover:bg-[#FCE7F0]/40">
                 <span class="flex items-center gap-2.5">
                     <input

@@ -6,6 +6,7 @@
 @php
     $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
     $errorFieldClass = 'mt-1.5 w-full rounded-xl border border-red-400 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-red-500 focus:ring-4 focus:ring-red-200';
+    $lockedClass = 'mt-1.5 w-full cursor-not-allowed rounded-xl border border-[#F1D5E0] bg-slate-100 px-3.5 py-2.5 text-sm font-semibold text-slate-700 outline-none sm:w-56';
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
     $star = '<span class="text-[#C9517E]">*</span>';
@@ -22,12 +23,12 @@
         ? \Carbon\Carbon::parse($kegiatan->tanggal)->format('Y-m-d')
         : null;
 
-    $identitas = [
-        'Nama anak'     => $anak->nama_anak,
-        'NIK anak'      => $anak->nik_anak ?? '-',
-        'Tanggal lahir' => $anak->tgl_lahir ? \Carbon\Carbon::parse($anak->tgl_lahir)->format('d-m-Y') : '-',
-        'Jenis kelamin' => $anak->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan',
-    ];
+    // Umur anak (bulan) pada tanggal kegiatan
+    $umurBulan = ($anak->tgl_lahir && $kegiatan->tanggal)
+        ? (int) \Carbon\Carbon::parse($anak->tgl_lahir)->diffInMonths(\Carbon\Carbon::parse($kegiatan->tanggal))
+        : null;
+
+    $namaIbu = $anak->ibu?->user?->name ?? '-';
 @endphp
 
 <div class="mx-auto w-full max-w-4xl space-y-5">
@@ -38,39 +39,16 @@
         <p class="mt-1 text-sm font-medium text-slate-700">{{ $remahRoti }}</p>
     </div>
 
-    {{-- Pesan validasi --}}
+    {{-- Pesan validasi (satu baris, sesuai wireframe) --}}
     @if ($errors->any())
-        <div class="flex gap-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-            <svg class="mt-0.5 h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-            <div>
-                <p class="font-semibold">Data belum valid. Mohon perbaiki isian yang ditandai.</p>
-            </div>
+        <div class="flex items-center gap-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert">
+            <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            Data belum valid. Mohon perbaiki isian yang ditandai.
         </div>
     @endif
 
-    {{-- Identitas anak --}}
-    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
-        <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-6 py-4">
-            <h2 class="text-lg font-bold text-[#542D3D]">Identitas Anak</h2>
-        </div>
-
-        <dl class="grid grid-cols-1 gap-4 p-4 text-sm sm:grid-cols-2 sm:p-6">
-            @foreach ($identitas as $label => $nilai)
-                <div class="min-w-0">
-                    <dt class="text-xs font-semibold text-slate-600">{{ $label }}</dt>
-                    <dd class="mt-1 break-words text-sm font-bold text-[#542D3D]">{{ $nilai }}</dd>
-                </div>
-            @endforeach
-        </dl>
-    </div>
-
     {{-- Form pemeriksaan --}}
-    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
-        <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-6 py-4">
-            <h2 class="text-lg font-bold text-[#542D3D]">Data Pemeriksaan</h2>
-            <p class="mt-0.5 text-sm text-slate-600">Isi pengukuran sesuai hasil pemeriksaan.</p>
-        </div>
-
+    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
         <form method="POST"
               action="{{ route($base . '.data-posyandu.pemeriksaan.store', [
                   'kegiatan' => $kegiatan->id,
@@ -79,13 +57,24 @@
               class="space-y-5 p-4 sm:p-6">
             @csrf
 
+            {{-- Identitas anak --}}
+            <div class="border-b border-[#F1D5E0] pb-4 text-sm text-slate-700">
+                <span class="font-semibold text-slate-600">Anak :</span>
+                <span class="ml-1 font-bold text-[#542D3D]">{{ $anak->nama_anak }}</span>
+                <span class="mx-1.5 text-slate-400">-</span>
+                <span class="font-bold text-[#542D3D]">{{ $umurBulan !== null ? $umurBulan . ' bulan' : '-' }}</span>
+                <span class="mx-1.5 text-slate-400">-</span>
+                <span class="font-semibold text-slate-600">Ibu:</span>
+                <span class="ml-1 font-bold text-[#542D3D]">{{ $namaIbu }}</span>
+            </div>
+
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
-                <div>
-                    <label for="tgl_pemeriksaan" class="{{ $labelClass }}">Tanggal Pemeriksaan {!! $star !!}</label>
-                    <input type="date" id="tgl_pemeriksaan" name="tgl_pemeriksaan"
+                <div class="sm:col-span-2">
+                    <label for="tgl_pemeriksaan" class="{{ $labelClass }}">Tanggal Pemeriksaan</label>
+                    <input type="date" id="tgl_pemeriksaan" name="tgl_pemeriksaan" readonly
                            value="{{ old('tgl_pemeriksaan', $tanggalKegiatan) }}"
-                           required class="{{ $field('tgl_pemeriksaan') }}">
+                           class="{{ $lockedClass }}">
                     @error('tgl_pemeriksaan')
                         <p class="{{ $errorClass }}">{{ $message }}</p>
                     @enderror
@@ -140,9 +129,9 @@
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label for="catatan" class="{{ $labelClass }}">Catatan pemeriksaan</label>
-                    <textarea id="catatan" name="catatan" rows="4"
-                              placeholder="Tambahkan catatan jika diperlukan..."
+                    <label for="catatan" class="{{ $labelClass }}">Catatan</label>
+                    <textarea id="catatan" name="catatan" rows="2"
+                              placeholder="Tuliskan catatan pemeriksaan (jika ada)"
                               class="{{ $field('catatan') }}">{{ old('catatan') }}</textarea>
                     @error('catatan')
                         <p class="{{ $errorClass }}">{{ $message }}</p>
@@ -150,12 +139,23 @@
                 </div>
             </div>
 
+            {{-- Imunisasi dan vitamin: hanya bidan, bila datanya dikirim controller --}}
+            @if ($untukBidan && isset($jadwalImunisasi, $jadwalVitamin))
+                <div class="border-t border-[#F1D5E0] pt-5">
+                    @include('bidan.pemeriksaan-anak.partials.imunisasi')
+                </div>
+
+                <div class="border-t border-[#F1D5E0] pt-5">
+                    @include('bidan.pemeriksaan-anak.partials.vitamin')
+                </div>
+            @endif
+
             {{-- Tombol --}}
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
                 <a href="{{ $base === 'bidan'
-                ? route('bidan.data-posyandu.index')
-                : route($base . '.data-posyandu.show', $kegiatan->id) }}"
-                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">
+                        ? route('bidan.data-posyandu.index')
+                        : route($base . '.data-posyandu.show', $kegiatan->id) }}"
+                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 sm:w-auto">
                     Batal
                 </a>
                 <button type="submit"

@@ -566,7 +566,6 @@ public function editPemeriksaan(
 $this->pastikanKegiatanDalamWilayah($request, $kegiatan);
 
     if ($base === 'kader') {
-        abort_unless($this->kegiatanMasihAktif($kegiatan), 403);
     }
 
     $this->pastikanAnakDalamWilayah($request, $anak);
@@ -607,7 +606,6 @@ public function updatePemeriksaan(
 $this->pastikanKegiatanDalamWilayah($request, $kegiatan);
 
     if ($base === 'kader') {
-        abort_unless($this->kegiatanMasihAktif($kegiatan), 403);
     }
 
     $this->pastikanAnakDalamWilayah($request, $anak);

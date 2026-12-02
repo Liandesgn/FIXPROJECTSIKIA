@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Kelola Bidan')
@@ -48,6 +47,19 @@
 
         return 'Puskesmas ' . $nama;
     };
+
+    // Ambil RW dari wilayah kerja (aman bila relasi belum dimuat)
+    $ambilRw = function ($wilayah) {
+        if (! $wilayah) {
+            return null;
+        }
+
+        $rw = $wilayah->relationLoaded('rw')
+            ? $wilayah->getRelation('rw')
+            : (method_exists($wilayah, 'rw') ? $wilayah->rw()->first() : null);
+
+        return $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : null;
+    };
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -60,7 +72,7 @@
 
     {{-- Ringkasan + tombol Tambah --}}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="inline-flex items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 shadow-sm">
+        <div class="inline-flex items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
             <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FCE7F0] text-[#C9517E]">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 11a3 3 0 1 0 0-6m-8 6a3 3 0 1 0 0-6m-6 13a6 6 0 0 1 12 0m2-5a6 6 0 0 1 6 5"/>
@@ -75,7 +87,7 @@
         @if (!$readOnly)
             @can('user.create')
                 <a href="{{ route('admin.bidan.create') }}"
-                   class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
+                   class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:w-auto">
                     <span class="text-lg leading-none">+</span> Tambah Bidan
                 </a>
             @endcan
@@ -96,37 +108,36 @@
                     </svg>
                     <input id="searchInput" type="search" name="search" value="{{ request('search') }}" autocomplete="off"
                            placeholder="Cari nama / wilayah"
-                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                 </div>
 
                 @if ($readOnly)
-                    <div class="sm:w-64">
+                    <div class="sm:w-72">
                         <label for="wilayahFilter" class="sr-only">Filter wilayah kerja</label>
 
                         <select
                             id="wilayahFilter"
                             name="wilayah_kerja_id"
                             onchange="this.form.submit()"
-                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40"
+                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40"
                         >
                             <option value="">Semua wilayah kerja</option>
 
                             @foreach ($listWilayah as $wilayah)
                                 @php
-                                    $namaWilayah = $formatNamaWilayah(
-                                        $wilayah->kelurahanDesa
-                                    );
-
-                                    $namaPuskesmas = $formatNamaPuskesmas(
-                                        $wilayah->puskesmas?->nama_puskesmas
-                                    );
+                                    // Desa — RW — Puskesmas, supaya tiap pilihan berbeda
+                                    $labelOpsi = collect([
+                                        $formatNamaWilayah($wilayah->kelurahanDesa),
+                                        $ambilRw($wilayah),
+                                        $formatNamaPuskesmas($wilayah->puskesmas?->nama_puskesmas),
+                                    ])->filter()->implode(' — ');
                                 @endphp
 
                                 <option
                                     value="{{ $wilayah->id }}"
                                     @selected((string) request('wilayah_kerja_id') === (string) $wilayah->id)
                                 >
-                                    {{ $namaWilayah }} — {{ $namaPuskesmas }}
+                                    {{ $labelOpsi }}
                                 </option>
                             @endforeach
                         </select>
@@ -134,7 +145,7 @@
                 @endif
 
                 <button type="submit"
-                        class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                        class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
                     Cari
                 </button>
             </form>
@@ -205,7 +216,7 @@
                                     <div class="flex items-center justify-center gap-2">
                                         @can('user.update')
                                             <a href="{{ route('admin.bidan.edit', $bidan->id) }}"
-                                               class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                                               class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.97]">
                                                 Edit
                                             </a>
                                         @endcan
@@ -214,11 +225,11 @@
                                             <form action="{{ route('admin.bidan.destroy', $bidan->id) }}" method="POST" class="m-0"
                                                   data-confirm-delete
                                                   data-name="{{ $bidan->name }}"
-                                                  data-title="Apakah akan menghapus akun Bidan {{ $bidan->name }}?">
+                                                  data-title="Apakah akan menghapus akun {{ $bidan->name }}?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit"
-                                                        class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-200">
+                                                        class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-200 active:scale-[0.97]">
                                                     Hapus
                                                 </button>
                                             </form>

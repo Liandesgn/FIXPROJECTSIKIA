@@ -66,19 +66,26 @@
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
 
-    {{-- Judul --}}
-    <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
-            Detail Status {{ $namaIbu }}
-        </h1>
-        <p class="mt-1 text-sm font-medium text-slate-700">
-            Pemeriksaan / Detail / Detail Status
-        </p>
+    {{-- Judul + tombol Kembali (kanan atas) --}}
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
+                Detail Status {{ $namaIbu }}
+            </h1>
+            <p class="mt-1 text-sm font-medium text-slate-700">
+                Pemeriksaan / Detail / Detail Status
+            </p>
+        </div>
+
+        <a href="{{ route('bidan.pemeriksaan-ibu.show', $ibu->id) }}"
+           class="inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
+            Kembali
+        </a>
     </div>
 
     {{-- Kartu status risiko --}}
-    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
-        <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4 sm:px-6">
+    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none">
+        <div class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-4 sm:px-6">
             <h2 class="text-lg font-bold text-[#542D3D]">
                 Status Risiko Kehamilan - {{ $namaIbu }}
             </h2>
@@ -102,14 +109,6 @@
                 </div>
             @endforeach
         </dl>
-    </div>
-
-    {{-- Tombol kembali --}}
-    <div class="flex justify-end">
-        <a href="{{ route('bidan.pemeriksaan-ibu.show', $ibu->id) }}"
-           class="inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
-            Kembali
-        </a>
     </div>
 
 </div>

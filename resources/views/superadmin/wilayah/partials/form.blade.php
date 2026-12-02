@@ -1,4 +1,3 @@
-
 {{-- Parameter: $kecamatans, $wilayah (opsional, untuk Edit) --}}
 
 @php
@@ -29,10 +28,7 @@
         'rw_id' => old('rw_id', $wilayah?->rw_id),
     ];
 
-    $pilihan = array_map(
-        fn ($v) => $v === null ? '' : (string) $v,
-        $pilihan
-    );
+    $pilihan = array_map(fn ($v) => $v === null ? '' : (string) $v, $pilihan);
 
     $listKecamatan = collect($kecamatans ?? []);
 
@@ -63,20 +59,13 @@
             'title' => 'Pilih Kelurahan / Desa',
             'url' => route('superadmin.wilayah-kerja.dropdown.kelurahan-desa'),
             'param' => 'puskesmas_id',
-            'map' => [
-                'value' => 'id',
-                'label' => 'nama_kelurahan_desa',
-            ],
+            'map' => ['value' => 'id', 'label' => 'nama_kelurahan_desa'],
         ],
         [
             'title' => 'Pilih RW',
             'url' => route('superadmin.wilayah-kerja.dropdown.rw'),
             'param' => 'kelurahan_desa_id',
-            'map' => [
-                'value' => 'id',
-                'label' => 'nomor_rw',
-                'prefix' => 'RW ',
-            ],
+            'map' => ['value' => 'id', 'label' => 'nomor_rw', 'prefix' => 'RW '],
         ],
     ];
 
@@ -101,78 +90,82 @@
     'ddHint' => 'Pilih berurutan: Kecamatan, Puskesmas, Kelurahan/Desa, lalu RW.',
 ])
 
-{{-- Informasi RT dalam RW terpilih --}}
-<div
-    id="informasi-rt-wilayah"
-    class="rounded-xl border border-[#F1D5E0] bg-[#FFF8FA] p-4"
->
-    <h3 class="text-sm font-bold text-[#542D3D]">
-        Cakupan RT dalam RW
-    </h3>
+{{-- RT: ikut dropdown bertingkat, otomatis muncul setelah RW dipilih --}}
+<div>
 
-    <p id="pesan-rt-wilayah" class="mt-1 text-sm text-slate-500">
-        Pilih RW untuk melihat seluruh RT yang termasuk dalam wilayah kerja ini.
-    </p>
+    <div class="mt-1.5 overflow-hidden rounded-xl border border-[#E99AB7] bg-white shadow-sm transition hover:border-[#C9517E]/70">
+        <div class="flex items-center justify-between gap-3 border-b border-[#F1D5E0] bg-[#FCE7F0] px-3 py-2">
+            <p id="pesan-rt-wilayah" class="text-sm font-bold text-[#542D3D]">Pilih RW terlebih dahulu.</p>
 
-    <div
-        id="daftar-rt-wilayah"
-        class="mt-3 flex flex-wrap gap-2"
-    ></div>
+            <span id="jumlah-rt-wilayah"
+                  class="hidden shrink-0 rounded-full bg-white px-3 py-0.5 text-xs font-bold text-[#C9517E] ring-1 ring-[#E99AB7]"></span>
+        </div>
+
+        <ul id="daftar-rt-wilayah"
+            class="grid grid-cols-2 gap-1.5 p-1.5 sm:grid-cols-3 lg:grid-cols-5">
+            <li class="col-span-full px-3 py-3 text-sm text-slate-500">
+                Daftar RT akan muncul di sini setelah RW dipilih.
+            </li>
+        </ul>
+    </div>
+
+
 </div>
 
 <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
-    <a
-        href="{{ route('superadmin.wilayah-kerja.index') }}"
-        class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] active:scale-[0.98] sm:w-auto"
-    >
+    <a href="{{ route('superadmin.wilayah-kerja.index') }}"
+       class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">
         Batal
     </a>
 
-    <button
-        type="submit"
-        class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:w-auto"
-    >
+    <button type="submit"
+            class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
         Simpan
     </button>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-    const rwInput = document.querySelector(
-        '[name="rw_id"]'
-    );
+    const rwInput = document.querySelector('[name="rw_id"]');
+    const pesan   = document.getElementById('pesan-rt-wilayah');
+    const daftar  = document.getElementById('daftar-rt-wilayah');
+    const jumlah  = document.getElementById('jumlah-rt-wilayah');
 
-    const pesan = document.getElementById('pesan-rt-wilayah');
-    const daftar = document.getElementById('daftar-rt-wilayah');
-
-    if (!rwInput || !pesan || !daftar) {
+    if (!rwInput || !pesan || !daftar || !jumlah) {
         return;
     }
 
     const url = @json(route('superadmin.wilayah-kerja.dropdown.rt'));
 
+    const CENTANG = '<svg class="h-4 w-4 shrink-0 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12 5 5 9-10"/></svg>';
+
+    function pesanKosong(teks) {
+        daftar.innerHTML = '';
+
+        const li = document.createElement('li');
+        li.className = 'col-span-full px-3 py-3 text-sm text-slate-500';
+        li.textContent = teks;
+
+        daftar.appendChild(li);
+    }
+
     async function tampilkanRt() {
         const rwId = rwInput.value;
 
-        daftar.innerHTML = '';
+        jumlah.classList.add('hidden');
 
         if (!rwId) {
-            pesan.textContent =
-                'Pilih RW untuk melihat seluruh RT yang termasuk dalam wilayah kerja ini.';
+            pesan.textContent = 'Pilih RW terlebih dahulu.';
+            pesanKosong('Daftar RT akan muncul di sini setelah RW dipilih.');
             return;
         }
 
         pesan.textContent = 'Memuat daftar RT...';
 
         try {
-            const response = await fetch(
-                `${url}?rw_id=${encodeURIComponent(rwId)}`,
-                {
-                    headers: {
-                        'Accept': 'application/json',
-                    },
-                }
-            );
+            const response = await fetch(`${url}?rw_id=${encodeURIComponent(rwId)}`, {
+                headers: { 'Accept': 'application/json' },
+            });
 
             if (!response.ok) {
                 throw new Error('Gagal mengambil daftar RT.');
@@ -181,24 +174,28 @@ document.addEventListener('DOMContentLoaded', function () {
             const data = await response.json();
 
             if (!data.length) {
-                pesan.textContent = 'Belum ada RT yang terdaftar pada RW ini.';
+                pesan.textContent = 'RT dalam RW ini';
+                pesanKosong('Belum ada RT yang terdaftar pada RW ini.');
                 return;
             }
 
-            pesan.textContent = `${data.length} RT termasuk dalam wilayah kerja ini.`;
+            pesan.textContent = 'RT dalam RW ini';
+            jumlah.textContent = `${data.length} RT`;
+            jumlah.classList.remove('hidden');
+
+            daftar.innerHTML = '';
 
             data.forEach(function (rt) {
-                const badge = document.createElement('span');
+                const li = document.createElement('li');
 
-                badge.className =
-                    'rounded-lg border border-[#E99AB7] bg-white px-3 py-2 text-sm font-semibold text-[#542D3D]';
+                li.className = 'flex items-center gap-2 rounded-lg bg-[#FCE7F0]/60 px-3 py-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0]';
+                li.innerHTML = CENTANG + '<span>RT ' + rt.nomor_rt + '</span>';
 
-                badge.textContent = `RT ${rt.nomor_rt}`;
-
-                daftar.appendChild(badge);
+                daftar.appendChild(li);
             });
         } catch (error) {
-            pesan.textContent = 'Daftar RT tidak dapat dimuat. Silakan coba kembali.';
+            pesan.textContent = 'RT dalam RW ini';
+            pesanKosong('Daftar RT tidak dapat dimuat. Silakan coba kembali.');
         }
     }
 

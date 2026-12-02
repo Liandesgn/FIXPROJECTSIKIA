@@ -9,7 +9,7 @@
     </div>
 
     @php
-        $vitaminDipilih = old('id_jadwal_vitamin', $vitaminTerpilih);
+        $vitaminDipilih = old('id_jadwal_vitamin', $vitaminTerpilih ?? null);
     @endphp
 
     <div class="space-y-2">
@@ -28,7 +28,7 @@
             <span class="text-sm text-slate-500">-</span>
         </label>
 
-        @forelse ($jadwalVitamin as $vitamin)
+        @forelse (($jadwalVitamin ?? []) as $vitamin)
             <label class="grid cursor-pointer grid-cols-2 items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-3 transition hover:border-[#E99AB7] hover:bg-[#FCE7F0]/40">
                 <span class="flex items-center gap-2.5">
                     <input

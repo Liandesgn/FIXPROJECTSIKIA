@@ -1,17 +1,16 @@
-
 @extends('layouts.app')
 
 @section('title', 'Jadwal')
 
 @section('content')
 @php
-    $kartu = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm';
+    $kartu = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none';
 
     $band = 'rounded-2xl border border-[#F1D5E0] bg-[#FCE7F0] p-3 sm:p-4';
 
-    $cariClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+    $cariClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
 
-    $pilihClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+    $pilihClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
 
     $ikonCari = '<svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>';
 
@@ -73,7 +72,7 @@
         class="space-y-4"
     >
 
-        {{-- PENCARIAN DAN FILTER TANGGAL --}}
+        {{-- PENCARIAN DAN KALENDER TANGGAL --}}
         <div class="{{ $band }}">
             <div class="flex flex-col gap-3 sm:flex-row">
 
@@ -213,7 +212,7 @@
         class="hidden space-y-4"
     >
 
-        {{-- PENCARIAN, FILTER RW, DAN KALENDER KECIL --}}
+        {{-- PENCARIAN, FILTER RW, DAN KALENDER TANGGAL --}}
         <div class="{{ $band }}">
             <div class="flex flex-col gap-3 sm:flex-row">
 
@@ -256,7 +255,7 @@
                     </select>
                 </div>
 
-                {{-- KALENDER KECIL POSYANDU --}}
+                {{-- KALENDER TANGGAL POSYANDU --}}
                 <div class="sm:w-48">
                     <label for="tanggal-posyandu" class="sr-only">
                         Pilih tanggal Posyandu
@@ -539,8 +538,6 @@
     |--------------------------------------------------------------------------
     | INISIALISASI HALAMAN
     |--------------------------------------------------------------------------
-    | Tab Pemeriksaan menjadi tab pertama yang tampil.
-    | Kalender besar Posyandu sudah tidak digunakan.
     */
 
     document.addEventListener('DOMContentLoaded', function () {

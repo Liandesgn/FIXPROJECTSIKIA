@@ -4,8 +4,16 @@
 
 @section('content')
 @php
-    $kartu = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm';
+    $kartu = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none';
     $ikonKosong = '<svg class="mx-auto mb-3 h-10 w-10 text-[#E99AB7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/></svg>';
+
+    // Jadwal terbaru di atas, yang lama di bawah
+    $urutkanJadwal = fn ($daftar) => collect($daftar ?? [])
+        ->sortByDesc(fn ($j) => ($j->tanggal?->format('Y-m-d') ?? '') . ' ' . ($j->waktu ?? ''))
+        ->values();
+
+    $jadwalPemeriksaan = $urutkanJadwal($jadwalPemeriksaan ?? []);
+    $jadwalPosyandu    = $urutkanJadwal($jadwalPosyandu ?? []);
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">

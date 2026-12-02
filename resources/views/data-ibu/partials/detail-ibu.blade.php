@@ -25,6 +25,9 @@
             return method_exists($w, $nama) ? $w->{$nama}()->first() : null;
         };
 
+        // Satu awalan saja: "Desa X" atau "Kelurahan X"
+        $bersih = fn ($n) => preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim((string) $n));
+
         $kec  = $relasi('kecamatan');
         $desa = $relasi('kelurahanDesa');
         $rw   = $relasi('rw');
@@ -38,9 +41,9 @@
         if ($namaKec) $bagian[] = 'Kec. ' . $namaKec;
 
         if ($desa?->nama_kelurahan_desa) {
-            $bagian[] = (strtolower((string) $desa->jenis) === 'kelurahan' ? 'Kel. ' : 'Desa ') . $desa->nama_kelurahan_desa;
+            $bagian[] = (strtolower((string) $desa->jenis) === 'kelurahan' ? 'Kelurahan ' : 'Desa ') . $bersih($desa->nama_kelurahan_desa);
         } elseif (is_string($kolomDesa) && $kolomDesa !== '') {
-            $bagian[] = 'Desa ' . $kolomDesa;
+            $bagian[] = 'Desa ' . $bersih($kolomDesa);
         }
 
         $nomor = array_filter([
@@ -78,8 +81,7 @@
         ];
     })->sortByDesc('tanggal')->values();
 
-    $batasRiwayat = 4;
-    $adaLebih     = $riwayat->count() > $batasRiwayat;
+    $perHalaman = 10;
 
     // Daftar bulan untuk dropdown "Semua Periode"
     $daftarPeriode = $riwayat
@@ -159,101 +161,100 @@
             </dl>
         </div>
 
+        <div class="{{ $kartu }}">
+            <div class="{{ $kepala }}">
+                <div class="flex items-center gap-3">
+                    <span class="{{ $ikon }}">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor"
+                             stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                  d="M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11Z"/>
+                        </svg>
+                    </span>
 
-<div class="{{ $kartu }}">
-    <div class="{{ $kepala }}">
-        <div class="flex items-center gap-3">
-            <span class="{{ $ikon }}">
-                <svg class="h-4 w-4" viewBox="0 0 24 24"
-                     fill="none" stroke="currentColor"
-                     stroke-width="1.8" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                          d="M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11Z"/>
-                </svg>
-            </span>
+                    <h2 class="text-base font-bold text-[#542D3D]">
+                        {{ $base === 'ibu' ? 'Status Risiko Kehamilan' : 'Status Kehamilan' }}
+                    </h2>
+                </div>
+            </div>
 
-            <h2 class="text-base font-bold text-[#542D3D]">
-                {{ $base === 'ibu' ? 'Status Risiko Kehamilan' : 'Status Kehamilan' }}
-            </h2>
+            <div class="p-5">
+
+                @if ($base === 'ibu')
+                    @php
+                        $tingkatRisiko = $pemeriksaanIbuTerakhir?->tingkat_risiko;
+                        $warnaRisiko = match (strtolower((string) $tingkatRisiko)) {
+                            'rendah' => 'bg-green-100 text-green-700',
+                            'sedang' => 'bg-yellow-100 text-yellow-700',
+                            'tinggi' => 'bg-red-100 text-red-700',
+                            default => 'bg-slate-100 text-slate-600',
+                        };
+                    @endphp
+
+                    <div class="mb-4">
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $warnaRisiko }}">
+                            {{ $tingkatRisiko ? ucfirst($tingkatRisiko) : 'Belum diperiksa' }}
+                        </span>
+                    </div>
+
+                    <div class="space-y-2 text-sm text-slate-700">
+                        <div class="flex justify-between gap-3">
+                            <span>Skor risiko</span>
+                            <span class="font-semibold text-[#542D3D]">
+                                {{ $pemeriksaanIbuTerakhir?->skor_risiko ?? '-' }}
+                            </span>
+                        </div>
+
+                        <div class="flex justify-between gap-3">
+                            <span>Faktor risiko</span>
+                            <span class="text-right font-semibold text-[#542D3D]">
+                                {{ $pemeriksaanIbuTerakhir?->faktor_risiko ?: '-' }}
+                            </span>
+                        </div>
+
+                        <div class="flex justify-between gap-3">
+                            <span>Pemeriksaan Terakhir</span>
+                            <span class="font-semibold text-[#542D3D]">
+                                {{ $pemeriksaanIbuTerakhir?->tgl_pemeriksaan
+                                    ? $formatTanggal($pemeriksaanIbuTerakhir->tgl_pemeriksaan)
+                                    : '-' }}
+                            </span>
+                        </div>
+                    </div>
+
+                @else
+                    <div class="mb-3">
+                        @include('data-ibu.partials.badge', [
+                            'status' => $ibu->status_kehamilan
+                        ])
+                    </div>
+
+                    @if ($ibu->sedangHamil())
+                        <p class="text-sm text-slate-700">
+                            Usia kehamilan:
+                            <span class="font-semibold text-[#542D3D]">
+                                {{ $ibu->usia_kehamilan_sekarang !== null
+                                    ? $ibu->usia_kehamilan_sekarang . ' minggu'
+                                    : '0 minggu' }}
+                            </span>
+                        </p>
+
+                        <p class="mt-1 text-sm text-slate-700">
+                            HPL:
+                            <span class="font-semibold text-[#542D3D]">
+                                {{ $formatTanggal($ibu->hpl) }}
+                            </span>
+                        </p>
+                    @else
+                        <p class="text-sm text-slate-600">
+                            Ibu saat ini tidak dalam status kehamilan.
+                        </p>
+                    @endif
+                @endif
+
+            </div>
         </div>
-    </div>
-
-    <div class="p-5">
-
-        @if ($base === 'ibu')
-            @php
-                $tingkatRisiko = $pemeriksaanIbuTerakhir?->tingkat_risiko;
-                $warnaRisiko = match (strtolower((string) $tingkatRisiko)) {
-                    'rendah' => 'bg-green-100 text-green-700',
-                    'sedang' => 'bg-yellow-100 text-yellow-700',
-                    'tinggi' => 'bg-red-100 text-red-700',
-                    default => 'bg-slate-100 text-slate-600',
-                };
-            @endphp
-
-            <div class="mb-4">
-                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $warnaRisiko }}">
-                    {{ $tingkatRisiko ? ucfirst($tingkatRisiko) : 'Belum diperiksa' }}
-                </span>
-            </div>
-
-            <div class="space-y-2 text-sm text-slate-700">
-                <div class="flex justify-between gap-3">
-                    <span>Skor risiko</span>
-                    <span class="font-semibold text-[#542D3D]">
-                        {{ $pemeriksaanIbuTerakhir?->skor_risiko ?? '-' }}
-                    </span>
-                </div>
-
-                <div class="flex justify-between gap-3">
-                    <span>Faktor risiko</span>
-                    <span class="text-right font-semibold text-[#542D3D]">
-                        {{ $pemeriksaanIbuTerakhir?->faktor_risiko ?: '-' }}
-                    </span>
-                </div>
-
-                <div class="flex justify-between gap-3">
-                    <span>Pemeriksaan Terakhir</span>
-                    <span class="font-semibold text-[#542D3D]">
-                        {{ $pemeriksaanIbuTerakhir?->tgl_pemeriksaan
-                            ? $formatTanggal($pemeriksaanIbuTerakhir->tgl_pemeriksaan)
-                            : '-' }}
-                    </span>
-                </div>
-            </div>
-
-        @else
-            <div class="mb-3">
-                @include('data-ibu.partials.badge', [
-                    'status' => $ibu->status_kehamilan
-                ])
-            </div>
-
-            @if ($ibu->sedangHamil())
-                <p class="text-sm text-slate-700">
-                    Usia kehamilan:
-                    <span class="font-semibold text-[#542D3D]">
-                        {{ $ibu->usia_kehamilan_sekarang !== null
-                            ? $ibu->usia_kehamilan_sekarang . ' minggu'
-                            : '0 minggu' }}
-                    </span>
-                </p>
-
-                <p class="mt-1 text-sm text-slate-700">
-                    HPL:
-                    <span class="font-semibold text-[#542D3D]">
-                        {{ $formatTanggal($ibu->hpl) }}
-                    </span>
-                </p>
-            @else
-                <p class="text-sm text-slate-600">
-                    Ibu saat ini tidak dalam status kehamilan.
-                </p>
-            @endif
-        @endif
-
-    </div>
-</div>
 
     </div>
 
@@ -265,21 +266,21 @@
                 <h2 class="text-base font-bold text-[#542D3D]">Data Anak</h2>
             </div>
 
-        @if ($base === 'admin')
-            @if ($ibu->status_kehamilan === \App\Enums\StatusKehamilanEnum::Melahirkan)
-                @can('anak.create')
-                    <a href="{{ route('admin.data-anak.create', ['ibu_id' => $ibu->id]) }}"
-                    class="inline-flex items-center gap-2 rounded-xl bg-[#C9517E] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
-                        <span class="text-lg leading-none">+</span>
-                        Tambah Data Anak
-                    </a>
-                @endcan
-            @else
-                <span class="rounded-xl bg-slate-100 px-4 py-2 text-xs font-medium text-slate-500">
-                    Menunggu ibu melahirkan
-                </span>
+            @if ($base === 'admin')
+                @if ($ibu->status_kehamilan === \App\Enums\StatusKehamilanEnum::Melahirkan)
+                    @can('anak.create')
+                        <a href="{{ route('admin.data-anak.create', ['ibu_id' => $ibu->id]) }}"
+                           class="inline-flex items-center gap-2 rounded-xl bg-[#C9517E] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
+                            <span class="text-lg leading-none">+</span>
+                            Tambah Data Anak
+                        </a>
+                    @endcan
+                @else
+                    <span class="rounded-xl bg-slate-100 px-4 py-2 text-xs font-medium text-slate-500">
+                        Menunggu ibu melahirkan
+                    </span>
+                @endif
             @endif
-        @endif
         </div>
 
         @if ($ibu->anak->isNotEmpty())
@@ -399,35 +400,20 @@
         </div>
     @endif
 
-    {{-- Riwayat Pemeriksaan Kehamilan --}}
-    <div data-riwayat class="{{ $kartu }}">
+    {{-- Riwayat Pemeriksaan Kehamilan (paginasi 10 baris) --}}
+    <div data-pager data-per-page="{{ $perHalaman }}" class="{{ $kartu }}">
         <div class="{{ $kepala }}">
-            <div>
-                <h2 class="text-base font-bold text-[#542D3D]">Riwayat Pemeriksaan Kehamilan</h2>
-                <p class="mt-0.5 text-sm text-slate-600">Riwayat pemeriksaan ibu berdasarkan data pemeriksaan yang tersimpan.</p>
-            </div>
+            <h2 class="text-base font-bold text-[#542D3D]">Riwayat Pemeriksaan Kehamilan</h2>
 
-            <div class="flex flex-wrap items-center gap-2">
-                {{-- Dropdown periode (halaman role Ibu, sesuai wireframe) --}}
-                @if ($filterPeriode && $daftarPeriode->isNotEmpty())
-                    <select data-periode-filter aria-label="Filter periode"
-                            class="rounded-xl border-2 border-[#E99AB7] bg-white px-3 py-2 text-sm font-semibold text-[#542D3D] outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
-                        <option value="">Semua Periode</option>
-                        @foreach ($daftarPeriode as $periode)
-                            <option value="{{ $periode }}">{{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode.'-01')->translatedFormat('F Y') }}</option>
-                        @endforeach
-                    </select>
-                @endif
-
-                @if ($adaLebih)
-                    <button type="button" data-riwayat-toggle
-                            data-label-buka="Tampilkan semua"
-                            data-label-tutup="Tampilkan sedikit"
-                            class="rounded-xl border-2 border-[#C9517E] bg-white px-4 py-2 text-sm font-semibold text-[#C9517E] transition hover:bg-[#C9517E] hover:text-white focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
-                        Tampilkan semua
-                    </button>
-                @endif
-            </div>
+            @if ($filterPeriode && $daftarPeriode->isNotEmpty())
+                <select data-periode-filter aria-label="Filter periode"
+                        class="rounded-xl border-2 border-[#E99AB7] bg-white px-3 py-2 text-sm font-semibold text-[#542D3D] outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                    <option value="">Semua Periode</option>
+                    @foreach ($daftarPeriode as $periode)
+                        <option value="{{ $periode }}">{{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode.'-01')->translatedFormat('F Y') }}</option>
+                    @endforeach
+                </select>
+            @endif
         </div>
 
         @if ($riwayat->isNotEmpty())
@@ -445,31 +431,39 @@
 
                     <tbody class="divide-y divide-[#F7E6ED]">
                         @foreach ($riwayat as $r)
-                            @php $lebih = $loop->index >= $batasRiwayat; @endphp
-                            <tr class="transition-colors hover:bg-[#FCE7F0]/40 {{ $lebih ? 'hidden' : '' }}"
+                            <tr data-row
                                 data-periode="{{ $r['tanggal'] ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m') : '' }}"
-                                @if ($lebih) data-extra @endif>
-                                <td class="px-5 py-3">{{ $formatTanggal($r['tanggal']) }}</td>
-                                <td class="px-5 py-3">{{ $r['usia'] !== null ? $r['usia'].' mgg' : '-' }}</td>
+                                class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
+                                <td class="whitespace-nowrap px-5 py-3">{{ $formatTanggal($r['tanggal']) }}</td>
+                                <td class="whitespace-nowrap px-5 py-3">{{ $r['usia'] !== null ? $r['usia'].' mgg' : '-' }}</td>
                                 <td class="px-5 py-3 text-center">{{ $angka($r['bb']) }}</td>
                                 <td class="px-5 py-3 text-center">{{ $r['td'] ?? '-' }}</td>
                                 <td class="px-5 py-3 text-center">
                                     @if ($r['status'] === 'normal')
-                                        <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">Normal</span>
+                                        <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">Normal</span>
                                     @elseif ($r['status'] === 'perlu_perhatian')
-                                        <span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">Perlu Perhatian</span>
+                                        <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">Perlu Perhatian</span>
                                     @else
                                         <span class="text-slate-500">-</span>
                                     @endif
                                 </td>
                             </tr>
                         @endforeach
+
+                        <tr data-pager-empty class="hidden">
+                            <td colspan="5" class="px-5 py-10 text-center text-sm font-medium text-slate-600">Data tidak ditemukan.</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
+
+            <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-4 py-3 sm:flex-row">
+                <p data-pager-info class="text-xs font-medium text-slate-600"></p>
+                <div data-pager-nav class="inline-flex items-center gap-1"></div>
+            </div>
         @else
             <div class="px-5 py-10 text-center">
-                <p class="text-sm font-medium text-slate-600">Belum ada riwayat pemeriksaan kehamilan.</p>
+                <p class="text-sm font-semibold text-slate-600">Belum ada riwayat pemeriksaan kehamilan.</p>
                 <p class="mt-1 text-xs text-slate-500">Data akan ditampilkan setelah pemeriksaan tersimpan.</p>
             </div>
         @endif
@@ -480,42 +474,89 @@
 @once
     @push('scripts')
         <script>
-            // Tombol "Tampilkan semua" / "Tampilkan sedikit"
-            document.addEventListener('click', function (e) {
-                const btn = e.target.closest('[data-riwayat-toggle]');
-                if (!btn) return;
+            // Paginasi riwayat (sisi tampilan saja, data tetap dari backend).
+            (function () {
+                if (window.__sikiaPager) return;
+                window.__sikiaPager = true;
 
-                const box  = btn.closest('[data-riwayat]');
-                const rows = box.querySelectorAll('[data-extra]');
-                const buka = rows.length > 0 && rows[0].classList.contains('hidden');
+                var BTN = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-[#F1D5E0] bg-white px-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30';
+                var BTN_ON = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-[#C9517E] px-2 text-sm font-bold text-white shadow-sm';
+                var BTN_OFF = 'inline-flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-lg border border-[#F1D5E0] bg-white text-lg text-slate-300';
 
-                rows.forEach(function (r) { r.classList.toggle('hidden', !buka); });
-                btn.textContent = buka ? btn.dataset.labelTutup : btn.dataset.labelBuka;
-            });
-
-            // Dropdown "Semua Periode": menyaring baris riwayat berdasarkan bulan
-            document.addEventListener('change', function (e) {
-                const sel = e.target.closest('[data-periode-filter]');
-                if (!sel) return;
-
-                const box   = sel.closest('[data-riwayat]');
-                const rows  = box.querySelectorAll('tbody tr[data-periode]');
-                const btn   = box.querySelector('[data-riwayat-toggle]');
-                const nilai = sel.value;
-
-                rows.forEach(function (r) {
-                    if (nilai === '') {
-                        r.classList.toggle('hidden', r.hasAttribute('data-extra'));
-                    } else {
-                        r.classList.toggle('hidden', r.dataset.periode !== nilai);
-                    }
-                });
-
-                if (btn) {
-                    btn.classList.toggle('hidden', nilai !== '');
-                    btn.textContent = btn.dataset.labelBuka;
+                function tombol(teks, kelas, aksi, label) {
+                    var el = document.createElement(aksi ? 'button' : 'span');
+                    el.className = kelas;
+                    el.textContent = teks;
+                    if (label) el.setAttribute('aria-label', label);
+                    if (aksi) { el.type = 'button'; el.addEventListener('click', aksi); }
+                    else if (kelas === BTN_OFF) { el.setAttribute('aria-disabled', 'true'); }
+                    return el;
                 }
-            });
+
+                function mulai(box) {
+                    var per    = parseInt(box.dataset.perPage || '10', 10);
+                    var rows   = [].slice.call(box.querySelectorAll('[data-row]'));
+                    var info   = box.querySelector('[data-pager-info]');
+                    var nav    = box.querySelector('[data-pager-nav]');
+                    var kosong = box.querySelector('[data-pager-empty]');
+                    var pilih  = box.querySelector('[data-periode-filter]');
+                    var state  = { page: 1, filter: '' };
+
+                    function gambar() {
+                        var daftar = rows.filter(function (r) { return state.filter === '' || r.dataset.periode === state.filter; });
+                        var total = daftar.length;
+                        var halaman = Math.max(1, Math.ceil(total / per));
+                        if (state.page > halaman) state.page = halaman;
+
+                        var awal = (state.page - 1) * per;
+                        var akhir = Math.min(awal + per, total);
+
+                        rows.forEach(function (r) { r.classList.add('hidden'); });
+                        daftar.slice(awal, akhir).forEach(function (r) { r.classList.remove('hidden'); });
+
+                        if (kosong) kosong.classList.toggle('hidden', total > 0);
+                        if (info) info.textContent = total ? 'Menampilkan ' + (awal + 1) + '–' + akhir + ' dari ' + total + ' data' : 'Tidak ada data';
+                        if (!nav) return;
+
+                        nav.innerHTML = '';
+                        if (halaman <= 1) return;
+
+                        var ke = function (p) { return function () { state.page = p; gambar(); }; };
+
+                        nav.appendChild(state.page === 1
+                            ? tombol('‹', BTN_OFF)
+                            : tombol('‹', BTN + ' text-lg text-[#C9517E]', ke(state.page - 1), 'Halaman sebelumnya'));
+
+                        var dari = Math.max(state.page - 1, 1);
+                        var sampai = Math.min(state.page + 1, halaman);
+
+                        if (dari > 1) {
+                            nav.appendChild(tombol('1', BTN, ke(1)));
+                            if (dari > 2) nav.appendChild(tombol('…', 'px-1 text-slate-400'));
+                        }
+                        for (var i = dari; i <= sampai; i++) {
+                            nav.appendChild(i === state.page ? tombol(String(i), BTN_ON) : tombol(String(i), BTN, ke(i)));
+                        }
+                        if (sampai < halaman) {
+                            if (sampai < halaman - 1) nav.appendChild(tombol('…', 'px-1 text-slate-400'));
+                            nav.appendChild(tombol(String(halaman), BTN, ke(halaman)));
+                        }
+
+                        nav.appendChild(state.page === halaman
+                            ? tombol('›', BTN_OFF)
+                            : tombol('›', BTN + ' text-lg text-[#C9517E]', ke(state.page + 1), 'Halaman berikutnya'));
+                    }
+
+                    if (pilih) {
+                        pilih.addEventListener('change', function () { state.filter = pilih.value; state.page = 1; gambar(); });
+                    }
+                    gambar();
+                }
+
+                document.addEventListener('DOMContentLoaded', function () {
+                    document.querySelectorAll('[data-pager]').forEach(mulai);
+                });
+            })();
         </script>
     @endpush
 @endonce
