@@ -11,12 +11,13 @@
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
     $star = '<span class="text-[#C9517E]">*</span>';
 
-    // Kolom yang gagal validasi diberi garis merah
     $field = fn (string $nama) => $errors->has($nama) ? $errorFieldClass : $fieldClass;
 
-    // Umur anak (bulan) pada tanggal kegiatan
-    $umurBulan = ($anak->tgl_lahir && ($kegiatan->tanggal ?? null))
-        ? (int) \Carbon\Carbon::parse($anak->tgl_lahir)->diffInMonths(\Carbon\Carbon::parse($kegiatan->tanggal))
+    // Umur anak dihitung berdasarkan tanggal pemeriksaan
+    $tanggalPemeriksaan = \Carbon\Carbon::parse($pemeriksaan->tgl_pemeriksaan);
+
+    $umurBulan = $anak->tgl_lahir
+        ? (int) \Carbon\Carbon::parse($anak->tgl_lahir)->diffInMonths($tanggalPemeriksaan)
         : null;
 
     $namaIbu = $anak->ibu?->user?->name ?? '-';
@@ -32,10 +33,12 @@
         <p class="mt-1 text-sm font-medium text-slate-700">Pendataan Posyandu / Edit</p>
     </div>
 
-    {{-- Pesan validasi (satu baris, sesuai wireframe) --}}
+    {{-- Pesan validasi --}}
     @if ($errors->any())
         <div class="flex items-center gap-3 rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert">
-            <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
+            </svg>
             Data belum valid. Mohon perbaiki isian yang ditandai.
         </div>
     @endif
@@ -44,7 +47,6 @@
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
         <form method="POST"
               action="{{ route('kader.data-posyandu.pemeriksaan.update', [
-                  'kegiatan' => $kegiatan->id,
                   'anak' => $anak->id,
                   'pemeriksaan' => $pemeriksaan->id,
               ]) }}"
@@ -68,8 +70,11 @@
 
                 <div class="sm:col-span-2">
                     <label for="tgl_pemeriksaan" class="{{ $labelClass }}">Tanggal Pemeriksaan</label>
-                    <input type="date" id="tgl_pemeriksaan" name="tgl_pemeriksaan" readonly
-                           value="{{ old('tgl_pemeriksaan', optional($pemeriksaan->tgl_pemeriksaan)->format('Y-m-d') ?? $pemeriksaan->tgl_pemeriksaan) }}"
+                    <input type="date"
+                           id="tgl_pemeriksaan"
+                           name="tgl_pemeriksaan"
+                           readonly
+                           value="{{ old('tgl_pemeriksaan', $tanggalPemeriksaan->format('Y-m-d')) }}"
                            class="{{ $lockedClass }}">
                     @error('tgl_pemeriksaan')
                         <p class="{{ $errorClass }}">{{ $message }}</p>
@@ -78,9 +83,14 @@
 
                 <div>
                     <label for="berat_badan" class="{{ $labelClass }}">Berat Badan (kg) {!! $star !!}</label>
-                    <input type="number" step="0.01" min="0.1" max="100"
-                           id="berat_badan" name="berat_badan"
-                           value="{{ old('berat_badan', $pemeriksaan->berat_badan) }}" required
+                    <input type="number"
+                           step="0.01"
+                           min="0.1"
+                           max="100"
+                           id="berat_badan"
+                           name="berat_badan"
+                           value="{{ old('berat_badan', $pemeriksaan->berat_badan) }}"
+                           required
                            class="{{ $field('berat_badan') }}">
                     @error('berat_badan')
                         <p class="{{ $errorClass }}">{{ $message }}</p>
@@ -89,9 +99,14 @@
 
                 <div>
                     <label for="tinggi_badan" class="{{ $labelClass }}">Tinggi Badan (cm) {!! $star !!}</label>
-                    <input type="number" step="0.01" min="1" max="200"
-                           id="tinggi_badan" name="tinggi_badan"
-                           value="{{ old('tinggi_badan', $pemeriksaan->tinggi_badan) }}" required
+                    <input type="number"
+                           step="0.01"
+                           min="1"
+                           max="200"
+                           id="tinggi_badan"
+                           name="tinggi_badan"
+                           value="{{ old('tinggi_badan', $pemeriksaan->tinggi_badan) }}"
+                           required
                            class="{{ $field('tinggi_badan') }}">
                     @error('tinggi_badan')
                         <p class="{{ $errorClass }}">{{ $message }}</p>
@@ -100,8 +115,12 @@
 
                 <div>
                     <label for="lingkar_kepala" class="{{ $labelClass }}">Lingkar Kepala (cm)</label>
-                    <input type="number" step="0.01" min="1" max="100"
-                           id="lingkar_kepala" name="lingkar_kepala"
+                    <input type="number"
+                           step="0.01"
+                           min="1"
+                           max="100"
+                           id="lingkar_kepala"
+                           name="lingkar_kepala"
                            value="{{ old('lingkar_kepala', $pemeriksaan->lingkar_kepala) }}"
                            class="{{ $field('lingkar_kepala') }}">
                     @error('lingkar_kepala')
@@ -111,8 +130,12 @@
 
                 <div>
                     <label for="lila" class="{{ $labelClass }}">LILA (cm)</label>
-                    <input type="number" step="0.01" min="1" max="100"
-                           id="lila" name="lila"
+                    <input type="number"
+                           step="0.01"
+                           min="1"
+                           max="100"
+                           id="lila"
+                           name="lila"
                            value="{{ old('lila', $pemeriksaan->lila) }}"
                            class="{{ $field('lila') }}">
                     @error('lila')
@@ -122,7 +145,9 @@
 
                 <div class="sm:col-span-2">
                     <label for="catatan" class="{{ $labelClass }}">Catatan</label>
-                    <textarea id="catatan" name="catatan" rows="2"
+                    <textarea id="catatan"
+                              name="catatan"
+                              rows="2"
                               placeholder="Tuliskan catatan pemeriksaan (jika ada)"
                               class="{{ $field('catatan') }}">{{ old('catatan', $pemeriksaan->catatan) }}</textarea>
                     @error('catatan')
@@ -133,10 +158,11 @@
 
             {{-- Tombol --}}
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
-                <a href="{{ route('kader.data-posyandu.index', $kegiatan->id) }}"
+                <a href="{{ route('kader.data-posyandu.index') }}"
                    class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 sm:w-auto">
                     Batal
                 </a>
+
                 <button type="submit"
                         class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
                     Simpan

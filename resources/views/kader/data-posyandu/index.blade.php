@@ -226,38 +226,28 @@
                                         Detail
                                     </a>
 
-                                    @if ($anak->pemeriksaan_id && $anak->kegiatan_posyandu_id)
+@if ($anak->pemeriksaan_id)
 
-                                        {{-- Edit pemeriksaan --}}
-                                        <a href="{{ route($routePrefix . '.data-posyandu.pemeriksaan.edit', [
-                                            'kegiatan' => $anak->kegiatan_posyandu_id,
-                                            'anak' => $anak->anak_id,
-                                            'pemeriksaan' => $anak->pemeriksaan_id,
-                                        ]) }}"
-                                           class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
-                                            Edit
-                                        </a>
+    {{-- Edit pemeriksaan hari ini --}}
+    <a href="{{ route($routePrefix . '.data-posyandu.pemeriksaan.edit', [
+        'anak' => $anak->anak_id,
+        'pemeriksaan' => $anak->pemeriksaan_id,
+    ]) }}"
+       class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
+        Edit
+    </a>
 
-                                    @elseif (!$anak->pemeriksaan_id && $jadwalHariIni?->jadwalPosyandu?->kegiatan)
+@else
 
-                                        @php
-                                            $kegiatanInput = $jadwalHariIni->jadwalPosyandu->kegiatan;
-                                        @endphp
+    {{-- Input pemeriksaan hari ini --}}
+    <a href="{{ route($routePrefix . '.data-posyandu.pemeriksaan.create', [
+        'anak' => $anak->anak_id,
+    ]) }}"
+       class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
+        Input
+    </a>
 
-                                        {{-- Input pemeriksaan --}}
-                                        <a href="{{ route($routePrefix . '.data-posyandu.pemeriksaan.create', [
-                                            'kegiatan' => $kegiatanInput->id,
-                                            'anak' => $anak->anak_id,
-                                        ]) }}"
-                                           class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
-                                            Input
-                                        </a>
-
-                                    @else
-
-                                        <span class="text-xs font-medium text-slate-500">Belum Ada Kegiatan</span>
-
-                                    @endif
+@endif
 
                                 </div>
                             </td>

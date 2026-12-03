@@ -6,19 +6,21 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        //
+        Schema::table('pemeriksaan_posyandu', function (Blueprint $table) {
+            $table->foreignId('kegiatan_posyandu_id')
+                ->nullable()
+                ->change();
+        });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        //
+        Schema::table('pemeriksaan_posyandu', function (Blueprint $table) {
+            $table->foreignId('kegiatan_posyandu_id')
+                ->nullable(false)
+                ->change();
+        });
     }
 };

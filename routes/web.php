@@ -502,30 +502,27 @@ Route::patch('notifikasi/baca-semua', [NotifikasiController::class, 'markAllAsRe
             Route::get('data-posyandu/{kegiatan}', [DataPosyanduController::class, 'show'])
                 ->name('data-posyandu.show');
 
-             // Modul 3 - Pemeriksaan Pertumbuhan Anak
-            // Create pemeriksaan — tetap menggunakan DataPosyanduController
-            Route::get(
-                'data-posyandu/{kegiatan}/anak/{anak}/pemeriksaan/create',
-                [DataPosyanduController::class, 'createPemeriksaan']
-            )->name('data-posyandu.pemeriksaan.create');
+   // Modul 3 - Pemeriksaan Pertumbuhan Anak
+Route::get(
+    'data-posyandu/anak/{anak}/pemeriksaan/create',
+    [PemeriksaanAnakController::class, 'create']
+)->name('data-posyandu.pemeriksaan.create');
 
-            // Store pemeriksaan — tetap menggunakan DataPosyanduController
-            Route::post(
-                'data-posyandu/{kegiatan}/anak/{anak}/pemeriksaan',
-                [DataPosyanduController::class, 'storePemeriksaan']
-            )->name('data-posyandu.pemeriksaan.store');
+Route::post(
+    'data-posyandu/anak/{anak}/pemeriksaan',
+    [PemeriksaanAnakController::class, 'store']
+)->name('data-posyandu.pemeriksaan.store');
 
-            // Edit pemeriksaan — pindah ke PemeriksaanAnakController
-            Route::get(
-                'data-posyandu/{kegiatan}/anak/{anak}/pemeriksaan/{pemeriksaan}/edit',
-                [PemeriksaanAnakController::class, 'edit']
-            )->name('data-posyandu.pemeriksaan.edit');
+Route::get(
+    'data-posyandu/anak/{anak}/pemeriksaan/{pemeriksaan}/edit',
+    [PemeriksaanAnakController::class, 'edit']
+)->name('data-posyandu.pemeriksaan.edit');
 
-            // Update pemeriksaan — pindah ke PemeriksaanAnakController
-            Route::put(
-                'data-posyandu/{kegiatan}/anak/{anak}/pemeriksaan/{pemeriksaan}',
-                [PemeriksaanAnakController::class, 'update']
-                )->name('data-posyandu.pemeriksaan.update');
+Route::put(
+    'data-posyandu/anak/{anak}/pemeriksaan/{pemeriksaan}',
+    [PemeriksaanAnakController::class, 'update']
+)->name('data-posyandu.pemeriksaan.update');
+
             
                 // Modul 5 - Edukasi Kesehatan
 Route::prefix('edukasi')
@@ -634,26 +631,27 @@ Route::prefix('konsultasi')
             Route::get('data-posyandu/{kegiatan}', [DataPosyanduController::class, 'show'])
                 ->name('data-posyandu.show');
 
-          // Modul 3 - Pemeriksaan Pertumbuhan Anak
-            Route::get(
-                'data-posyandu/{kegiatan}/anak/{anak}/pemeriksaan/create',
-                [DataPosyanduController::class, 'createPemeriksaan']
-            )->name('data-posyandu.pemeriksaan.create');
+// Modul 3 - Pemeriksaan Pertumbuhan Anak
 
-            Route::post(
-                'data-posyandu/{kegiatan}/anak/{anak}/pemeriksaan',
-                [DataPosyanduController::class, 'storePemeriksaan']
-            )->name('data-posyandu.pemeriksaan.store');
+Route::get(
+    'data-posyandu/anak/{anak}/pemeriksaan/create',
+    [DataPosyanduController::class, 'createPemeriksaan']
+)->name('data-posyandu.pemeriksaan.create');
 
-            Route::get(
-                'data-posyandu/{kegiatan}/anak/{anak}/pemeriksaan/{pemeriksaan}/edit',
-                [DataPosyanduController::class, 'editPemeriksaan']
-            )->name('data-posyandu.pemeriksaan.edit');
+Route::post(
+    'data-posyandu/anak/{anak}/pemeriksaan',
+    [DataPosyanduController::class, 'storePemeriksaan']
+)->name('data-posyandu.pemeriksaan.store');
 
-            Route::put(
-                'data-posyandu/{kegiatan}/anak/{anak}/pemeriksaan/{pemeriksaan}',
-                [DataPosyanduController::class, 'updatePemeriksaan']
-            )->name('data-posyandu.pemeriksaan.update');
+Route::get(
+    'data-posyandu/anak/{anak}/pemeriksaan/{pemeriksaan}/edit',
+    [DataPosyanduController::class, 'editPemeriksaan']
+)->name('data-posyandu.pemeriksaan.edit');
+
+Route::put(
+    'data-posyandu/anak/{anak}/pemeriksaan/{pemeriksaan}',
+    [DataPosyanduController::class, 'updatePemeriksaan']
+)->name('data-posyandu.pemeriksaan.update');
 
             Route::get('/jadwal', [KaderJadwalController::class, 'index'])
                 ->name('jadwal.index');
