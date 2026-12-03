@@ -26,7 +26,7 @@
             <a href="{{ route('ibu.konsultasi.index') }}"
                class="inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-300 px-3 py-1.5 text-[10px] font-medium text-gray-700 hover:bg-gray-100">
                 <span class="text-sm">←</span>
-                Kembali ke chat
+                Kembali kechat
             </a>
 
             <h2 class="text-xs font-semibold text-gray-800">
