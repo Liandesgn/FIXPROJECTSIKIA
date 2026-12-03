@@ -550,17 +550,24 @@
             const form = e.target;
             if (!(form instanceof HTMLFormElement) || form.dataset.confirmed) return;
 
-            if (form.hasAttribute('data-confirm-delete')) {
-                e.preventDefault();
-                SikiaConfirm({
-                    danger: true,
-                    title: form.dataset.title || ('Apakah akan menghapus akun ' + (form.dataset.name || '') + '?'),
-                    text: form.dataset.text || 'Data akun akan dihapus secara permanen dan tidak dapat dipulihkan. Lanjutkan?',
-                    confirmText: form.dataset.confirmText || 'Ya, Hapus Akun'
-                }, function () { form.dataset.confirmed = '1'; form.submit(); });
-            } else if (form.hasAttribute('data-confirm-toggle')) {
-                e.preventDefault();
-                const active = form.dataset.active === '1';
+if (form.hasAttribute('data-confirm-delete')) {
+    e.preventDefault();
+
+    SikiaConfirm({
+        danger: true,
+        title: form.dataset.title || (
+            'Apakah akan menghapus akun ' + (form.dataset.name || '') + '?'
+        ),
+        text: form.dataset.text || 'Data akun akan dihapus secara permanen dan tidak dapat dipulihkan. Lanjutkan?',
+        confirmText: form.dataset.confirmText || 'Ya, Hapus Akun'
+    }, function () {
+        form.dataset.confirmed = '1';
+        form.submit();
+    });
+
+} else if (form.hasAttribute('data-confirm-toggle')) {
+    e.preventDefault();
+    const active = form.dataset.active === '1';
                 SikiaConfirm({
                     title: (active ? 'Apakah akan menonaktifkan akun ' : 'Apakah akan mengaktifkan akun ') + (form.dataset.name || '') + '?',
                     text: active ? 'Akun nonaktif tidak dapat login ke sistem. Lanjutkan?' : 'Akun aktif dapat kembali login dan menggunakan sistem. Lanjutkan?',

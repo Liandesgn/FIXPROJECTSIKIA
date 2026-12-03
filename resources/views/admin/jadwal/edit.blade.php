@@ -145,13 +145,12 @@
                         <select name="id_wilayah_kerja" id="id_wilayah_kerja" required class="{{ $fieldClass }}">
                             <option value="">Pilih kelurahan/desa</option>
 
-                            @foreach ($wilayahs as $wilayah)
-                                <option value="{{ $wilayah->id }}"
-                                    @selected((string) old('id_wilayah_kerja', $detail['id_wilayah_kerja']) === (string) $wilayah->id)>
-                                    {{ $wilayah->kelurahanDesa?->nama_kelurahan_desa ?? $wilayah->nama_wilayah }}
-                                    - {{ $wilayah->nama_wilayah }}
-                                </option>
-                            @endforeach
+@foreach ($wilayahs as $wilayah)
+    <option value="{{ $wilayah->id }}"
+        @selected((string) old('id_wilayah_kerja', $detail['id_wilayah_kerja']) === (string) $wilayah->id)>
+        {{ $wilayah->kelurahanDesa?->nama_kelurahan_desa ?? '-' }}
+    </option>
+@endforeach
                         </select>
                     </div>
 

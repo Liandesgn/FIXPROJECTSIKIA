@@ -1,0 +1,432 @@
+ @extends('layouts.app')
+
+@section('title', 'Konsultasi Bidan')
+
+@section('content')
+<div class="w-full min-h-screen bg-white px-5 py-5 sm:px-7">
+
+    {{-- Judul halaman --}}
+    <div class="mb-6">
+        <h1 class="text-[22px] font-bold leading-tight text-gray-900">
+            Konsultasi Bidan
+        </h1>
+        <p class="mt-1 text-xs text-gray-600">
+            Konsultasi Bidan
+        </p>
+    </div>
+
+    {{-- Kartu konsultasi --}}
+    <div class="mx-auto w-full max-w-[850px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+
+        {{-- Header Bidan --}}
+        <div class="flex h-[62px] items-center justify-between border-b border-gray-200 px-4">
+
+            <div class="flex min-w-0 items-center gap-3">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#FCE7F0] text-sm font-bold text-[#C9517E]">
+                    {{ strtoupper(substr($bidan->user->name ?? 'B', 0, 1)) }}
+                </div>
+
+                <div class="min-w-0">
+                    <h2 class="truncate text-[15px] font-semibold leading-tight text-gray-800">
+                        {{ $bidan->user->name ?? 'Bidan' }}
+                    </h2>
+                    <p class="mt-0.5 text-[9px] text-gray-400">
+                        Bidan wilayah tempat tinggal Ibu
+                    </p>
+                </div>
+            </div>
+
+            <a href="{{ route('ibu.konsultasi.riwayat') }}"
+               class="ml-3 shrink-0 rounded-md bg-gray-200 px-4 py-1.5 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-300">
+                Riwayat
+            </a>
+        </div>
+
+        {{-- Area percakapan --}}
+    <div id="area-pesan"
+     data-url-pesan-baru="{{ route('ibu.konsultasi.pesan-terbaru') }}"
+     data-last-id="{{ $pesan->last()?->id ?? 0 }}"
+     class="flex h-[480px] flex-col gap-5 overflow-y-auto bg-white px-5 py-4">
+
+            {{-- Penanda sesi --}}
+            @if ($sesiAktif)
+                <div class="flex justify-center py-1">
+                    <span class="rounded-full bg-gray-200 px-4 py-1 text-[9px] font-medium text-gray-600">
+                        Sesi aktif - {{ $sesiAktif->created_at->translatedFormat('l, d/m/Y') }}
+                    </span>
+                </div>
+            @endif
+
+            @forelse ($pesan as $item)
+
+                {{-- Pesan Ibu --}}
+                @if ($item->pengirim === 'ibu')
+
+                    <div class="flex justify-end">
+                        <div class="max-w-[80%]">
+                            <div class="rounded-xl rounded-br-sm bg-[#F3F3F3] px-3 py-2.5 text-[11px] leading-relaxed text-gray-800">
+                                <p class="whitespace-pre-line break-words">{{ $item->isi }}</p>
+
+                                <p class="mt-1 text-right text-[9px] text-gray-500">
+                                    {{ $item->created_at->format('H:i') }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                {{-- Balasan otomatis Bidan --}}
+                @elseif ($item->jenis === 'otomatis')
+
+                    <div class="flex justify-start">
+                        <div class="w-full max-w-[285px] rounded-lg border border-gray-300 bg-[#F5F5F5] p-3 text-gray-800">
+
+                            <h3 class="mb-1 text-[11px] font-bold leading-tight">
+                                Layanan Konsultasi Sedang Tutup
+                            </h3>
+
+                            <p class="mb-2 text-[10px] leading-relaxed">
+                                Terima kasih sudah menghubungi {{ $bidan->user->name ?? 'Bidan' }}.
+                                Pesan Ibu sudah kami terima dan akan dibalas pada jam layanan berikutnya.
+                            </p>
+
+                            <div class="rounded-md border border-gray-300 bg-white p-2">
+                                <p class="mb-1 text-[9px] font-bold">
+                                    Jam layanan
+                                </p>
+
+                                <div class="flex justify-between gap-2 text-[9px]">
+                                    <span>Senin - Sabtu</span>
+                                    <span>08.00-11.00</span>
+                                </div>
+
+                                <div class="mt-1 flex justify-between gap-2 text-[9px]">
+                                    <span>Minggu</span>
+                                    <span>Libur</span>
+                                </div>
+                            </div>
+
+                            <p class="mt-2 text-[9px] leading-relaxed text-gray-600">
+                                {{ $item->isi }}
+                            </p>
+
+                            <p class="mt-2 text-[9px] leading-relaxed text-gray-600">
+                                Keadaan darurat seperti perdarahan, kontraksi, atau gerakan janin berkurang?
+                                Segera ke Puskesmas atau fasilitas kesehatan terdekat.
+                            </p>
+
+                            <p class="mt-1 text-right text-[9px] text-gray-500">
+                                {{ $item->created_at->format('H:i') }}
+                            </p>
+                        </div>
+                    </div>
+
+                {{-- Balasan manual Bidan --}}
+                @else
+
+                    <div class="flex justify-start">
+                        <div class="max-w-[80%]">
+                            <div class="rounded-xl rounded-bl-sm border border-gray-200 bg-white px-3 py-2.5 text-[11px] leading-relaxed text-gray-800">
+                                <p class="whitespace-pre-line break-words">{{ $item->isi }}</p>
+
+                                <p class="mt-1 text-right text-[9px] text-gray-400">
+                                    {{ $item->created_at->format('H:i') }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                @endif
+
+            @empty
+
+                <div class="flex flex-1 flex-col items-center justify-center text-center">
+                    <div class="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-[#FCE7F0] text-[#C9517E]">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             class="h-6 w-6"
+                             fill="none"
+                             viewBox="0 0 24 24"
+                             stroke="currentColor"
+                             stroke-width="1.5">
+                            <path stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  d="M8 10h8M8 14h5m-8 6 3.5-3H17a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3Z"/>
+                        </svg>
+                    </div>
+
+                    <p class="text-xs font-semibold text-gray-700">
+                        Belum ada percakapan
+                    </p>
+
+                    <p class="mt-1 text-[10px] text-gray-400">
+                        Kirim pesan untuk memulai konsultasi dengan Bidan.
+                    </p>
+                </div>
+
+            @endforelse
+
+        </div>
+
+        {{-- Form kirim pesan --}}
+        <div class="border-t border-gray-200 bg-white px-3 py-3">
+            <form action="{{ route('ibu.konsultasi.kirim') }}"
+                  method="POST"
+                  class="flex items-center gap-2">
+                @csrf
+
+                <textarea name="isi"
+                          rows="1"
+                          required
+                          placeholder="Tulis pesan untuk Bidan..."
+                          class="h-[38px] min-w-0 flex-1 resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 text-[11px] text-gray-700 outline-none placeholder:text-gray-400 focus:border-[#C9517E] focus:ring-1 focus:ring-[#E99AB7]">{{ old('isi') }}</textarea>
+
+                <button type="submit"
+                        class="h-[38px] shrink-0 rounded-lg bg-[#D5D5D5] px-5 text-[11px] font-semibold text-gray-700 transition hover:bg-[#C5C5C5]">
+                    Kirim
+                </button>
+            </form>
+
+            @error('isi')
+                <p class="mt-1 text-[10px] text-red-500">
+                    {{ $message }}
+                </p>
+            @enderror
+        </div>
+
+    </div>
+</div>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', function () {
+    const areaPesan = document.getElementById('area-pesan');
+    const form = document.querySelector('form[action*="/ibu/konsultasi/kirim"]');
+
+    if (!areaPesan || !form) return;
+
+    let lastId = Number(areaPesan.dataset.lastId || 0);
+    let sedangMemuat = false;
+
+    // Membuat format waktu WIB.
+    function formatWaktu(createdAt) {
+        return new Date(createdAt).toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZone: 'Asia/Jakarta'
+        });
+    }
+
+    // Membuat elemen pesan secara aman.
+    function buatPesan(pesan) {
+        const pembungkus = document.createElement('div');
+
+        // Pesan dari Ibu.
+        if (pesan.pengirim === 'ibu') {
+            pembungkus.className = 'flex justify-end';
+
+            const isiKotak = document.createElement('div');
+            isiKotak.className = 'max-w-[80%]';
+
+            const gelembung = document.createElement('div');
+            gelembung.className = 'rounded-xl rounded-br-sm bg-[#F3F3F3] px-3 py-2.5 text-[11px] leading-relaxed text-gray-800';
+
+            const teks = document.createElement('p');
+            teks.className = 'whitespace-pre-line break-words';
+            teks.textContent = pesan.isi;
+
+            const waktu = document.createElement('p');
+            waktu.className = 'mt-1 text-right text-[9px] text-gray-500';
+            waktu.textContent = formatWaktu(pesan.created_at);
+
+            gelembung.append(teks, waktu);
+            isiKotak.appendChild(gelembung);
+            pembungkus.appendChild(isiKotak);
+
+            return pembungkus;
+        }
+
+        // Pesan otomatis ketika layanan tutup.
+        if (pesan.jenis === 'otomatis') {
+            pembungkus.className = 'flex justify-start';
+
+            const kartu = document.createElement('div');
+            kartu.className = 'w-full max-w-[285px] rounded-lg border border-gray-300 bg-[#F5F5F5] p-3 text-gray-800';
+
+            const judul = document.createElement('h3');
+            judul.className = 'mb-1 text-[11px] font-bold leading-tight';
+            judul.textContent = 'Layanan Konsultasi Sedang Tutup';
+
+            const keterangan = document.createElement('p');
+            keterangan.className = 'mb-2 text-[10px] leading-relaxed';
+            keterangan.textContent = 'Terima kasih sudah menghubungi Bidan. Pesan Ibu sudah kami terima dan akan dibalas pada jam layanan berikutnya.';
+
+            const jamLayanan = document.createElement('div');
+            jamLayanan.className = 'rounded-md border border-gray-300 bg-white p-2';
+
+            const judulJam = document.createElement('p');
+            judulJam.className = 'mb-1 text-[9px] font-bold';
+            judulJam.textContent = 'Jam layanan';
+
+            const senin = document.createElement('div');
+            senin.className = 'flex justify-between gap-2 text-[9px]';
+            senin.innerHTML = '<span>Senin - Sabtu</span><span>08.00-11.00</span>';
+
+            const minggu = document.createElement('div');
+            minggu.className = 'mt-1 flex justify-between gap-2 text-[9px]';
+            minggu.innerHTML = '<span>Minggu</span><span>Libur</span>';
+
+            jamLayanan.append(judulJam, senin, minggu);
+
+            const isiOtomatis = document.createElement('p');
+            isiOtomatis.className = 'mt-2 text-[9px] leading-relaxed text-gray-600';
+            isiOtomatis.textContent = pesan.isi;
+
+            const darurat = document.createElement('p');
+            darurat.className = 'mt-2 text-[9px] leading-relaxed text-gray-600';
+            darurat.textContent = 'Keadaan darurat seperti perdarahan, kontraksi, atau gerakan janin berkurang? Segera ke Puskesmas atau fasilitas kesehatan terdekat.';
+
+            const waktu = document.createElement('p');
+            waktu.className = 'mt-1 text-right text-[9px] text-gray-500';
+            waktu.textContent = formatWaktu(pesan.created_at);
+
+            kartu.append(
+                judul,
+                keterangan,
+                jamLayanan,
+                isiOtomatis,
+                darurat,
+                waktu
+            );
+
+            pembungkus.appendChild(kartu);
+            return pembungkus;
+        }
+
+        // Balasan manual Bidan.
+        pembungkus.className = 'flex justify-start';
+
+        const isiKotak = document.createElement('div');
+        isiKotak.className = 'max-w-[80%]';
+
+        const gelembung = document.createElement('div');
+        gelembung.className = 'rounded-xl rounded-bl-sm border border-gray-200 bg-white px-3 py-2.5 text-[11px] leading-relaxed text-gray-800';
+
+        const teks = document.createElement('p');
+        teks.className = 'whitespace-pre-line break-words';
+        teks.textContent = pesan.isi;
+
+        const waktu = document.createElement('p');
+        waktu.className = 'mt-1 text-right text-[9px] text-gray-400';
+        waktu.textContent = formatWaktu(pesan.created_at);
+
+        gelembung.append(teks, waktu);
+        isiKotak.appendChild(gelembung);
+        pembungkus.appendChild(isiKotak);
+
+        return pembungkus;
+    }
+
+    // Mengambil pesan baru dari server.
+    async function ambilPesanBaru() {
+        if (sedangMemuat) return;
+
+        sedangMemuat = true;
+
+        try {
+            const response = await fetch(
+                areaPesan.dataset.urlPesanBaru + '?after_id=' + lastId,
+                {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                }
+            );
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+
+            if (!Array.isArray(data.pesan) || data.pesan.length === 0) {
+                return;
+            }
+
+            const posisiBawah =
+                areaPesan.scrollHeight - areaPesan.scrollTop - areaPesan.clientHeight;
+
+            const sudahDiBawah = posisiBawah < 100;
+
+            data.pesan.forEach(function (pesan) {
+                areaPesan.appendChild(buatPesan(pesan));
+                lastId = Math.max(lastId, Number(pesan.id));
+            });
+
+            if (sudahDiBawah) {
+                areaPesan.scrollTop = areaPesan.scrollHeight;
+            }
+
+        } catch (error) {
+            console.error('Gagal mengambil pesan baru:', error);
+        } finally {
+            sedangMemuat = false;
+        }
+    }
+
+    // Kirim pesan tanpa memuat ulang halaman.
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+
+        const textarea = form.querySelector('[name="isi"]');
+        const tombol = form.querySelector('button[type="submit"]');
+        const isi = textarea.value.trim();
+
+        if (!isi) {
+            textarea.focus();
+            return;
+        }
+
+        tombol.disabled = true;
+        tombol.textContent = 'Mengirim...';
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: new FormData(form)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || 'Pesan gagal dikirim. Silakan coba lagi.'
+                );
+            }
+
+            textarea.value = '';
+            textarea.focus();
+
+            // Ambil pesan yang baru tersimpan.
+            await ambilPesanBaru();
+
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            tombol.disabled = false;
+            tombol.textContent = 'Kirim';
+        }
+    });
+
+    // Posisi awal berada di pesan terbaru.
+    areaPesan.scrollTop = areaPesan.scrollHeight;
+
+    // Periksa pesan baru setiap 2 detik.
+    setInterval(ambilPesanBaru, 2000);
+});
+</script>
+@endsection

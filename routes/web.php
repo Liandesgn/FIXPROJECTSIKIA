@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\OrangTua\KonsultasiController as OrangTuaKonsultasiController;
+use App\Http\Controllers\Bidan\KonsultasiController as BidanKonsultasiController;
+use App\Http\Controllers\OrangTua\EdukasiController as OrangTuaEdukasiController;
+use App\Http\Controllers\Bidan\EdukasiController as BidanEdukasiController;
+use App\Http\Controllers\Admin\EdukasiController;
 use App\Http\Controllers\Bidan\PemeriksaanAnakController;
 use App\Http\Controllers\Bidan\PemeriksaanIbuController;
 use App\Http\Controllers\NotifikasiController;
@@ -395,7 +400,30 @@ Route::patch('notifikasi/baca-semua', [NotifikasiController::class, 'markAllAsRe
                 ->middleware('can:user.activate')
                 ->name('ibu.toggle-status');
 
-            
+                // Modul 5 - Kelola Edukasi
+            Route::prefix('edukasi')
+                ->name('edukasi.')
+                ->group(function () {
+
+                Route::get('/', [EdukasiController::class, 'index'])
+                    ->name('index');
+
+                Route::get('/create', [EdukasiController::class, 'create'])
+                    ->name('create');
+
+                Route::post('/', [EdukasiController::class, 'store'])
+                    ->name('store');
+
+                Route::get('/{edukasi}/edit', [EdukasiController::class, 'edit'])
+                    ->name('edit');
+
+                Route::put('/{edukasi}', [EdukasiController::class, 'update'])
+                    ->name('update');
+
+                Route::delete('/{edukasi}', [EdukasiController::class, 'destroy'])
+                    ->name('destroy');
+            });
+                    
             // Modul 4 - Kelola Jadwal
             Route::prefix('jadwal')
                 ->name('jadwal.')
@@ -499,6 +527,51 @@ Route::patch('notifikasi/baca-semua', [NotifikasiController::class, 'markAllAsRe
                 [PemeriksaanAnakController::class, 'update']
                 )->name('data-posyandu.pemeriksaan.update');
             
+                // Modul 5 - Edukasi Kesehatan
+Route::prefix('edukasi')
+    ->name('edukasi.')
+    ->controller(BidanEdukasiController::class)
+    ->group(function () {
+
+        Route::get('/', 'index')
+            ->name('index');
+
+        Route::get('/{id}/download', 'download')
+            ->name('download');
+
+        Route::get('/{id}', 'show')
+            ->name('show');
+    });
+
+    // Modul 5 - Konsultasi Bidan
+Route::prefix('konsultasi')
+    ->name('konsultasi.')
+    ->controller(BidanKonsultasiController::class)
+    ->group(function () {
+
+        // Daftar ibu dan ruang konsultasi
+        Route::get('/', 'index')
+            ->name('index');
+
+        // Membuka percakapan dengan ibu
+        Route::get('/{konsultasi}', 'show')
+            ->name('show');
+
+        Route::get('/{konsultasi}/pesan-terbaru', 'pesanTerbaru')
+        ->name('pesan-terbaru');
+
+
+        // Mengirim balasan Bidan
+        Route::post('/{konsultasi}/balas', 'balas')
+            ->name('balas');
+
+        // Memuat pesan lama
+        Route::get('/{konsultasi}/pesan-sebelumnya', 'muatPesanSebelumnya')
+            ->name('pesan-sebelumnya');
+
+
+    });
+
             Route::get('/jadwal', [BidanJadwalController::class, 'index'])
             ->name('jadwal.index');
 
@@ -618,5 +691,32 @@ Route::patch('notifikasi/baca-semua', [NotifikasiController::class, 'markAllAsRe
 
             Route::get('jadwal', [OrangTuaJadwalController::class, 'index'])
                 ->name('jadwal.index');
+
+
+    // Modul 5 - Konsultasi Ibu
+    Route::prefix('konsultasi')
+    ->name('konsultasi.')
+    ->controller(OrangTuaKonsultasiController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+
+        Route::get('/pesan-terbaru', 'pesanTerbaru')
+        ->name('pesan-terbaru');
+
+        Route::post('/kirim', 'kirim')->name('kirim');
+        Route::get('/riwayat', 'riwayat')->name('riwayat');
+        Route::get('/riwayat/{sesi}', 'showRiwayat')
+            ->name('riwayat.show');
+    });
+
+           // Modul 5 - Edukasi Kesehatan
+            Route::prefix('edukasi')
+                ->name('edukasi.')
+                ->controller(OrangTuaEdukasiController::class)
+                ->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/{id}/download', 'download')->name('download');
+                    Route::get('/{id}', 'show')->name('show');
+                });
         });
 });

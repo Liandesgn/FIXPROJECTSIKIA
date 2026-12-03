@@ -1,0 +1,77 @@
+
+<?php
+
+return [
+
+    'accepted' => ':attribute harus diterima.',
+    'active_url' => ':attribute bukan URL yang valid.',
+    'after' => ':attribute harus berupa tanggal setelah :date.',
+    'after_or_equal' => ':attribute harus berupa tanggal setelah atau sama dengan :date.',
+    'alpha' => ':attribute hanya boleh berisi huruf.',
+    'alpha_num' => ':attribute hanya boleh berisi huruf dan angka.',
+    'array' => ':attribute harus berupa kumpulan data.',
+    'before' => ':attribute harus berupa tanggal sebelum :date.',
+    'before_or_equal' => ':attribute harus berupa tanggal sebelum atau sama dengan :date.',
+    'between' => [
+        'numeric' => ':attribute harus antara :min sampai :max.',
+        'file' => ':attribute harus berukuran antara :min sampai :max KB.',
+        'string' => ':attribute harus berisi antara :min sampai :max karakter.',
+        'array' => ':attribute harus memiliki antara :min sampai :max item.',
+    ],
+    'boolean' => ':attribute harus bernilai benar atau salah.',
+    'confirmed' => 'Konfirmasi :attribute tidak cocok.',
+    'date' => ':attribute bukan tanggal yang valid.',
+    'date_format' => ':attribute tidak sesuai format :format.',
+    'different' => ':attribute dan :other harus berbeda.',
+    'digits' => ':attribute harus terdiri dari :digits angka.',
+    'email' => ':attribute harus berupa alamat email yang valid.',
+    'exists' => ':attribute yang dipilih tidak valid.',
+    'file' => ':attribute harus berupa file.',
+    'image' => ':attribute harus berupa gambar.',
+    'in' => ':attribute yang dipilih tidak valid.',
+    'integer' => ':attribute harus berupa bilangan bulat.',
+    'max' => [
+        'numeric' => ':attribute maksimal :max.',
+        'file' => ':attribute maksimal :max KB.',
+        'string' => ':attribute maksimal :max karakter.',
+        'array' => ':attribute maksimal :max item.',
+    ],
+    'min' => [
+        'numeric' => ':attribute minimal :min.',
+        'file' => ':attribute minimal :min KB.',
+        'string' => ':attribute minimal :min karakter.',
+        'array' => ':attribute minimal :min item.',
+    ],
+    'numeric' => ':attribute harus berupa angka.',
+    'required' => ':attribute wajib diisi.',
+    'required_if' => ':attribute wajib diisi.',
+    'same' => ':attribute harus sama dengan :other.',
+    'size' => [
+        'numeric' => ':attribute harus berukuran :size.',
+        'file' => ':attribute harus berukuran :size KB.',
+        'string' => ':attribute harus terdiri dari :size karakter.',
+        'array' => ':attribute harus memiliki :size item.',
+    ],
+    'string' => ':attribute harus berupa teks.',
+    'unique' => ':attribute sudah digunakan.',
+    'url' => ':attribute harus berupa URL yang valid.',
+
+    'attributes' => [
+        'id_bidan' => 'Bidan Pemeriksa',
+        'id_kader' => 'Kader',
+        'id_wilayah_kerja' => 'Kelurahan/Desa',
+        'rw_id' => 'RW',
+        'jenis_kegiatan' => 'Jenis Kegiatan',
+        'tanggal' => 'Tanggal',
+        'waktu' => 'Waktu',
+        'lokasi' => 'Lokasi',
+        'catatan' => 'Catatan',
+        'nama' => 'Nama',
+        'email' => 'Email',
+        'password' => 'Kata Sandi',
+        'nik' => 'NIK',
+    ],
+
+    'custom' => [],
+
+];

@@ -121,6 +121,7 @@ private static function superAdmin(): array
                     self::link('Data Ibu', 'admin.data-ibu.index', 'admin.data-ibu.*'),
                     self::link('Data Anak', 'admin.data-anak.index', 'admin.data-anak.*'),
                     self::link('Data Posyandu', 'admin.data-posyandu.index', 'admin.data-posyandu.*'),
+                    self::link('Kelola Edukasi', 'admin.edukasi.index', 'admin.edukasi.*'),
                     self::link('Kelola 
                     Jadwal', 'admin.jadwal.index', 'admin.jadwal.*'),
                 ],
@@ -166,7 +167,16 @@ private static function superAdmin(): array
                         'bidan.data-posyandu.index',
                         'bidan.data-posyandu.*'
                     ),
-                    self::soon('Konsultasi', 'konsultasi'),
+                    self::link(
+                    'Konsultasi',
+                    'bidan.konsultasi.index',
+                    'bidan.konsultasi.*'
+                ),
+                    self::link(
+                    'Edukasi Kesehatan',
+                    'bidan.edukasi.index',
+                    'bidan.edukasi.*'
+                ),
                     self::link('Jadwal', 'bidan.jadwal.index', 'bidan.jadwal.*'),
                     self::link('Laporan Wilayah', 'bidan.laporan.index', 'bidan.laporan.*'),
                 ],
@@ -236,8 +246,8 @@ private static function superAdmin(): array
                     self::link('Data Ibu', 'ibu.data-ibu.index', 'ibu.data-ibu.*'),
                     self::link('Data Anak', 'ibu.data-anak.index', 'ibu.data-anak.*'),
                     self::soon('Jadwal Pemeriksaan', 'jadwal-pemeriksaan'),
-                    self::soon('Konsultasi Bidan', 'konsultasi'),
-                    self::soon('Edukasi Kesehatan', 'edukasi'),
+                    self::link('Konsultasi Bidan', 'ibu.konsultasi.index', 'ibu.konsultasi.*'),
+                    self::link('Edukasi Kesehatan', 'ibu.edukasi.index', 'ibu.edukasi.*'),
                     self::link('Jadwal', 'ibu.jadwal.index', 'ibu.jadwal.*'),
                 ],
             ],
