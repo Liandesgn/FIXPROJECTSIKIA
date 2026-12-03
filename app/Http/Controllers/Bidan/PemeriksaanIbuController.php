@@ -167,57 +167,98 @@ public function show(Ibu $ibu)
         $hpl = $this->pemeriksaanIbuService
             ->hitungHpl($usiaKehamilan, $tanggal);
 
-        DB::transaction(function () use (
-            $ibu,
-            $data,
-            $risiko,
-            $hpl
-        ) {
-            $pemeriksaan = PemeriksaanIbu::create([
-                ...$data,
-                'ibu_id' => $ibu->id,
-                'id_bidan' => Auth::user()->bidan->id,
-                'usia_kehamilan' => $data['usia_kehamilan'],
-                'skor_risiko' => $risiko['skor_risiko'],
-                'tingkat_risiko' => $risiko['tingkat_risiko'],
-                'faktor_risiko' => implode('; ', $risiko['faktor_risiko']),
-                'status_kesehatan' => $risiko['tingkat_risiko'] === 'tinggi'
-                    ? PemeriksaanIbu::PERLU_PERHATIAN
-                    : PemeriksaanIbu::NORMAL,
-            ]);
+$pemeriksaan = DB::transaction(function () use (
+    $ibu,
+    $data,
+    $risiko,
+    $hpl
+) {
+    $pemeriksaanHariIni = PemeriksaanIbu::where('ibu_id', $ibu->id)
+        ->whereDate('tgl_pemeriksaan', $data['tgl_pemeriksaan'])
+        ->lockForUpdate()
+        ->first();
 
-            DB::table('ibu')
-                ->where('id', $ibu->id)
-                ->update([
-                    'hpl' => $hpl->toDateString(),
-                    'updated_at' => now(),
-                ]);
+    $dataBaru = [
+        ...$data,
+        'ibu_id' => $ibu->id,
+        'id_bidan' => Auth::user()->bidan->id,
+        'usia_kehamilan' => $data['usia_kehamilan'],
+        'skor_risiko' => $risiko['skor_risiko'],
+        'tingkat_risiko' => $risiko['tingkat_risiko'],
+        'faktor_risiko' => implode('; ', $risiko['faktor_risiko']),
+        'status_kesehatan' => $risiko['tingkat_risiko'] === 'tinggi'
+            ? PemeriksaanIbu::PERLU_PERHATIAN
+            : PemeriksaanIbu::NORMAL,
+    ];
 
-            $this->catatLog(
-                $pemeriksaan,
-                'buat',
-                null,
-                $pemeriksaan->only([
-                    'tgl_pemeriksaan',
-                    'usia_kehamilan',
-                    'berat_badan',
-                    'tinggi_badan',
-                    'lila',
-                    'hb',
-                    'tekanan_sistolik',
-                    'tekanan_diastolik',
-                    'proteinuria',
-                    'gejala_berat',
-                    'keluhan',
-                    'kondisi_kehamilan',
-                    'skor_risiko',
-                    'tingkat_risiko',
-                    'faktor_risiko',
-                ])
-            );
-        });
+    if ($pemeriksaanHariIni) {
+        $kolom = [
+            'tgl_pemeriksaan',
+            'usia_kehamilan',
+            'berat_badan',
+            'tinggi_badan',
+            'lila',
+            'hb',
+            'tekanan_sistolik',
+            'tekanan_diastolik',
+            'proteinuria',
+            'gejala_berat',
+            'keluhan',
+            'kondisi_kehamilan',
+            'skor_risiko',
+            'tingkat_risiko',
+            'faktor_risiko',
+            'status_kesehatan',
+        ];
 
-        $this->kirimNotifikasiJikaRisikoTinggi($ibu, $risiko);
+        $dataLama = $pemeriksaanHariIni->only($kolom);
+
+        $pemeriksaanHariIni->update($dataBaru);
+
+        $this->catatLog(
+            $pemeriksaanHariIni,
+            'ubah',
+            $dataLama,
+            $pemeriksaanHariIni->fresh()->only($kolom)
+        );
+
+        $pemeriksaan = $pemeriksaanHariIni->fresh();
+    } else {
+        $pemeriksaan = PemeriksaanIbu::create($dataBaru);
+
+        $this->catatLog(
+            $pemeriksaan,
+            'buat',
+            null,
+            $pemeriksaan->only([
+                'tgl_pemeriksaan',
+                'usia_kehamilan',
+                'berat_badan',
+                'tinggi_badan',
+                'lila',
+                'hb',
+                'tekanan_sistolik',
+                'tekanan_diastolik',
+                'proteinuria',
+                'gejala_berat',
+                'keluhan',
+                'kondisi_kehamilan',
+                'skor_risiko',
+                'tingkat_risiko',
+                'faktor_risiko',
+            ])
+        );
+    }
+
+    DB::table('ibu')
+        ->where('id', $ibu->id)
+        ->update([
+            'hpl' => $hpl->toDateString(),
+            'updated_at' => now(),
+        ]);
+
+    return $pemeriksaan;
+});
 
         return redirect()
             ->route('bidan.pemeriksaan-ibu.index')
@@ -231,6 +272,7 @@ public function show(Ibu $ibu)
     {
         $this->pastikanWilayahBidan($ibu);
         $this->pastikanPemeriksaanMilikIbu($ibu, $pemeriksaan);
+        $this->pastikanPemeriksaanHariIni($pemeriksaan);
 
         $tanggalPemeriksaan = Carbon::parse($pemeriksaan->tgl_pemeriksaan);
 
@@ -255,6 +297,7 @@ public function show(Ibu $ibu)
     ) {
         $this->pastikanWilayahBidan($ibu);
         $this->pastikanPemeriksaanMilikIbu($ibu, $pemeriksaan);
+        $this->pastikanPemeriksaanHariIni($pemeriksaan);
 
         $data = $this->validasi($request);
 
@@ -381,6 +424,20 @@ public function show(Ibu $ibu)
             404
         );
     }
+
+    /**
+ * Pastikan pemeriksaan yang diedit adalah pemeriksaan hari ini.
+ */
+private function pastikanPemeriksaanHariIni(
+    PemeriksaanIbu $pemeriksaan
+): void {
+    abort_unless(
+        Carbon::parse($pemeriksaan->tgl_pemeriksaan)->toDateString()
+            === Carbon::today()->toDateString(),
+        403,
+        'Pemeriksaan tanggal sebelumnya hanya dapat dilihat sebagai riwayat.'
+    );
+}
 
     /**
      * Simpan riwayat perubahan.

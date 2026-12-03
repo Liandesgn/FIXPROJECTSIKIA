@@ -6,13 +6,14 @@ use App\Models\Ibu;
 use App\Models\Jadwal;
 use App\Models\User;
 use App\Notifications\SikiaNotification;
+use Carbon\Carbon;
 use Illuminate\Console\Command;
 
 class KirimPengingatJadwalIbu extends Command
 {
     protected $signature = 'notifikasi:kirim-pengingat-ibu';
 
-    protected $description = 'Mengirim pengingat jadwal Posyandu dan pemeriksaan kepada Ibu diH-3 dan hari-H';
+    protected $description = 'Mengirim pengingat jadwal kepada Ibu sesuai status kehamilan pada H-3 dan hari-H';
 
     public function handle(): int
     {
@@ -32,7 +33,7 @@ class KirimPengingatJadwalIbu extends Command
     }
 
     /**
-     * Pengingat Posyandu untuk Ibu sesuai RT, RW, atau wilayah kegiatan.
+     * Pengingat Posyandu hanya untuk Ibu yang sudah melahirkan.
      */
     private function kirimPengingatPosyandu(
         string $tanggal,
@@ -56,25 +57,21 @@ class KirimPengingatJadwalIbu extends Command
                 continue;
             }
 
-            $queryIbu = Ibu::with('user');
+            // Hanya Ibu berstatus melahirkan yang menerima Posyandu.
+            $queryIbu = Ibu::with('user')
+                ->where('status_kehamilan', 'melahirkan');
 
-            // Prioritas 1: kegiatan khusus RT.
-            if ($kegiatan->rt_id) {
-                $queryIbu->where('rt_id', $kegiatan->rt_id);
-
-            // Prioritas 2: kegiatan untuk seluruh RW.
-            } elseif ($kegiatan->rw_id) {
+            if ($kegiatan->rw_id) {
                 $queryIbu->whereHas('rt', function ($query) use ($kegiatan) {
                     $query->where('rw_id', $kegiatan->rw_id);
                 });
-
-            // Prioritas 3: kegiatan untuk seluruh wilayah kerja.
+            } elseif ($kegiatan->rt_id) {
+                $queryIbu->where('rt_id', $kegiatan->rt_id);
             } elseif ($kegiatan->id_wilayah) {
                 $queryIbu->where(
                     'wilayah_kerja_id',
                     $kegiatan->id_wilayah
                 );
-
             } else {
                 continue;
             }
@@ -85,20 +82,34 @@ class KirimPengingatJadwalIbu extends Command
             $namaKader = $penugasan?->kader?->user?->name
                 ?? 'Belum ditentukan';
 
-            $nomorRw = $kegiatan->rw?->nomor_rw
-                ?? 'Tidak ditentukan';
+            $nomorRw = $kegiatan->rw?->nomor_rw;
+            $rw = $nomorRw ? 'RW ' . $nomorRw : '-';
 
-            $namaKegiatan = $kegiatan->jenis_kegiatan
+            $namaKegiatan = $jadwal->jenis_kegiatan
                 ?? 'Kegiatan Posyandu';
 
-            $isi = implode(' | ', [
+            $tanggalTampil = $jadwal->tanggal
+                ? Carbon::parse($jadwal->tanggal)->translatedFormat('d F Y')
+                : '-';
+
+            $waktuTampil = $jadwal->waktu
+                ? Carbon::parse($jadwal->waktu)->format('H:i')
+                : '-';
+
+            $lokasi = $jadwal->lokasi ?: '-';
+
+            $judul = $jenis === 'pengingat_h3'
+                ? 'Pengingat H-3 Jadwal Posyandu'
+                : 'Pengingat Hari H Jadwal Posyandu';
+
+            $isi = implode("\n", [
                 "Kegiatan: {$namaKegiatan}",
-                "Tanggal: {$jadwal->tanggal->format('d-m-Y')}",
-                "Waktu: {$jadwal->waktu} WIB",
-                "Lokasi: {$jadwal->lokasi}",
-                "RW: {$nomorRw}",
-                "Bidan: {$namaBidan}",
+                "Tanggal: {$tanggalTampil}",
+                "Waktu: {$waktuTampil}",
+                "Lokasi: {$lokasi}",
+                "RW: {$rw}",
                 "Kader: {$namaKader}",
+                "Bidan: {$namaBidan}",
             ]);
 
             foreach ($queryIbu->get() as $ibu) {
@@ -107,15 +118,15 @@ class KirimPengingatJadwalIbu extends Command
                 }
 
                 $this->kirimJikaBelumAda(
-                    $ibu->user,
-                    $jadwal,
-                    $jenis,
-                    'posyandu',
-                    'Pengingat Jadwal Posyandu',
-                    $isi,
-                    [
+                    user: $ibu->user,
+                    jadwal: $jadwal,
+                    jenis: $jenis,
+                    kategori: 'posyandu',
+                    judul: $judul,
+                    isi: $isi,
+                    dataTambahan: [
                         'jenis_kegiatan' => $namaKegiatan,
-                        'rw' => $nomorRw,
+                        'rw' => $rw,
                         'bidan' => $namaBidan,
                         'kader' => $namaKader,
                     ]
@@ -125,7 +136,7 @@ class KirimPengingatJadwalIbu extends Command
     }
 
     /**
-     * Pengingat pemeriksaan untuk Ibu yang sedang hamil.
+     * Pengingat pemeriksaan hanya untuk Ibu yang sedang hamil.
      */
     private function kirimPengingatPemeriksaan(
         string $tanggal,
@@ -152,18 +163,32 @@ class KirimPengingatJadwalIbu extends Command
             $namaPemeriksaan = $jadwal->jenis_kegiatan
                 ?? 'Pemeriksaan Ibu Hamil';
 
-            $catatan = $pemeriksaan->catatan
-                ?? 'Tidak ada catatan';
+            $catatan = $pemeriksaan->catatan ?: '-';
 
-            $isi = implode(' | ', [
+            $tanggalTampil = $jadwal->tanggal
+                ? Carbon::parse($jadwal->tanggal)->translatedFormat('d F Y')
+                : '-';
+
+            $waktuTampil = $jadwal->waktu
+                ? Carbon::parse($jadwal->waktu)->format('H:i')
+                : '-';
+
+            $lokasi = $jadwal->lokasi ?: '-';
+
+            $judul = $jenis === 'pengingat_h3'
+                ? 'Pengingat H-3 Pemeriksaan Ibu Hamil'
+                : 'Pengingat Hari H Pemeriksaan Ibu Hamil';
+
+            $isi = implode("\n", [
                 "Pemeriksaan: {$namaPemeriksaan}",
-                "Tanggal: {$jadwal->tanggal->format('d-m-Y')}",
-                "Waktu: {$jadwal->waktu} WIB",
-                "Lokasi: {$jadwal->lokasi}",
+                "Tanggal: {$tanggalTampil}",
+                "Waktu: {$waktuTampil}",
+                "Lokasi: {$lokasi}",
                 "Bidan Pemeriksa: {$namaBidan}",
                 "Catatan: {$catatan}",
             ]);
 
+            // Hanya Ibu berstatus hamil yang menerima pemeriksaan.
             $ibus = Ibu::with('user')
                 ->where('wilayah_kerja_id', $pemeriksaan->id_wilayah_kerja)
                 ->where('status_kehamilan', 'hamil')
@@ -175,13 +200,13 @@ class KirimPengingatJadwalIbu extends Command
                 }
 
                 $this->kirimJikaBelumAda(
-                    $ibu->user,
-                    $jadwal,
-                    $jenis,
-                    'pemeriksaan',
-                    'Pengingat Jadwal Pemeriksaan Ibu Hamil',
-                    $isi,
-                    [
+                    user: $ibu->user,
+                    jadwal: $jadwal,
+                    jenis: $jenis,
+                    kategori: 'pemeriksaan',
+                    judul: $judul,
+                    isi: $isi,
+                    dataTambahan: [
                         'jenis_pemeriksaan' => $namaPemeriksaan,
                         'bidan' => $namaBidan,
                         'catatan' => $catatan,
@@ -214,14 +239,16 @@ class KirimPengingatJadwalIbu extends Command
         }
 
         $user->notify(new SikiaNotification(
-            $jenis,
-            $judul,
-            $isi,
-            array_merge([
+            jenis: $jenis,
+            judul: $judul,
+            isi: $isi,
+            dataTambahan: array_merge([
                 'id_jadwal' => $jadwal->id_jadwal,
                 'kategori_jadwal' => $kategori,
-                'tanggal' => $jadwal->tanggal->toDateString(),
-                'waktu' => $jadwal->waktu,
+                'tanggal' => $jadwal->tanggal?->toDateString(),
+                'waktu' => $jadwal->waktu
+                    ? Carbon::parse($jadwal->waktu)->format('H:i')
+                    : null,
                 'lokasi' => $jadwal->lokasi,
             ], $dataTambahan)
         ));

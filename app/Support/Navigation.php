@@ -71,14 +71,6 @@ private static function superAdmin(): array
             ],
         ],
         [
-            'heading' => 'Kelola Edukasi',
-            'items' => [
-                self::link('Kelola Edukasi', 'panel.module', null, [
-                    'module' => 'edukasi',
-                ]),
-            ],
-        ],
-        [
             'heading' => 'Laporan',
             'items' => [
                 self::link('Laporan', 'superadmin.laporan.index', 'superadmin.laporan.*'),

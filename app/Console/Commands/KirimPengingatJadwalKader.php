@@ -6,6 +6,7 @@ use App\Models\Jadwal;
 use App\Models\Kader;
 use App\Models\User;
 use App\Notifications\SikiaNotification;
+use Carbon\Carbon;
 use Illuminate\Console\Command;
 
 class KirimPengingatJadwalKader extends Command
@@ -30,10 +31,6 @@ class KirimPengingatJadwalKader extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Mengirim pengingat kepada seluruh Kader
-     * dalam kelurahan/desa kegiatan Posyandu.
-     */
     private function kirimPengingatPosyandu(
         string $tanggal,
         string $jenis
@@ -52,34 +49,37 @@ class KirimPengingatJadwalKader extends Command
             $detail = $jadwal->jadwalPosyandu;
             $kegiatan = $detail?->kegiatan;
 
-            if (! $kegiatan) {
+            if (!$kegiatan) {
                 continue;
             }
 
-            // Ambil kelurahan/desa dari RW kegiatan Posyandu.
             $kelurahanDesaId = $kegiatan->rw?->kelurahan_desa_id;
 
-            // Lewati kegiatan jika RW atau kelurahannya tidak ditemukan.
-            if (! $kelurahanDesaId) {
+            if (!$kelurahanDesaId) {
                 continue;
             }
 
-            // Nama kegiatan mengikuti kartu Jadwal Kader.
+            // Mengikuti informasi pada kartu Jadwal Kader.
             $namaKegiatan = $kegiatan->jenis_kegiatan
                 ?? $jadwal->jenis_kegiatan
                 ?? 'Kegiatan Posyandu';
 
-            // Petugas mengikuti penugasan pada jadwal Posyandu.
+            $tanggalTampil = $jadwal->tanggal
+                ? Carbon::parse($jadwal->tanggal)->translatedFormat('d F Y')
+                : '-';
+
+            $waktuTampil = $jadwal->waktu
+                ? Carbon::parse($jadwal->waktu)->format('H:i')
+                : '-';
+
+            $lokasi = $jadwal->lokasi
+                ?: $kegiatan->lokasi
+                ?: '-';
+
             $namaKader = $detail->kader?->user?->name ?? '-';
             $namaBidan = $detail->bidan?->user?->name ?? '-';
 
-            // Format lokasi mengikuti kartu Jadwal Kader.
-            $lokasi = $jadwal->lokasi
-                ?? $kegiatan->lokasi
-                ?? '-';
-
             // Cari seluruh Kader dalam kelurahan/desa yang sama.
-            // Tidak dibatasi berdasarkan RW atau RT.
             $kaders = Kader::query()
                 ->whereHas('wilayahKerja', function ($query) use ($kelurahanDesaId) {
                     $query->where(
@@ -93,31 +93,44 @@ class KirimPengingatJadwalKader extends Command
             foreach ($kaders as $kader) {
                 $user = $kader->user;
 
-                if (! $user) {
+                if (!$user) {
                     continue;
                 }
 
+                $judul = $jenis === 'pengingat_h3'
+                    ? 'Pengingat H-3 Jadwal Posyandu'
+                    : 'Pengingat Hari H Jadwal Posyandu';
+
+                $isi = implode("\n", [
+                    "Kegiatan: {$namaKegiatan}",
+                    "Tanggal: {$tanggalTampil}",
+                    "Waktu: {$waktuTampil}",
+                    "Lokasi: {$lokasi}",
+                    "Kader: {$namaKader}",
+                    "Bidan: {$namaBidan}",
+                ]);
+
                 $this->kirimJikaBelumAda(
-                    $user,
-                    $jadwal,
-                    $jenis,
-                    $namaKegiatan,
-                    $lokasi,
-                    $namaKader,
-                    $namaBidan
+                    user: $user,
+                    jadwal: $jadwal,
+                    jenis: $jenis,
+                    judul: $judul,
+                    isi: $isi,
+                    namaKegiatan: $namaKegiatan,
+                    lokasi: $lokasi,
+                    namaKader: $namaKader,
+                    namaBidan: $namaBidan,
                 );
             }
         }
     }
 
-    /**
-     * Mencegah notifikasi ganda untuk jadwal
-     * dan jenis pengingat yang sama.
-     */
     private function kirimJikaBelumAda(
         User $user,
         Jadwal $jadwal,
         string $jenis,
+        string $judul,
+        string $isi,
         string $namaKegiatan,
         string $lokasi,
         string $namaKader,
@@ -126,36 +139,24 @@ class KirimPengingatJadwalKader extends Command
         $sudahAda = $user->notifications()
             ->where('data->id_jadwal', $jadwal->id_jadwal)
             ->where('data->jenis', $jenis)
+            ->where('data->kategori_jadwal', 'posyandu')
             ->exists();
 
         if ($sudahAda) {
             return;
         }
 
-        $tanggalTampil = $jadwal->tanggal
-            ? $jadwal->tanggal->translatedFormat('d F Y')
-            : '-';
-
-        $waktuTampil = $jadwal->waktu ?? '-';
-
-        $isi = implode(' | ', [
-            "Kegiatan: {$namaKegiatan}",
-            "Tanggal: {$tanggalTampil}",
-            "Waktu: {$waktuTampil}",
-            "Lokasi: {$lokasi}",
-            "Kader: {$namaKader}",
-            "Bidan Pemeriksa: {$namaBidan}",
-        ]);
-
         $user->notify(new SikiaNotification(
-            $jenis,
-            'Pengingat Jadwal Posyandu',
-            $isi,
-            [
+            jenis: $jenis,
+            judul: $judul,
+            isi: $isi,
+            dataTambahan: [
                 'id_jadwal' => $jadwal->id_jadwal,
                 'kategori_jadwal' => 'posyandu',
                 'tanggal' => $jadwal->tanggal?->toDateString(),
-                'waktu' => $jadwal->waktu,
+                'waktu' => $jadwal->waktu
+                    ? Carbon::parse($jadwal->waktu)->format('H:i')
+                    : null,
                 'lokasi' => $lokasi,
                 'jenis_kegiatan' => $namaKegiatan,
                 'kader' => $namaKader,

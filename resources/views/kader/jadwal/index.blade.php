@@ -15,10 +15,6 @@
 
     $sedangMencari = filled($cari) || filled($rwRt) || filled($bulan);
 
-    // Jadwal terbaru di atas, yang lama di bawah
-    $jadwalMendatang = collect($jadwalMendatang ?? [])
-        ->sortByDesc(fn ($j) => ($j->tanggal?->format('Y-m-d') ?? '') . ' ' . ($j->waktu ?? ''))
-        ->values();
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -93,28 +89,92 @@
         </form>
     </div>
 
-    {{-- Daftar jadwal Posyandu --}}
+   
+{{-- DAFTAR JADWAL POSYANDU --}}
+<div class="flex items-center justify-between gap-3">
+    <h2 class="text-lg font-bold text-[#542D3D]">
+        Jadwal Posyandu
+    </h2>
+
+    <span class="rounded-full bg-[#FCE7F0] px-3 py-1 text-sm font-bold text-[#C9517E]">
+        {{ ($jadwalMendatang ?? collect())->count() }} Jadwal
+    </span>
+</div>
+
+<div class="space-y-4">
+    @forelse ($jadwalMendatang ?? [] as $jadwal)
+        @php
+            $jadwalPosyandu = $jadwal->jadwalPosyandu;
+            $kegiatan = $jadwalPosyandu?->kegiatan;
+            $kaderPetugas = $jadwalPosyandu?->kader?->user;
+            $bidanPetugas = $jadwalPosyandu?->bidan?->user;
+
+            $baris = [
+                'Tanggal' => $jadwal->tanggal?->translatedFormat('d F Y') ?? '-',
+                'Waktu' => $jadwal->waktu
+                    ? \Carbon\Carbon::parse($jadwal->waktu)->format('H:i')
+                    : '-',
+                'Lokasi' => $jadwal->lokasi ?? $kegiatan?->lokasi ?? '-',
+                'Kader' => $kaderPetugas?->name ?? '-',
+                'Bidan Pemeriksa' => $bidanPetugas?->name ?? '-',
+            ];
+        @endphp
+
+        <div class="{{ $kartu }}">
+            <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-3.5">
+                <h3 class="text-base font-bold text-[#542D3D]">
+                    {{ $kegiatan?->jenis_kegiatan ?? $jadwal->jenis_kegiatan ?? 'Kegiatan Posyandu' }}
+                </h3>
+            </div>
+
+            <dl class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                @foreach ($baris as $label => $nilai)
+                    <div class="min-w-0">
+                        <dt class="text-xs font-semibold text-slate-600">
+                            {{ $label }}
+                        </dt>
+                        <dd class="mt-1 break-words text-sm font-bold text-[#542D3D]">
+                            {{ $nilai }}
+                        </dd>
+                    </div>
+                @endforeach
+            </dl>
+        </div>
+    @empty
+        <div class="{{ $kartu }} px-5 py-12 text-center">
+            <p class="font-bold text-[#542D3D]">Belum ada jadwal mendatang</p>
+        </div>
+    @endforelse
+</div>
+
+{{-- RIWAYAT JADWAL POSYANDU --}}
+<div class="mt-8 space-y-4">
+
     <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-bold text-[#542D3D]">Jadwal Posyandu</h2>
+        <h2 class="text-lg font-bold text-[#542D3D]">
+            Riwayat Jadwal Posyandu
+        </h2>
 
         <span class="rounded-full bg-[#FCE7F0] px-3 py-1 text-sm font-bold text-[#C9517E]">
-            {{ $jadwalMendatang->count() }} Jadwal
+            {{ ($riwayatJadwal ?? collect())->count() }} Riwayat
         </span>
     </div>
 
     <div class="space-y-4">
-        @forelse ($jadwalMendatang as $jadwal)
+        @forelse ($riwayatJadwal ?? [] as $jadwal)
             @php
                 $jadwalPosyandu = $jadwal->jadwalPosyandu;
-                $kegiatan       = $jadwalPosyandu?->kegiatan;
-                $kaderPetugas   = $jadwalPosyandu?->kader?->user;
-                $bidanPetugas   = $jadwalPosyandu?->bidan?->user;
+                $kegiatan = $jadwalPosyandu?->kegiatan;
+                $kaderPetugas = $jadwalPosyandu?->kader?->user;
+                $bidanPetugas = $jadwalPosyandu?->bidan?->user;
 
                 $baris = [
-                    'Tanggal'         => $jadwal->tanggal?->translatedFormat('d F Y') ?? '-',
-                    'Waktu'           => $jadwal->waktu ? \Carbon\Carbon::parse($jadwal->waktu)->format('H:i') : '-',
-                    'Lokasi'          => $jadwal->lokasi ?? $kegiatan?->lokasi ?? '-',
-                    'Kader'           => $kaderPetugas?->name ?? '-',
+                    'Tanggal' => $jadwal->tanggal?->translatedFormat('d F Y') ?? '-',
+                    'Waktu' => $jadwal->waktu
+                        ? \Carbon\Carbon::parse($jadwal->waktu)->format('H:i')
+                        : '-',
+                    'Lokasi' => $jadwal->lokasi ?? $kegiatan?->lokasi ?? '-',
+                    'Kader' => $kaderPetugas?->name ?? '-',
                     'Bidan Pemeriksa' => $bidanPetugas?->name ?? '-',
                 ];
             @endphp
@@ -129,23 +189,26 @@
                 <dl class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($baris as $label => $nilai)
                         <div class="min-w-0">
-                            <dt class="text-xs font-semibold text-slate-600">{{ $label }}</dt>
-                            <dd class="mt-1 break-words text-sm font-bold text-[#542D3D]">{{ $nilai }}</dd>
+                            <dt class="text-xs font-semibold text-slate-600">
+                                {{ $label }}
+                            </dt>
+                            <dd class="mt-1 break-words text-sm font-bold text-[#542D3D]">
+                                {{ $nilai }}
+                            </dd>
                         </div>
                     @endforeach
                 </dl>
             </div>
-
         @empty
-            <div class="{{ $kartu }} px-5 py-12 text-center">
-                <svg class="mx-auto mb-3 h-10 w-10 text-[#E99AB7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/></svg>
-                <p class="font-bold text-[#542D3D]">Belum ada jadwal</p>
-                <p class="mt-1 text-sm font-medium text-slate-600">
-                    Belum ada jadwal Posyandu yang sesuai dengan filter.
+            <div class="{{ $kartu }} px-5 py-8 text-center">
+                <p class="text-sm font-medium text-slate-600">
+                    Belum ada riwayat jadwal Posyandu.
                 </p>
             </div>
         @endforelse
     </div>
+</div>
+
 
 </div>
 @endsection

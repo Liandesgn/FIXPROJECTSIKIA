@@ -10,7 +10,7 @@
     $wilayahLabel = $wk
         ? (trim(
             ($wk->kelurahan ? 'Desa ' . $wk->kelurahan : '') .
-            ($wk->kecamatan ? ', Kec. ' . $wk->kecamatan : ''),
+            ($wk->kecamatan ? '. ' . $wk->kecamatan : ''),
             ', '
         ) ?: $wk->nama_wilayah)
         : null;
@@ -50,9 +50,22 @@
 
     $jadwalList = collect($jadwalTerdekat ?? [])->take(3);
     $notifList  = collect($notifikasiTerbaru ?? [])->take(3);
+
+    // Gaya bersama (hover wajar dan sama di semua dashboard)
+    $kartu = 'group flex items-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
+    $ikon  = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E] transition-colors duration-200 group-hover:bg-[#C9517E] group-hover:text-white motion-reduce:transition-none';
+    $panel = 'flex h-full flex-col overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none';
 @endphp
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
+
+    {{-- ===== JUDUL ===== --}}
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Dashboard Bidan</h1>
+        <p class="mt-1 text-sm font-medium text-slate-500">
+            {{ $wilayahLabel ?: 'Wilayah belum ditetapkan' }}
+        </p>
+    </div>
 
     {{-- ===== BANNER SAPAAN ===== --}}
     <section class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#C9517E] to-[#E99AB7] p-4 text-white shadow-md shadow-[#C9517E]/20 sm:p-5">
@@ -60,30 +73,21 @@
         <div class="pointer-events-none absolute -bottom-14 right-20 h-28 w-28 rounded-full bg-white/10"></div>
 
         <div class="relative max-w-2xl">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-white/90 sm:text-xs">Dashboard Bidan</p>
-
-            <h1 class="mt-1 text-lg font-bold leading-tight sm:text-xl">
+            <h2 class="text-lg font-bold leading-tight sm:text-xl">
                 <span data-greeting>Selamat datang</span>, {{ $user->name }}!
-            </h1>
+            </h2>
 
             <p class="mt-1.5 text-xs leading-5 text-white/95 sm:text-sm">
                 Selamat datang di SI-KIA. Pantau kondisi ibu, anak, dan kegiatan kesehatan di wilayah tugas Anda.
             </p>
-
-            <span class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/20 px-3 py-1 text-xs font-semibold text-white">
-                <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/>
-                </svg>
-                {{ $wilayahLabel ?: 'Wilayah belum ditetapkan' }}
-            </span>
         </div>
     </section>
 
     {{-- ===== KARTU STATISTIK ===== --}}
     <section class="grid grid-cols-2 gap-3 md:grid-cols-3">
         @foreach ($cards as $card)
-            <div class="flex items-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-3.5 shadow-sm">
-                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E]">
+            <div class="{{ $kartu }}">
+                <div class="{{ $ikon }}">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $card['icon'] }}"/>
                     </svg>
@@ -100,15 +104,15 @@
     <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
 
         {{-- Jadwal Terdekat --}}
-        <div class="flex h-full flex-col overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+        <div class="{{ $panel }}">
             <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-4 py-3">
                 <h2 class="text-base font-bold text-[#542D3D]">Jadwal Terdekat</h2>
             </div>
 
             @if ($jadwalList->isNotEmpty())
-                <ul class="divide-y divide-[#F7E6ED] p-4">
+                <ul class="divide-y divide-[#F7E6ED]">
                     @foreach ($jadwalList as $jadwal)
-                        <li class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                        <li class="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[#FCE7F0]/40">
                             <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FCE7F0] text-[#C9517E]">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/>
@@ -130,15 +134,15 @@
         </div>
 
         {{-- Notifikasi Terbaru --}}
-        <div class="flex h-full flex-col overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+        <div class="{{ $panel }}">
             <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-4 py-3">
                 <h2 class="text-base font-bold text-[#542D3D]">Notifikasi Terbaru</h2>
             </div>
 
             @if ($notifList->isNotEmpty())
-                <ul class="divide-y divide-[#F7E6ED] p-4">
+                <ul class="divide-y divide-[#F7E6ED]">
                     @foreach ($notifList as $notifikasi)
-                        <li class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                        <li class="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[#FCE7F0]/40">
                             <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Zm4 9.5a2 2 0 0 0 4 0"/>

@@ -3,103 +3,107 @@
 @section('title', 'Edit Data Ibu')
 
 @section('content')
+
 @php
     $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 hover:border-[#C9517E]/70 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
-    $statusDipilih = old('status_kehamilan', $ibu->status_kehamilan?->value);
 
-    // ===== Susun data Alamat untuk dropdown bertingkat =====
-    $listWilayah = collect($wilayahs ?? []);
+    $statusDipilih = old(
+        'status_kehamilan',
+        $ibu->status_kehamilan?->value
+    );
 
-    $relasi = function ($w, string $nama) {
-        if ($w->relationLoaded($nama)) return $w->getRelation($nama);
-        return method_exists($w, $nama) ? $w->{$nama}()->first() : null;
-    };
+    /*
+     * Dropdown Kecamatan dan Kelurahan/Desa.
+     * Sumber data mengikuti Puskesmas, seperti form registrasi.
+     */
+    $kecamatanTunggal = $kecamatan?->id;
 
-    // Satu awalan saja ("Desa X" atau "Kelurahan X"), tanpa pengulangan
-    $bersihkanDesa = function (?string $nama, ?string $jenis = 'Desa') {
-        $nama = preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim((string) $nama));
+    $itemsKecamatan = collect([$kecamatan])
+        ->filter()
+        ->map(fn ($k) => [
+            'value' => (string) $k->id,
+            'label' => $k->nama_kecamatan,
+            'parent' => '',
+        ])
+        ->values()
+        ->all();
 
-        if ($nama === '') {
-            return '';
-        }
+    $itemsKelurahan = collect($kelurahans ?? [])
+        ->map(fn ($k) => [
+            'value' => (string) $k->id,
+            'label' => $k->nama_kelurahan_desa,
+            'parent' => (string) ($k->kecamatan_id ?? $kecamatanTunggal),
+        ])
+        ->values()
+        ->all();
 
-        $jenis = strtolower((string) $jenis) === 'kelurahan' ? 'Kelurahan' : 'Desa';
+    /*
+     * Nilai pilihan awal dari data Ibu atau input sebelumnya.
+     */
+    $kelurahanAwal = (string) old(
+        'kelurahan_desa_id',
+        $selectedKelurahanId ?? ''
+    );
 
-        return $jenis . ' ' . $nama;
-    };
+    $rwAwal = (string) old(
+        'rw_id',
+        $selectedRwId ?? ''
+    );
 
-    $baris = $listWilayah->map(function ($w) use ($relasi, $bersihkanDesa) {
-        $kec  = $relasi($w, 'kecamatan');
-        $desa = $relasi($w, 'kelurahanDesa');
-        $rw   = $relasi($w, 'rw');
-        $rt   = $relasi($w, 'rt');
+    $rtAwal = (string) old(
+        'rt_id',
+        $selectedRtId ?? ''
+    );
 
-        $kolomKec  = $w->getAttribute('kecamatan');
-        $kolomDesa = $w->getAttribute('kelurahan');
-
-        return [
-            'id'      => (string) $w->id,
-            'kec_id'  => (string) ($kec?->id ?? ''),
-            'kec'     => $kec?->nama_kecamatan ?? (is_string($kolomKec) ? $kolomKec : ''),
-            'desa_id' => (string) ($desa?->id ?? ''),
-            'desa'    => $desa?->nama_kelurahan_desa
-                            ? $bersihkanDesa($desa->nama_kelurahan_desa, $desa->jenis)
-                            : (is_string($kolomDesa) && $kolomDesa !== '' ? $bersihkanDesa($kolomDesa) : ''),
-            'rw_id'   => (string) ($rw?->id ?? ''),
-            'rw'      => $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : '',
-            'rt'      => $rt?->nomor_rt ? 'RT ' . $rt->nomor_rt : '',
-        ];
-    })->values();
-
-    $adaRw = $baris->contains(fn ($b) => $b['rw_id'] !== '');
-    $adaRt = $adaRw && $baris->contains(fn ($b) => $b['rt'] !== '');
-
-    // Tingkat pilihan: kunci = penanda unik di tingkat itu, label = teks yang tampil
-    $tingkat = [
-        ['title' => 'Pilih Kecamatan',      'kunci' => fn ($b) => $b['kec_id']  ?: 'k' . $b['id'], 'label' => fn ($b) => $b['kec']  ?: '-'],
-        ['title' => 'Pilih Kelurahan/Desa', 'kunci' => fn ($b) => $b['desa_id'] ?: 'd' . $b['id'], 'label' => fn ($b) => $b['desa'] ?: '-'],
+    $ddLevels = [
+        [
+            'title' => 'Pilih Kecamatan',
+            'items' => $itemsKecamatan,
+        ],
+        [
+            'title' => 'Pilih Kelurahan / Desa',
+            'items' => $itemsKelurahan,
+        ],
+        [
+            'title' => 'Pilih RW',
+            'url' => route('admin.ibu.alamat.rw'),
+            'param' => 'kelurahan_desa_id',
+            'map' => [
+                'value' => 'id',
+                'label' => 'nomor_rw',
+                'prefix' => 'RW ',
+            ],
+        ],
+        [
+            'title' => 'Pilih RT',
+            'url' => route('admin.ibu.alamat.rt'),
+            'param' => 'rw_id',
+            'map' => [
+                'value' => 'id',
+                'label' => 'nomor_rt',
+                'prefix' => 'RT ',
+            ],
+        ],
     ];
 
-    if ($adaRw) {
-        $tingkat[] = ['title' => 'Pilih RW', 'kunci' => fn ($b) => $b['rw_id'] ?: 'r' . $b['id'], 'label' => fn ($b) => $b['rw'] ?: '-'];
-    }
+    $ddHidden = [
+        [
+            'name' => 'rt_id',
+            'level' => 3,
+            'value' => $rtAwal,
+        ],
+    ];
 
-    if ($adaRt) {
-        $tingkat[] = ['title' => 'Pilih RT', 'kunci' => fn ($b) => $b['id'], 'label' => fn ($b) => $b['rt'] ?: '-'];
-    }
-
-    $jumlahTingkat = count($tingkat);
-
-    // Tingkat terakhir selalu bernilai id wilayah kerja (yang dikirim ke server)
-    $ddLevels = [];
-    foreach ($tingkat as $i => $t) {
-        $kunciFn = $i === $jumlahTingkat - 1 ? fn ($b) => $b['id'] : $t['kunci'];
-        $indukFn = $i === 0 ? null : $tingkat[$i - 1]['kunci'];
-
-        $items = $baris->map(fn ($b) => [
-            'value'  => (string) $kunciFn($b),
-            'label'  => $t['label']($b),
-            'parent' => $indukFn ? (string) $indukFn($b) : '',
-        ])->unique('value')->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
-
-        $ddLevels[] = ['title' => $t['title'], 'items' => $items];
-    }
-
-    // Pilihan awal: dari input sebelumnya (gagal validasi) atau dari data ibu
-    $idTerpilih = (string) old('wilayah_kerja_id', $ibu->wilayah_kerja_id);
-    $barisAktif = $baris->firstWhere('id', $idTerpilih);
-    $ddSelected = [];
-
-    if ($barisAktif) {
-        foreach ($tingkat as $i => $t) {
-            $ddSelected[] = (string) ($i === $jumlahTingkat - 1 ? $barisAktif['id'] : $t['kunci']($barisAktif));
-        }
-    }
-
-    $ddHidden = [['name' => 'wilayah_kerja_id', 'level' => $jumlahTingkat - 1, 'value' => $idTerpilih]];
+    $ddSelected = [
+        (string) ($kecamatanTunggal ?? ''),
+        $kelurahanAwal,
+        $rwAwal,
+        $rtAwal,
+    ];
 @endphp
+
 
 <div class="mx-auto w-full max-w-3xl space-y-5">
     <div>

@@ -10,23 +10,24 @@ use Illuminate\View\View;
 class JadwalController extends Controller
 {
     /**
-     * Menampilkan jadwal sesuai wilayah tempat tinggal Ibu.
+     * Menampilkan jadwal sesuai status kehamilan dan wilayah tempat tinggal Ibu.
      */
     public function index(Request $request): View
     {
-        // Mengambil profil Ibu yang sedang login.
         $ibu = $request->user()
             ->ibu()
             ->with(['rt.rw.kelurahanDesa'])
             ->first();
 
-        // Default data kosong jika profil Ibu belum tersedia.
         $jadwalPemeriksaan = collect();
         $jadwalPosyandu = collect();
 
         if ($ibu) {
-            // Jadwal Pemeriksaan berdasarkan wilayah kerja Ibu.
-            if ($ibu->wilayah_kerja_id) {
+            // Ambil nilai string dari Enum status kehamilan.
+            $statusKehamilan = $ibu->status_kehamilan?->value;
+
+            // Ibu HAMIL hanya melihat jadwal Pemeriksaan Ibu Hamil.
+            if ($statusKehamilan === 'hamil' && $ibu->wilayah_kerja_id) {
                 $jadwalPemeriksaan = Jadwal::query()
                     ->whereDate('tanggal', '>=', today())
                     ->whereHas('jadwalPemeriksaan', function ($query) use ($ibu) {
@@ -44,27 +45,28 @@ class JadwalController extends Controller
                     ->get();
             }
 
-            // Mengambil RW berdasarkan RT tempat tinggal Ibu.
-            $rwId = $ibu->rt?->rw_id;
+            // Ibu MELAHIRKAN hanya melihat jadwal Posyandu.
+            if ($statusKehamilan === 'melahirkan') {
+                $rwId = $ibu->rt?->rw_id;
 
-            // Jadwal Posyandu berdasarkan RW Ibu.
-            if ($rwId) {
-                $jadwalPosyandu = Jadwal::query()
-                    ->whereDate('tanggal', '>=', today())
-                    ->whereHas(
-                        'jadwalPosyandu.kegiatan',
-                        function ($query) use ($rwId) {
-                            $query->where('rw_id', $rwId);
-                        }
-                    )
-                    ->with([
-                        'jadwalPosyandu.kegiatan.rw.kelurahanDesa',
-                        'jadwalPosyandu.bidan.user',
-                        'jadwalPosyandu.kader.user',
-                    ])
-                    ->orderBy('tanggal')
-                    ->orderBy('waktu')
-                    ->get();
+                if ($rwId) {
+                    $jadwalPosyandu = Jadwal::query()
+                        ->whereDate('tanggal', '>=', today())
+                        ->whereHas(
+                            'jadwalPosyandu.kegiatan',
+                            function ($query) use ($rwId) {
+                                $query->where('rw_id', $rwId);
+                            }
+                        )
+                        ->with([
+                            'jadwalPosyandu.kegiatan.rw.kelurahanDesa',
+                            'jadwalPosyandu.bidan.user',
+                            'jadwalPosyandu.kader.user',
+                        ])
+                        ->orderBy('tanggal')
+                        ->orderBy('waktu')
+                        ->get();
+                }
             }
         }
 
@@ -75,4 +77,3 @@ class JadwalController extends Controller
         ]);
     }
 }
-

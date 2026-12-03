@@ -104,29 +104,29 @@ class JadwalController extends Controller
         // Mengambil jadwal sesuai filter.
         $jadwals = $query->get();
 
-        // Jadwal hari ini dan mendatang.
-        $jadwalMendatang = $jadwals
-            ->filter(function ($jadwal) {
-                return $jadwal->tanggal
-                    && $jadwal->tanggal->toDateString() >= today()->toDateString();
-            })
-            ->sortBy(function ($jadwal) {
-                return $jadwal->tanggal->format('Y-m-d')
-                    . ' ' . ($jadwal->waktu ?? '00:00:00');
-            })
-            ->values();
+// Jadwal hari ini dan mendatang.
+$jadwalMendatang = $jadwals
+    ->filter(function ($jadwal) {
+        return $jadwal->tanggal
+            && $jadwal->tanggal->toDateString() >= today()->toDateString();
+    })
+    ->sortByDesc(function ($jadwal) {
+        return $jadwal->tanggal->format('Y-m-d')
+            . ' ' . ($jadwal->waktu ?? '00:00:00');
+    })
+    ->values();
 
-        // Riwayat jadwal yang sudah lewat.
-        $riwayatJadwal = $jadwals
-            ->filter(function ($jadwal) {
-                return $jadwal->tanggal
-                    && $jadwal->tanggal->toDateString() < today()->toDateString();
-            })
-            ->sortByDesc(function ($jadwal) {
-                return $jadwal->tanggal->format('Y-m-d')
-                    . ' ' . ($jadwal->waktu ?? '00:00:00');
-            })
-            ->values();
+// Riwayat jadwal yang sudah lewat.
+$riwayatJadwal = $jadwals
+    ->filter(function ($jadwal) {
+        return $jadwal->tanggal
+            && $jadwal->tanggal->toDateString() < today()->toDateString();
+    })
+    ->sortByDesc(function ($jadwal) {
+        return $jadwal->tanggal->format('Y-m-d')
+            . ' ' . ($jadwal->waktu ?? '00:00:00');
+    })
+    ->values();
 
         return view('kader.jadwal.index', [
             'kader' => $kader,

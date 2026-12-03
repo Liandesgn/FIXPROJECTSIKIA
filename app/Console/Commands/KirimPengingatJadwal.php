@@ -5,23 +5,23 @@ namespace App\Console\Commands;
 use App\Models\Jadwal;
 use App\Models\User;
 use App\Notifications\SikiaNotification;
-use Illuminate\Console\Command;
 use Carbon\Carbon;
+use Illuminate\Console\Command;
 
 class KirimPengingatJadwal extends Command
 {
     protected $signature = 'notifikasi:kirim-pengingat-jadwal';
 
-    protected $description = 'Mengirim pengingat jadwal Posyandu dan pemeriksaan kepada Bidan pada H-3 dan hari-H';
+    protected $description = 'Mengirim pengingat jadwal pemeriksaan dan Posyandu kepada Bidan';
 
     public function handle(): int
     {
-        $tanggalTarget = [
+        $tanggalPengingat = [
             today()->addDays(3)->toDateString() => 'pengingat_h3',
             today()->toDateString() => 'pengingat_hari_h',
         ];
 
-        foreach ($tanggalTarget as $tanggal => $jenis) {
+        foreach ($tanggalPengingat as $tanggal => $jenis) {
             $this->kirimPengingatPosyandu($tanggal, $jenis);
             $this->kirimPengingatPemeriksaan($tanggal, $jenis);
         }
@@ -31,77 +31,76 @@ class KirimPengingatJadwal extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Pengingat Posyandu kepada Bidan yang ditugaskan.
-     */
-    private function kirimPengingatPosyandu(
-        string $tanggal,
-        string $jenis
-    ): void {
+    private function kirimPengingatPosyandu(string $tanggal, string $jenis): void
+    {
         $jadwals = Jadwal::query()
             ->whereDate('tanggal', $tanggal)
             ->whereHas('jadwalPosyandu.bidan.user')
             ->with([
                 'jadwalPosyandu.bidan.user',
                 'jadwalPosyandu.kader.user',
+                'jadwalPosyandu.kegiatan.rw',
             ])
             ->get();
 
         foreach ($jadwals as $jadwal) {
             $detail = $jadwal->jadwalPosyandu;
 
-            $user = $detail?->bidan?->user;
+            $userBidan = $detail?->bidan?->user;
 
-            if (!$user) {
+            if (!$userBidan) {
                 continue;
             }
 
-            $namaKader = $detail->kader?->user?->name ?? '-';
-            $namaBidan = $detail->bidan?->user?->name ?? '-';
-
-            $namaKegiatan = $jadwal->jenis_kegiatan
-                ?? 'Kegiatan Posyandu';
-
+            // Mengikuti tampilan jadwal Bidan.
+            $namaKegiatan = $jadwal->jenis_kegiatan ?: 'Kegiatan Posyandu';
             $tanggalTampil = $jadwal->tanggal
-                ? $jadwal->tanggal->translatedFormat('d F Y')
+                ? Carbon::parse($jadwal->tanggal)->translatedFormat('d F Y')
                 : '-';
-
             $waktuTampil = $jadwal->waktu
-                ? Carbon::parse($jadwal->waktu)->format('H:i')
+                ? Carbon::parse($jadwal->waktu)->format('H:i') . ' WIB'
                 : '-';
+            $lokasi = $jadwal->lokasi ?: '-';
 
-            $isi = implode(' | ', [
+            $namaBidan = $detail->bidan?->user?->name ?? '-';
+            $namaKader = $detail->kader?->user?->name ?? '-';
+            $nomorRw = $detail->kegiatan?->rw?->nomor_rw;
+            $rw = $nomorRw ? 'RW ' . $nomorRw : '-';
+
+            $judul = $jenis === 'pengingat_h3'
+                ? 'Pengingat H-3 Jadwal Posyandu'
+                : 'Pengingat Hari H Jadwal Posyandu';
+
+            $isi = implode("\n", [
                 "Kegiatan: {$namaKegiatan}",
                 "Tanggal: {$tanggalTampil}",
                 "Waktu: {$waktuTampil}",
-                "Lokasi: " . ($jadwal->lokasi ?? '-'),
+                "Lokasi: {$lokasi}",
+                "RW: {$rw}",
+                "Bidan: {$namaBidan}",
                 "Kader: {$namaKader}",
-                "Bidan Pemeriksa: {$namaBidan}",
             ]);
 
             $this->kirimJikaBelumAda(
-                $user,
-                $jadwal,
-                $jenis,
-                'posyandu',
-                'Pengingat Jadwal Posyandu',
-                $isi,
-                [
+                user: $userBidan,
+                idJadwal: $jadwal->id_jadwal,
+                jenis: $jenis,
+                tanggal: $jadwal->tanggal?->toDateString() ?? $tanggal,
+                kategori: 'posyandu',
+                judul: $judul,
+                isi: $isi,
+                dataTambahan: [
                     'jenis_kegiatan' => $namaKegiatan,
-                    'kader' => $namaKader,
+                    'rw' => $rw,
                     'bidan' => $namaBidan,
-                ]
+                    'kader' => $namaKader,
+                ],
             );
         }
     }
 
-    /**
-     * Pengingat pemeriksaan kepada Bidan pemeriksa.
-     */
-    private function kirimPengingatPemeriksaan(
-        string $tanggal,
-        string $jenis
-    ): void {
+    private function kirimPengingatPemeriksaan(string $tanggal, string $jenis): void
+    {
         $jadwals = Jadwal::query()
             ->whereDate('tanggal', $tanggal)
             ->whereHas('jadwalPemeriksaan.bidan.user')
@@ -113,84 +112,85 @@ class KirimPengingatJadwal extends Command
         foreach ($jadwals as $jadwal) {
             $detail = $jadwal->jadwalPemeriksaan;
 
-            $user = $detail?->bidan?->user;
+            $userBidan = $detail?->bidan?->user;
 
-            if (!$user) {
+            if (!$userBidan) {
                 continue;
             }
 
+            // Mengikuti tampilan jadwal Pemeriksaan Ibu Hamil.
+            $namaPemeriksaan = $jadwal->jenis_kegiatan ?: 'Pemeriksaan Ibu Hamil';
+            $tanggalTampil = $jadwal->tanggal
+                ? Carbon::parse($jadwal->tanggal)->translatedFormat('d F Y')
+                : '-';
+            $waktuTampil = $jadwal->waktu
+                ? Carbon::parse($jadwal->waktu)->format('H:i') . ' WIB'
+                : '-';
+            $lokasi = $jadwal->lokasi ?: '-';
+
             $namaBidan = $detail->bidan?->user?->name ?? '-';
-
-            $namaPemeriksaan = $jadwal->jenis_kegiatan
-                ?? 'Pemeriksaan Ibu Hamil';
-
             $catatan = $detail->catatan ?: '-';
 
-            $tanggalTampil = $jadwal->tanggal
-                ? $jadwal->tanggal->translatedFormat('d F Y')
-                : '-';
+            $judul = $jenis === 'pengingat_h3'
+                ? 'Pengingat H-3 Pemeriksaan Ibu Hamil'
+                : 'Pengingat Hari H Pemeriksaan Ibu Hamil';
 
-            $waktuTampil = $jadwal->waktu
-                ? Carbon::parse($jadwal->waktu)->format('H:i')
-                : '-';
-
-            $isi = implode(' | ', [
+            $isi = implode("\n", [
                 "Pemeriksaan: {$namaPemeriksaan}",
                 "Tanggal: {$tanggalTampil}",
                 "Waktu: {$waktuTampil}",
-                "Lokasi: " . ($jadwal->lokasi ?? '-'),
+                "Lokasi: {$lokasi}",
                 "Bidan Pemeriksa: {$namaBidan}",
                 "Catatan: {$catatan}",
             ]);
 
             $this->kirimJikaBelumAda(
-                $user,
-                $jadwal,
-                $jenis,
-                'pemeriksaan',
-                'Pengingat Jadwal Pemeriksaan',
-                $isi,
-                [
+                user: $userBidan,
+                idJadwal: $jadwal->id_jadwal,
+                jenis: $jenis,
+                tanggal: $jadwal->tanggal?->toDateString() ?? $tanggal,
+                kategori: 'pemeriksaan',
+                judul: $judul,
+                isi: $isi,
+                dataTambahan: [
                     'jenis_pemeriksaan' => $namaPemeriksaan,
                     'bidan' => $namaBidan,
                     'catatan' => $catatan,
-                ]
+                ],
             );
         }
     }
 
-    /**
-     * Mencegah notifikasi ganda untuk jadwal dan jenis pengingat yang sama.
-     */
-    private function kirimJikaBelumAda(
-        User $user,
-        Jadwal $jadwal,
-        string $jenis,
-        string $kategori,
-        string $judul,
-        string $isi,
-        array $dataTambahan = []
-    ): void {
-        $sudahAda = $user->notifications()
-            ->where('data->id_jadwal', $jadwal->id_jadwal)
-            ->where('data->jenis', $jenis)
-            ->exists();
+    
+private function kirimJikaBelumAda(
+    User $user,
+    int|string $idJadwal,
+    string $jenis,
+    string $kategori,
+    string $judul,
+    string $isi,
+    string $tanggal,
+    array $dataTambahan = [],
+): void {
+    $sudahAda = $user->notifications()
+        ->where('data->id_jadwal', $idJadwal)
+        ->where('data->jenis', $jenis)
+        ->where('data->kategori_jadwal', $kategori)
+        ->exists();
 
-        if ($sudahAda) {
-            return;
-        }
-
-        $user->notify(new SikiaNotification(
-            $jenis,
-            $judul,
-            $isi,
-            array_merge([
-                'id_jadwal' => $jadwal->id_jadwal,
-                'kategori_jadwal' => $kategori,
-                'tanggal' => $jadwal->tanggal?->toDateString(),
-                'waktu' => $jadwal->waktu,
-                'lokasi' => $jadwal->lokasi,
-            ], $dataTambahan)
-        ));
+    if ($sudahAda) {
+        return;
     }
+
+    $user->notify(new SikiaNotification(
+        jenis: $jenis,
+        judul: $judul,
+        isi: $isi,
+        dataTambahan: array_merge([
+            'id_jadwal' => $idJadwal,
+            'kategori_jadwal' => $kategori,
+            'tanggal' => $tanggal,
+        ], $dataTambahan),
+    ));
 }
+    }

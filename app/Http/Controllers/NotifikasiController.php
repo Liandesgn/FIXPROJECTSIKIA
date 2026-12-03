@@ -2,30 +2,32 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Notifikasi;
-use Illuminate\Http\RedirectResponse;
+use App\Support\NotifikasiQuery;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class NotifikasiController extends Controller
 {
     /**
-     * Menampilkan notifikasi milik pengguna yang sedang login.
+     * Menampilkan daftar notifikasi yang belum dibaca.
      */
     public function index(Request $request): View
     {
         $user = $request->user();
 
-        $notifikasi = $user->notifications()
+        $queryNotifikasi = NotifikasiQuery::belumDibaca($user);
+
+        $notifikasi = (clone $queryNotifikasi)
             ->latest()
             ->paginate(10);
 
-        $jumlahBelumDibaca = $user->unreadNotifications()->count();
+        $jumlahBelumDibaca = (clone $queryNotifikasi)->count();
 
-        return view('notifikasi.index', compact(
-            'notifikasi',
-            'jumlahBelumDibaca'
-        ));
+        return view('notifikasi.index', [
+            'notifikasi' => $notifikasi,
+            'jumlahBelumDibaca' => $jumlahBelumDibaca,
+        ]);
     }
 
     /**
@@ -44,20 +46,25 @@ class NotifikasiController extends Controller
             $data->markAsRead();
         }
 
-        return back()->with('success', 'Notifikasi berhasil ditandai sudah dibaca.');
+        return back()->with(
+            'success',
+            'Notifikasi berhasil ditandai sudah dibaca.'
+        );
     }
 
     /**
-     * Menandai semua notifikasi sebagai sudah dibaca.
+     * Menandai semua notifikasi yang ditampilkan sebagai sudah dibaca.
      */
     public function markAllAsRead(Request $request): RedirectResponse
     {
-        $request->user()
-            ->unreadNotifications()
+        NotifikasiQuery::belumDibaca($request->user())
             ->update([
                 'read_at' => now(),
             ]);
 
-        return back()->with('success', 'Semua notifikasi berhasil ditandai sudah dibaca.');
+        return back()->with(
+            'success',
+            'Semua notifikasi berhasil ditandai sudah dibaca.'
+        );
     }
 }

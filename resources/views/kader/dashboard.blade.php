@@ -7,7 +7,7 @@
         $user = $user ?? auth()->user();
         $wk = $wilayah ?? $user?->wilayahKerja ?? $user?->kader?->wilayahKerja;
 
-        // Label di pill banner (tetap seperti sebelumnya).
+        // Label di pill banner.
         $wilayahLabel = $wk
             ? (trim(
                 ($wk->kelurahan ? 'Desa ' . $wk->kelurahan : '') .
@@ -24,14 +24,22 @@
         $subjudul = $namaKelurahan ? 'Kelurahan ' . $namaKelurahan : 'Wilayah belum ditetapkan';
 
         $cards = [
-            ['Kegiatan Posyandu bulan ini', $stats['posyandu'] ?? 0],
-            ['Anak diukur bulan ini', $stats['pengukuran'] ?? 0],
+            [
+                'label' => 'Kegiatan Posyandu bulan ini',
+                'value' => $stats['posyandu'] ?? 0,
+                'icon' => 'M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
+            ],
+            [
+                'label' => 'Anak diukur bulan ini',
+                'value' => $stats['pengukuran'] ?? 0,
+                'icon' => 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4 14v-6l-2-4h12l-2 4v6',
+            ],
         ];
 
         $jadwalList = collect($jadwalTerdekat ?? [])->take(3);
         $notifList  = collect($notifikasiTerbaru ?? [])->take(3);
 
-        // "RW 02" dari relasi rw (sesuaikan nama kolom bila berbeda).
+        // "RW 02" dari relasi rw.
         $labelRw = function ($rw) {
             $nilai = $rw?->nama_rw ?? $rw?->nomor_rw ?? null;
 
@@ -48,6 +56,11 @@
 
         $thClass = 'whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-slate-500';
         $tdClass = 'px-4 py-3 text-sm text-slate-800';
+
+        // Gaya bersama (hover wajar dan sama di semua dashboard)
+        $kartu = 'group flex items-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
+        $ikon  = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E] transition-colors duration-200 group-hover:bg-[#C9517E] group-hover:text-white motion-reduce:transition-none';
+        $panel = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none';
     @endphp
 
     <div class="mx-auto w-full max-w-5xl space-y-5">
@@ -81,12 +94,19 @@
             </div>
         </section>
 
-        {{-- ===== KARTU STATISTIK ===== --}}
+        {{-- ===== KARTU STATISTIK (gaya sama dengan dashboard Bidan) ===== --}}
         <div class="grid grid-cols-2 gap-3 md:max-w-lg">
-            @foreach ($cards as [$label, $nilai])
-                <div class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm">
-                    <p class="text-sm font-semibold leading-snug text-[#542D3D]">{{ $label }}</p>
-                    <p class="mt-3 text-2xl font-bold leading-none text-[#C9517E]">{{ $nilai }}</p>
+            @foreach ($cards as $card)
+                <div class="{{ $kartu }}">
+                    <div class="{{ $ikon }}">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="{{ $card['icon'] }}"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold leading-snug text-[#542D3D]">{{ $card['label'] }}</p>
+                        <p class="mt-0.5 text-2xl font-bold leading-none text-[#C9517E]">{{ number_format($card['value']) }}</p>
+                    </div>
                 </div>
             @endforeach
         </div>
@@ -98,7 +118,7 @@
             <section>
                 <h2 class="mb-3 text-lg font-bold text-[#542D3D]">Jadwal Terdekat</h2>
 
-                <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+                <div class="{{ $panel }}">
                     @if ($jadwalList->isNotEmpty())
                         <div class="overflow-x-auto">
                             <table class="w-full min-w-[22rem] text-left">
@@ -120,7 +140,7 @@
                                                 ?? 'Kegiatan Posyandu';
                                         @endphp
 
-                                        <tr>
+                                        <tr class="transition-colors hover:bg-[#FCE7F0]/40">
                                             <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $namaJadwal }}</td>
                                             <td class="{{ $tdClass }} whitespace-nowrap font-semibold">
                                                 {{ $jadwal->tanggal ? \Carbon\Carbon::parse($jadwal->tanggal)->translatedFormat('d M') : '-' }}
@@ -141,7 +161,7 @@
             <section>
                 <h2 class="mb-3 text-lg font-bold text-[#542D3D]">Notifikasi Terbaru</h2>
 
-                <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+                <div class="{{ $panel }}">
                     @if ($notifList->isNotEmpty())
                         <ul class="divide-y divide-[#F7E6ED]">
                             @foreach ($notifList as $notifikasi)
@@ -159,7 +179,7 @@
                                         ?? null;
                                 @endphp
 
-                                <li class="flex items-center justify-between gap-3 px-4 py-3">
+                                <li class="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[#FCE7F0]/40">
                                     <p class="min-w-0 text-xs text-slate-600">{{ $teksNotif }}</p>
 
                                     <span class="shrink-0 text-xs font-bold text-slate-900">

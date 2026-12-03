@@ -186,7 +186,7 @@
         <div class="sm:col-span-2">
             <label for="alamat_lengkap" class="{{ $labelClass }}">Catatan (Blok Rumah)</label>
             <textarea id="alamat_lengkap" name="alamat_lengkap" rows="2" maxlength="1000"
-                      placeholder="Contoh: Blok A No. 10, dekat masjid"
+                      placeholder=""
                       class="{{ $fieldClass }}">{{ old('alamat_lengkap', $profil?->alamat_lengkap) }}</textarea>
             @error('alamat_lengkap') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
         </div>

@@ -9,21 +9,36 @@
     $profil = $user?->ibu;
     $wk = $profil?->wilayahKerja;
 
-    // Label di pill banner (tetap seperti sebelumnya).
-    $wilayahLabel = $wk
-        ? trim(
-            ($wk->kelurahan ? 'Desa ' . $wk->kelurahan : '') .
-            ($wk->kecamatan ? ', Kec. ' . $wk->kecamatan : ''),
-            ', '
-        )
+    // Alamat untuk subjudul: "Desa X, Kec. Y" (satu awalan saja)
+    $bersih = fn ($n) => preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim((string) $n));
+
+    $desa = $wk?->kelurahanDesa;
+
+    $namaDesa = $desa?->nama_kelurahan_desa
+        ? (strtolower((string) $desa->jenis) === 'kelurahan' ? 'Kelurahan ' : 'Desa ') . $bersih($desa->nama_kelurahan_desa)
+        : (is_string($wk?->getAttribute('kelurahan')) && $wk->getAttribute('kelurahan') !== ''
+            ? 'Desa ' . $bersih($wk->getAttribute('kelurahan'))
+            : null);
+
+    $kecRelasi = ($wk && method_exists($wk, 'kecamatan'))
+        ? ($wk->relationLoaded('kecamatan') ? $wk->getRelation('kecamatan') : $wk->kecamatan()->first())
         : null;
+
+    $kolomKec = $wk?->getAttribute('kecamatan');
+
+    $namaKec = $kecRelasi?->nama_kecamatan
+        ?? (is_string($kolomKec) && $kolomKec !== '' ? $kolomKec : null);
+
+    $alamatLabel = collect([$namaDesa, $namaKec ?  $namaKec : null])
+        ->filter()
+        ->implode(', ');
+
+    $alamatLabel = $alamatLabel !== '' ? $alamatLabel : ($wk?->nama_wilayah ?: null);
 
     $hamil = $profil?->sedangHamil() ?? false;
 
-    $namaDepan = \Illuminate\Support\Str::of($user?->name ?? 'Ibu')->trim()->before(' ')->toString();
-
     $anakList   = $anakList ?? $profil?->anak ?? collect();
-    $jadwalList = collect($jadwalPosyandu ?? [])->take(3);
+    $jadwalList = collect($jadwalTerdekat ?? [])->take(3);
     $notifList  = collect($notifikasiTerbaru ?? $notifikasi ?? [])->take(3);
 
     // Kartu ringkasan.
@@ -46,25 +61,45 @@
     };
 
     $cards = [
-        ['Usia kehamilan', $usiaKehamilan],
-        ['Perkiraan lahir (HPL)', $hplTeks],
-        ['Tingkat risiko', $tingkatRisiko],
-        ['Anak', $anakList->count()],
+        [
+            'label' => 'Usia kehamilan',
+            'value' => $usiaKehamilan,
+            'icon' => 'M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11Z',
+        ],
+        [
+            'label' => 'Perkiraan lahir (HPL)',
+            'value' => $hplTeks,
+            'icon' => 'M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
+        ],
+        [
+            'label' => 'Tingkat risiko',
+            'value' => $tingkatRisiko,
+            'icon' => 'M12 9v4m0 4h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13.1a2 2 0 0 0-3.4 0Z',
+        ],
+        [
+            'label' => 'Anak',
+            'value' => $anakList->count(),
+            'icon' => 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4 14v-6l-2-4h12l-2 4v6',
+        ],
     ];
 
     $thClass = 'whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-slate-500';
     $tdClass = 'px-4 py-3 text-sm text-slate-800';
+
+    // Gaya bersama (hover wajar dan sama di semua dashboard)
+    $kartu = 'group flex items-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
+    $ikon  = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E] transition-colors duration-200 group-hover:bg-[#C9517E] group-hover:text-white motion-reduce:transition-none';
+    $panel = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none';
 @endphp
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
 
     {{-- Judul --}}
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
-            Halo, {{ $namaDepan }}
-        </h1>
-
-        <p class="mt-1 text-sm font-medium text-slate-500">Ringkasan data keluarga</p>
+        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Dashboard Ibu</h1>
+        <p class="mt-1 text-sm font-medium text-slate-500">
+            {{ $alamatLabel ?: 'Wilayah belum ditetapkan' }}
+        </p>
     </div>
 
     {{-- Banner sapaan --}}
@@ -73,11 +108,7 @@
         <div class="pointer-events-none absolute -bottom-14 right-20 h-28 w-28 rounded-full bg-white/10"></div>
 
         <div class="relative max-w-2xl">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-white/90 sm:text-xs">
-                Dashboard Orang Tua
-            </p>
-
-            <h2 class="mt-1 text-lg font-bold leading-tight sm:text-xl">
+            <h2 class="text-lg font-bold leading-tight sm:text-xl">
                 <span data-greeting>Selamat datang</span>, {{ $user?->name ?? 'Ibu' }}!
             </h2>
 
@@ -85,24 +116,22 @@
                 Selamat datang di SI-KIA. Pantau kesehatan ibu dan anak
                 serta dapatkan informasi layanan Posyandu di wilayah Anda.
             </p>
-
-            @if ($wilayahLabel)
-                <span class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/20 px-3 py-1 text-xs font-semibold text-white">
-                    <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/>
-                    </svg>
-                    {{ $wilayahLabel }}
-                </span>
-            @endif
         </div>
     </section>
 
-    {{-- Kartu ringkasan --}}
+    {{-- Kartu ringkasan (gaya sama dengan dashboard Bidan) --}}
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        @foreach ($cards as [$label, $nilai])
-            <div class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm">
-                <p class="text-sm font-semibold leading-snug text-[#542D3D]">{{ $label }}</p>
-                <p class="mt-3 text-xl font-bold leading-none text-[#C9517E]">{{ $nilai }}</p>
+        @foreach ($cards as $card)
+            <div class="{{ $kartu }}">
+                <div class="{{ $ikon }}">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="{{ $card['icon'] }}"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-xs font-semibold leading-snug text-[#542D3D]">{{ $card['label'] }}</p>
+                    <p class="mt-0.5 text-xl font-bold leading-none text-[#C9517E]">{{ $card['value'] }}</p>
+                </div>
             </div>
         @endforeach
     </div>
@@ -114,7 +143,7 @@
         <section>
             <h2 class="mb-3 text-lg font-bold text-[#542D3D]">Jadwal Terdekat</h2>
 
-            <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+            <div class="{{ $panel }}">
                 @if ($jadwalList->isNotEmpty())
                     <div class="overflow-x-auto">
                         <table class="w-full min-w-[22rem] text-left">
@@ -128,7 +157,7 @@
 
                             <tbody class="divide-y divide-[#F7E6ED]">
                                 @foreach ($jadwalList as $jadwal)
-                                    <tr>
+                                    <tr class="transition-colors hover:bg-[#FCE7F0]/40">
                                         <td class="{{ $tdClass }} font-semibold text-[#542D3D]">
                                             {{ $jadwal->jenis_kegiatan ?? $jadwal->nama_posyandu ?? 'Kegiatan Posyandu' }}
                                         </td>
@@ -142,7 +171,9 @@
                         </table>
                     </div>
                 @else
-                    <p class="px-4 py-8 text-center text-sm text-slate-500">Belum ada jadwal Posyandu mendatang.</p>
+                    <p class="px-4 py-8 text-center text-sm text-slate-500">
+                    {{ $hamil ? 'Belum ada jadwal Pemeriksaan Ibu Hamil mendatang.' : 'Belum ada jadwal Posyandu mendatang.' }}
+                </p>
                 @endif
             </div>
         </section>
@@ -151,7 +182,7 @@
         <section>
             <h2 class="mb-3 text-lg font-bold text-[#542D3D]">Notifikasi Terbaru</h2>
 
-            <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+            <div class="{{ $panel }}">
                 @if ($notifList->isNotEmpty())
                     <ul class="divide-y divide-[#F7E6ED]">
                         @foreach ($notifList as $notifikasi)
@@ -166,7 +197,7 @@
                                     ?? null;
                             @endphp
 
-                            <li class="flex items-center justify-between gap-3 px-4 py-3">
+                            <li class="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[#FCE7F0]/40">
                                 <p class="min-w-0 text-xs text-slate-600">{{ $teksNotif }}</p>
 
                                 <span class="shrink-0 text-xs font-bold text-slate-900">

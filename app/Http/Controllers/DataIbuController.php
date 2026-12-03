@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Enums\StatusKehamilanEnum;
 use App\Http\Requests\Admin\UpdateIbuRequest;
 use App\Models\Ibu;
+use App\Models\KelurahanDesa;
 use App\Models\PemeriksaanIbu;
+use App\Models\Puskesmas;
+use App\Models\Rt;
 use App\Models\User;
 use App\Models\WilayahKerja;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +27,6 @@ class DataIbuController extends Controller
     {
         $user = $request->user();
 
-        // Ibu hanya dapat melihat data miliknya sendiri.
         if ($user->isOrangTua()) {
             $ibu = Ibu::where('user_id', $user->id)->firstOrFail();
 
@@ -72,54 +74,45 @@ class DataIbuController extends Controller
 
     /**
      * Menampilkan detail Ibu.
-     *
-     * Admin dan SuperAdmin mengikuti cakupan aksesnya.
-     * Bidan dan Kader hanya dapat melihat Ibu di wilayah tugasnya.
-     * Ibu hanya dapat melihat data miliknya sendiri.
      */
-  
-public function show(Request $request, Ibu $ibu): View
-{
-    $user = $request->user();
+    public function show(Request $request, Ibu $ibu): View
+    {
+        $user = $request->user();
 
-    // Ibu hanya boleh melihat data miliknya sendiri.
-    if ($user->isOrangTua()) {
-        abort_unless(
-            (int) $ibu->user_id === (int) $user->id,
-            403,
-            'Akses ditolak.'
-        );
-    } else {
-        // Admin, Super Admin, Bidan, dan Kader mengikuti cakupan akses.
-        abort_unless(
-            Ibu::visibleTo($user)
-                ->whereKey($ibu->id)
-                ->exists(),
-            403,
-            'Akses ditolak.'
-        );
+        if ($user->isOrangTua()) {
+            abort_unless(
+                (int) $ibu->user_id === (int) $user->id,
+                403,
+                'Akses ditolak.'
+            );
+        } else {
+            abort_unless(
+                Ibu::visibleTo($user)
+                    ->whereKey($ibu->id)
+                    ->exists(),
+                403,
+                'Akses ditolak.'
+            );
+        }
+
+        $ibu->load([
+            'user',
+            'wilayahKerja',
+            'anak',
+        ]);
+
+        $riwayatPemeriksaanIbu = PemeriksaanIbu::query()
+            ->where('ibu_id', $ibu->id)
+            ->orderByDesc('tgl_pemeriksaan')
+            ->get();
+
+        return view('data-ibu.show', [
+            'ibu' => $ibu,
+            'base' => $this->base($request),
+            'riwayatPemeriksaanIbu' => $riwayatPemeriksaanIbu,
+            'pemeriksaanIbuTerakhir' => $riwayatPemeriksaanIbu->first(),
+        ]);
     }
-
-    $ibu->load([
-        'user',
-        'wilayahKerja',
-        'anak',
-    ]);
-
-    $riwayatPemeriksaanIbu = PemeriksaanIbu::query()
-        ->where('ibu_id', $ibu->id)
-        ->orderByDesc('tgl_pemeriksaan')
-        ->get();
-
-    $pemeriksaanIbuTerakhir = $riwayatPemeriksaanIbu->first();
-
-    return view('data-ibu.show', [
-        'ibu' => $ibu,
-        'base' => $this->base($request),
-        'riwayatPemeriksaanIbu' => $riwayatPemeriksaanIbu,
-        'pemeriksaanIbuTerakhir' => $pemeriksaanIbuTerakhir,
-    ]);
-}
 
     /**
      * Menampilkan form edit data Ibu.
@@ -136,9 +129,70 @@ public function show(Request $request, Ibu $ibu): View
             'Akses ditolak.'
         );
 
+        $ibu->load([
+            'user',
+            'wilayahKerja',
+            'rt.rw.kelurahanDesa',
+        ]);
+
+        /*
+         * Admin menggunakan Puskesmas miliknya.
+         * SuperAdmin, Bidan, dan Kader mengikuti Puskesmas
+         * dari wilayah kerja Ibu yang sedang diedit.
+         */
+        if ($user->isAdmin()) {
+            $user->loadMissing('admin');
+            $puskesmasId = $user->admin?->puskesmas_id;
+        } else {
+            $puskesmasId = $ibu->wilayahKerja?->puskesmas_id;
+        }
+
+        abort_unless(
+            $puskesmasId,
+            403,
+            'Puskesmas untuk data Ibu tidak ditemukan.'
+        );
+
+        $puskesmas = Puskesmas::with('kecamatan')
+            ->findOrFail($puskesmasId);
+
+        $kelurahanQuery = KelurahanDesa::query()
+            ->where('puskesmas_id', $puskesmasId);
+
+        /*
+         * Bidan dan Kader hanya boleh memilih Kelurahan/Desa
+         * yang sesuai dengan wilayah tugasnya.
+         */
+        if (!$user->isAdmin() && !$user->isSuperAdmin()) {
+            $wilayahTugas = $this->wilayahQuery($user)->first();
+
+            $kelurahanQuery->where(
+                'id',
+                $wilayahTugas?->kelurahan_desa_id ?? 0
+            );
+        }
+
+        $kelurahans = $kelurahanQuery
+            ->orderBy('nama_kelurahan_desa')
+            ->get();
+
         return view('data-ibu.edit', [
-            'ibu' => $ibu->load(['user', 'wilayahKerja']),
-            'wilayahs' => $this->wilayahs($user),
+            'ibu' => $ibu,
+            'puskesmas' => $puskesmas,
+            'kecamatan' => $puskesmas->kecamatan,
+            'kelurahans' => $kelurahans,
+            'selectedKelurahanId' => old(
+                'kelurahan_desa_id',
+                $ibu->rt?->rw?->kelurahan_desa_id
+            ),
+            'selectedRwId' => old(
+                'rw_id',
+                $ibu->rt?->rw_id
+            ),
+            'selectedRtId' => old(
+                'rt_id',
+                $ibu->rt_id
+            ),
             'statuses' => StatusKehamilanEnum::cases(),
         ]);
     }
@@ -152,7 +206,6 @@ public function show(Request $request, Ibu $ibu): View
     ): RedirectResponse {
         $user = $request->user();
 
-        // Pastikan Ibu berada dalam cakupan akses pengguna.
         abort_unless(
             Ibu::visibleTo($user)
                 ->whereKey($ibu->id)
@@ -163,21 +216,40 @@ public function show(Request $request, Ibu $ibu): View
 
         $data = $request->validated();
 
-        // Pastikan wilayah yang dipilih boleh dikelola pengguna.
-        $wilayah = $this->wilayahQuery($user)
-            ->whereKey($data['wilayah_kerja_id'])
-            ->first();
+        /*
+         * Ambil RT beserta RW dan Kelurahan/Desa.
+         */
+        $rt = Rt::with('rw.kelurahanDesa')
+            ->find($data['rt_id']);
+
+        $kelurahan = $rt?->rw?->kelurahanDesa;
+
+        /*
+         * Cari WilayahKerja berdasarkan Kelurahan/Desa,
+         * sekaligus memastikan wilayah tersebut boleh dikelola
+         * oleh pengguna yang sedang login.
+         */
+        $wilayah = $kelurahan
+            ? $this->wilayahQuery($user)
+                ->where('kelurahan_desa_id', $kelurahan->id)
+                ->first()
+            : null;
 
         abort_unless(
-            $wilayah,
+            $rt && $kelurahan && $wilayah,
             403,
-            'Wilayah kerja yang dipilih bukan wilayah yang dapat dikelola.'
+            'Alamat yang dipilih bukan wilayah yang dapat dikelola.'
+        );
+
+        abort_unless(
+            (int) $kelurahan->puskesmas_id === (int) $wilayah->puskesmas_id,
+            403,
+            'RT yang dipilih tidak sesuai dengan Puskesmas.'
         );
 
         $hamil = $data['status_kehamilan']
             === StatusKehamilanEnum::Hamil->value;
 
-        // HPL dihitung ulang dengan patokan kehamilan 40 minggu.
         $hpl = $hamil
             ? now()
                 ->startOfDay()
@@ -189,6 +261,7 @@ public function show(Request $request, Ibu $ibu): View
             $ibu,
             $data,
             $wilayah,
+            $rt,
             $hamil,
             $hpl
         ) {
@@ -200,6 +273,7 @@ public function show(Request $request, Ibu $ibu): View
 
             $ibu->update([
                 'wilayah_kerja_id' => $wilayah->id,
+                'rt_id' => $rt->id,
                 'alamat_lengkap' => $data['alamat_lengkap'] ?? null,
                 'nik' => $data['nik'],
                 'tempat_lahir' => $data['tempat_lahir'],
@@ -219,11 +293,6 @@ public function show(Request $request, Ibu $ibu): View
 
     /**
      * Mengambil wilayah yang boleh diakses pengguna.
-     *
-     * Admin      : wilayah dalam Puskesmas miliknya.
-     * SuperAdmin : seluruh wilayah.
-     * Bidan      : wilayah penugasannya.
-     * Kader      : wilayah penugasannya.
      */
     private function wilayahQuery(User $user): Builder
     {

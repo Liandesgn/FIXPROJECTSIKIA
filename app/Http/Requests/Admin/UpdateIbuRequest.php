@@ -15,7 +15,7 @@ class UpdateIbuRequest extends FormRequest
 
     public function rules(): array
     {
-        // Parameter route {ibu} adalah model Ibu, bukan User.
+        // Parameter route {ibu} adalah model Ibu.
         $ibu = $this->route('ibu');
 
         return [
@@ -59,15 +59,15 @@ class UpdateIbuRequest extends FormRequest
             ],
 
             'alamat_lengkap' => [
-            'nullable',
-            'string',
-            'max:1000',
+                'nullable',
+                'string',
+                'max:1000',
             ],
 
-            'wilayah_kerja_id' => [
+            'rt_id' => [
                 'required',
                 'integer',
-                Rule::exists('wilayah_kerja', 'id'),
+                Rule::exists('rt', 'id'),
             ],
 
             'status_kehamilan' => [
@@ -99,8 +99,8 @@ class UpdateIbuRequest extends FormRequest
             'tempat_lahir.required' => 'Tempat lahir wajib diisi.',
             'tgl_lahir.required' => 'Tanggal lahir wajib diisi.',
             'tgl_lahir.before' => 'Tanggal lahir harus sebelum hari ini.',
-            'wilayah_kerja_id.required' => 'Wilayah kerja wajib dipilih.',
-            'wilayah_kerja_id.exists' => 'Wilayah kerja yang dipilih tidak ditemukan.',
+            'rt_id.required' => 'Alamat sampai RT wajib dipilih.',
+            'rt_id.exists' => 'RT yang dipilih tidak ditemukan.',
             'status_kehamilan.required' => 'Status kehamilan wajib dipilih.',
             'usia_kehamilan.required_if' => 'Usia kehamilan wajib diisi jika status ibu hamil.',
             'usia_kehamilan.min' => 'Usia kehamilan minimal 1 minggu.',
