@@ -282,6 +282,106 @@
 
     </div>
 
+
+    {{-- Data Anak: ditampilkan jika ibu sudah memiliki anak --}}
+    @php
+        $daftarAnak = $ibu->anak ?? collect();
+    @endphp
+
+    @if ($daftarAnak->isNotEmpty())
+        <div class="{{ $kartu }}">
+            <div class="{{ $kepala }}">
+                <div class="flex items-center gap-3">
+                    <span class="{{ $ikon }}">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                  d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0"/>
+                        </svg>
+                    </span>
+                    <h2 class="text-base font-bold text-[#542D3D]">
+                        Data Anak
+                    </h2>
+                </div>
+
+                <span class="rounded-full bg-[#FCE7F0] px-3 py-1 text-xs font-bold text-[#C9517E]">
+                    {{ $daftarAnak->count() }} Anak
+                </span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[720px] text-left text-sm">
+                    <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
+                        <tr>
+                            <th class="px-5 py-3">Nama Anak</th>
+                            <th class="px-5 py-3">Usia</th>
+                            <th class="px-5 py-3">Nama Ibu</th>
+                            <th class="px-5 py-3">Alamat</th>
+                            <th class="px-5 py-3">Posyandu</th>
+                        </tr>
+                    </thead>
+
+                    <tbody class="divide-y divide-[#F7E6ED]">
+                        @foreach ($daftarAnak as $anak)
+                            @php
+                                $usiaAnak = '-';
+
+                                if ($anak->tanggal_lahir) {
+                                    $tanggalLahirAnak = \Carbon\Carbon::parse($anak->tanggal_lahir);
+                                    $selisihUsia = $tanggalLahirAnak->diff(now());
+
+                                    if ($selisihUsia->y > 0) {
+                                        $usiaAnak = $selisihUsia->y . ' tahun';
+
+                                        if ($selisihUsia->m > 0) {
+                                            $usiaAnak .= ' ' . $selisihUsia->m . ' bulan';
+                                        }
+                                    } elseif ($selisihUsia->m > 0) {
+                                        $usiaAnak = $selisihUsia->m . ' bulan';
+                                    } else {
+                                        $usiaAnak = $selisihUsia->d . ' hari';
+                                    }
+                                }
+
+                                $alamatAnak = collect([
+                                    $ibu->alamat_lengkap ?? null,
+                                    $rtRw ?: null,
+                                    $labelDesa,
+                                ])->filter()->implode(', ');
+
+                                $posyanduAnak = $rw?->nomor_rw
+                                    ? 'Posyandu RW ' . $rw->nomor_rw
+                                    : '-';
+                            @endphp
+
+                            <tr class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
+                                <td class="px-5 py-3 font-semibold text-[#542D3D]">
+                                    {{ $anak->nama_anak ?: '-' }}
+                                </td>
+
+                                <td class="whitespace-nowrap px-5 py-3">
+                                    {{ $usiaAnak }}
+                                </td>
+
+                                <td class="px-5 py-3">
+                                    {{ $ibu->user?->name ?? '-' }}
+                                </td>
+
+                                <td class="px-5 py-3">
+                                    {{ $alamatAnak ?: '-' }}
+                                </td>
+
+                                <td class="px-5 py-3">
+                                    {{ $posyanduAnak }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+
     {{-- Grafik Perkembangan Kehamilan --}}
     @if ($tampilGrafik)
         <div class="{{ $kartu }}">

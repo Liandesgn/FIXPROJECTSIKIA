@@ -4,12 +4,15 @@
 @section('title', 'Edukasi Kesehatan')
 
 @section('content')
-<div class="min-h-screen bg-white px-6 py-7 sm:px-8">
+<div class="min-h-screen bg-[#FFF7FA] px-6 py-7 sm:px-8">
+
+    {{-- Judul halaman --}}
     <div class="mb-7">
-        <h1 class="text-2xl font-bold text-gray-900">
+        <h1 class="text-2xl font-bold text-[#542D3D]">
             Edukasi Kesehatan
         </h1>
-        <p class="mt-1 text-xs text-gray-600">
+
+        <p class="mt-1 text-xs text-[#946477]">
             Edukasi Kesehatan
         </p>
     </div>
@@ -20,29 +23,34 @@
           class="mb-5 flex flex-wrap items-center gap-2">
 
         <div class="relative w-full sm:w-48">
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[#C47A99]">
                 <svg xmlns="http://www.w3.org/2000/svg"
-                     class="h-3.5 w-3.5"
+                     class="h-4 w-4"
                      fill="none"
                      viewBox="0 0 24 24"
-                     stroke="currentColor"
-                     stroke-width="2">
-                    <circle cx="11" cy="11" r="7"></circle>
-                    <path stroke-linecap="round" d="m16 16 4 4"></path>
+                     stroke="currentColor">
+                    <path stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="m21 21-4.35-4.35m1.85-5.15a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/>
                 </svg>
             </span>
 
-            <input type="text"
-                   name="keyword"
-                   value="{{ request('keyword') }}"
-                   placeholder="Cari materi edukasi"
-                   class="h-9 w-full rounded-lg border border-gray-200 bg-white pl-9 pr-3 text-xs text-gray-700 outline-none focus:border-pink-400 focus:ring-1 focus:ring-pink-200">
+            <input
+                type="text"
+                name="keyword"
+                value="{{ request('keyword') }}"
+                placeholder="Cari materi edukasi"
+                class="h-9 w-full rounded-lg border border-[#E99AB7] bg-white pl-9 pr-3 text-xs text-[#542D3D] outline-none transition placeholder:text-[#B98A9D] focus:border-[#C9517E] focus:ring-2 focus:ring-[#E99AB7]/30"
+            >
         </div>
 
         <div class="w-full sm:w-36">
-            <select name="kategori"
-                    onchange="this.form.submit()"
-                    class="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs text-gray-600 outline-none focus:border-pink-400">
+            <select
+                name="kategori"
+                onchange="this.form.submit()"
+                class="h-9 w-full rounded-lg border border-[#E99AB7] bg-white px-3 text-xs text-[#542D3D] outline-none transition focus:border-[#C9517E] focus:ring-2 focus:ring-[#E99AB7]/30">
+
                 <option value="">Semua kategori</option>
 
                 @foreach ($kategori as $item)
@@ -54,7 +62,9 @@
             </select>
         </div>
 
-        <button type="submit" class="hidden">Cari</button>
+        <button type="submit" class="hidden">
+            Cari
+        </button>
     </form>
 
     {{-- Daftar materi edukasi --}}
@@ -62,32 +72,37 @@
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
 
             @foreach ($edukasis as $edukasi)
-                <article class="flex min-h-[145px] flex-col rounded-lg border border-gray-200 bg-white px-3 py-2 shadow-sm">
+                <article class="flex min-h-[145px] flex-col rounded-xl border border-[#F1D5E0] bg-white px-3 py-2 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
 
+                    {{-- Kategori --}}
                     <div class="mb-2">
-                        <span class="inline-block max-w-full truncate rounded-full bg-gray-200 px-3 py-1 text-[9px] font-medium text-gray-700">
+                        <span class="inline-block max-w-full truncate rounded-full border border-[#F1D5E0] bg-[#FCE7F0] px-3 py-1 text-[9px] font-semibold text-[#9D4568]">
                             {{ $edukasi->kategori }}
                         </span>
                     </div>
 
-                    <h2 class="mb-1 text-[11px] font-bold text-gray-900">
+                    {{-- Judul --}}
+                    <h2 class="mb-1 text-[11px] font-bold text-[#542D3D]">
                         {{ $edukasi->judul }}
                     </h2>
 
-                    <p class="mb-2 line-clamp-3 flex-1 text-[10px] leading-relaxed text-gray-600">
+                    {{-- Ringkasan --}}
+                    <p class="mb-2 line-clamp-3 flex-1 text-[10px] leading-relaxed text-[#806171]">
                         {{ $edukasi->ringkasan }}
                     </p>
 
-                    <div class="flex items-center justify-between">
-                        <span class="text-[9px] text-gray-400">
+                    {{-- Footer kartu --}}
+                    <div class="flex items-center justify-between border-t border-[#F7E6ED] pt-2">
+                        <span class="text-[9px] font-medium text-[#B77D95]">
                             {{ $edukasi->file_materi ? 'PDF' : '' }}
                         </span>
 
                         <a href="{{ route('ibu.edukasi.show', $edukasi->id_materi) }}"
-                           class="rounded bg-gray-700 px-3 py-1 text-[9px] font-semibold text-white transition hover:bg-gray-800">
+                           class="rounded-md bg-[#C9517E] px-3 py-1 text-[9px] font-semibold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-2 focus:ring-[#E99AB7] focus:ring-offset-1">
                             Baca
                         </a>
                     </div>
+
                 </article>
             @endforeach
 
@@ -95,20 +110,36 @@
 
         {{-- Pagination --}}
         @if ($edukasis->hasPages())
-            <div class="mt-6">
+            <div class="mt-6 rounded-xl border border-[#F1D5E0] bg-white p-3">
                 {{ $edukasis->links() }}
             </div>
         @endif
 
     @else
-        <div class="rounded-lg border border-gray-200 bg-white px-5 py-10 text-center">
-            <p class="text-sm font-medium text-gray-600">
+        <div class="rounded-xl border border-[#F1D5E0] bg-white px-5 py-10 text-center shadow-sm">
+
+            <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#FCE7F0]">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="h-6 w-6 text-[#C9517E]"
+                     fill="none"
+                     viewBox="0 0 24 24"
+                     stroke="currentColor">
+                    <path stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="1.7"
+                          d="M12 6.5v11m-7-9.5h14M5 8h14v11H5zM9 4h6v4H9z"/>
+                </svg>
+            </div>
+
+            <p class="text-sm font-semibold text-[#542D3D]">
                 Materi edukasi belum tersedia.
             </p>
-            <p class="mt-1 text-xs text-gray-400">
+
+            <p class="mt-1 text-xs text-[#A17C8D]">
                 Materi edukasi yang tersedia akan ditampilkan di halaman ini.
             </p>
         </div>
     @endif
+
 </div>
 @endsection
