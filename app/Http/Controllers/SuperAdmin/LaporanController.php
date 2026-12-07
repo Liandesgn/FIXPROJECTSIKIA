@@ -8,6 +8,7 @@ use App\Models\Ibu;
 use App\Models\KegiatanPosyandu;
 use App\Models\PemeriksaanIbu;
 use App\Models\PemeriksaanPosyandu;
+use App\Models\Puskesmas;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -50,10 +51,10 @@ class LaporanController extends Controller
             : null;
 
         /*
-         * Mengambil daftar Puskesmas.
+         * Mengambil daftar Puskesmas beserta Kecamatan.
          */
-        $puskesmas = DB::table('puskesmas')
-            ->select('id', 'nama_puskesmas')
+        $puskesmas = Puskesmas::query()
+            ->with('kecamatan')
             ->orderBy('nama_puskesmas')
             ->get();
 
@@ -63,6 +64,8 @@ class LaporanController extends Controller
 
         $namaPuskesmas = $puskesmasTerpilih
             ? $puskesmasTerpilih->nama_puskesmas
+                .' — Kecamatan '
+                .($puskesmasTerpilih->kecamatan?->nama_kecamatan ?? '-')
             : 'Semua Puskesmas';
 
         /*
@@ -263,6 +266,7 @@ class LaporanController extends Controller
 
             return (object) [
                 'nama_puskesmas' => $item->nama_puskesmas,
+                'nama_kecamatan' => $item->kecamatan?->nama_kecamatan ?? '-',
                 'ibu_hamil' => $jumlahIbuHamil,
                 'anak' => $jumlahAnak,
                 'risiko_rendah' => $ibuRisikoRendah + $anakRisikoRendah,
@@ -327,6 +331,7 @@ class LaporanController extends Controller
                 : null;
 
             $item->nama_puskesmas = $puskesmasItem?->nama_puskesmas ?? '-';
+            $item->nama_kecamatan = $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-';
             $item->nama_posyandu = $this->getNamaPosyandu($item);
 
             return $item;
@@ -442,6 +447,7 @@ class LaporanController extends Controller
                 'nama' => $pemeriksaan->ibu?->user?->name ?? '-',
                 'jenis' => 'Ibu Hamil',
                 'nama_puskesmas' => $puskesmasItem?->nama_puskesmas ?? '-',
+                'nama_kecamatan' => $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-',
                 'kelurahan_desa' => $this->getNamaKelurahanDesa($wilayah),
                 'risiko' => 'Tinggi',
                 'stunting' => '-',
@@ -466,6 +472,7 @@ class LaporanController extends Controller
                 'nama' => $pemeriksaan->anak?->nama_anak ?? '-',
                 'jenis' => 'Anak',
                 'nama_puskesmas' => $puskesmasItem?->nama_puskesmas ?? '-',
+                'nama_kecamatan' => $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-',
                 'kelurahan_desa' => $this->getNamaKelurahanDesa($wilayah),
                 'risiko' => $pemeriksaan->tingkat_risiko ?? '-',
                 'stunting' => $this->getStuntingLabel(

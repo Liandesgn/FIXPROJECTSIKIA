@@ -196,6 +196,10 @@ public function index()
 /**
  * Mengambil pesan baru milik Ibu yang sedang login.
  */
+
+/**
+ * Mengambil pesan baru hanya dari sesi aktif milik Ibu yang sedang login.
+ */
 public function pesanTerbaru(Request $request)
 {
     $ibu = $this->ibuLogin();
@@ -203,6 +207,9 @@ public function pesanTerbaru(Request $request)
     $validated = $request->validate([
         'after_id' => ['nullable', 'integer', 'min:0'],
     ]);
+
+    // Arsipkan sesi sebelumnya jika sudah melewati tengah malam.
+    $this->arsipkanSesiLewatTengahMalam($ibu);
 
     $konsultasi = Konsultasi::query()
         ->where('id_ibu', $ibu->id)
@@ -214,7 +221,20 @@ public function pesanTerbaru(Request $request)
         ]);
     }
 
-    $pesan = $konsultasi->pesan()
+    // Ambil hanya sesi yang masih aktif.
+    $sesiAktif = $konsultasi->sesi()
+        ->where('status', 'aktif')
+        ->latest('id')
+        ->first();
+
+    if (! $sesiAktif) {
+        return response()->json([
+            'pesan' => [],
+        ]);
+    }
+
+    // Ambil pesan baru dari sesi aktif saja.
+    $pesan = $sesiAktif->pesan()
         ->where('id', '>', $validated['after_id'] ?? 0)
         ->orderBy('id')
         ->get()
@@ -232,6 +252,7 @@ public function pesanTerbaru(Request $request)
         'pesan' => $pesan,
     ]);
 }
+
 
 
     /**
@@ -317,69 +338,75 @@ public function kirim(Request $request)
     /**
      * Menampilkan daftar sesi konsultasi yang sudah selesai.
      */
-    public function riwayat()
-    {
-        $ibu = $this->ibuLogin();
+   
+public function riwayat(Konsultasi $konsultasi)
+{
+    $ibu = $this->ibuLogin();
 
-        $this->arsipkanSesiLewatTengahMalam($ibu);
+    $this->arsipkanSesiLewatTengahMalam($ibu);
 
-        $konsultasi = Konsultasi::query()
-            ->where('id_ibu', $ibu->id)
-            ->with('bidan.user')
-            ->first();
+    // Pastikan konsultasi tersebut milik Ibu yang sedang login.
+    abort_if($konsultasi->id_ibu != $ibu->id, 404);
 
-        $riwayat = $konsultasi
-            ? $konsultasi->sesi()
-                ->where('status', 'selesai')
-                ->with([
-                    'pesan' => function ($query) {
-                        $query->latest('id')->limit(1);
-                    },
-                ])
-                ->orderByDesc('tanggal_sesi')
-                ->get()
-            : collect();
+    $konsultasi->load('bidan.user');
 
-        $bidan = $konsultasi?->bidan;
+    $riwayat = $konsultasi->sesi()
+        ->where('status', 'selesai')
+        ->with([
+            'pesan' => function ($query) {
+                $query->latest('id')->limit(1);
+            },
+        ])
+        ->orderByDesc('tanggal_sesi')
+        ->get();
 
-        return view('orang-tua.konsultasi.riwayat', compact(
-            'ibu',
-            'bidan',
-            'riwayat'
-        ));
-    }
+    $bidan = $konsultasi->bidan;
+
+    return view('orang-tua.konsultasi.riwayat', compact(
+        'ibu',
+        'bidan',
+        'konsultasi',
+        'riwayat'
+    ));
+}
+
 
     /**
      * Membuka satu sesi riwayat milik Ibu.
      * Halaman ini hanya untuk membaca pesan.
      */
-    public function showRiwayat(SesiKonsultasi $sesi)
-    {
-        $ibu = $this->ibuLogin();
+  
+public function showRiwayat(Konsultasi $konsultasi, SesiKonsultasi $sesi)
+{
+    $ibu = $this->ibuLogin();
 
-        $this->arsipkanSesiLewatTengahMalam($ibu);
+    $this->arsipkanSesiLewatTengahMalam($ibu);
 
-        $sesi = SesiKonsultasi::query()
-            ->whereKey($sesi->id)
-            ->where('status', 'selesai')
-            ->whereHas('konsultasi', function ($query) use ($ibu) {
-                $query->where('id_ibu', $ibu->id);
-            })
-            ->with([
-                'konsultasi.bidan.user',
-                'pesan' => function ($query) {
-                    $query->orderBy('id');
-                },
-            ])
-            ->firstOrFail();
+    // Pastikan konsultasi milik Ibu yang sedang login.
+    abort_if($konsultasi->id_ibu != $ibu->id, 404);
 
-        $bidan = $sesi->konsultasi->bidan;
+    // Pastikan sesi termasuk konsultasi tersebut dan sudah selesai.
+    $sesi = SesiKonsultasi::query()
+        ->whereKey($sesi->id)
+        ->where('id_konsultasi', $konsultasi->id)
+        ->where('status', 'selesai')
+        ->with([
+            'konsultasi.bidan.user',
+            'pesan' => function ($query) {
+                $query->orderBy('id');
+            },
+        ])
+        ->firstOrFail();
 
-        return view('orang-tua.konsultasi.show-riwayat', compact(
-            'ibu',
-            'bidan',
-            'sesi'
-        ));
-    }
+    $bidan = $sesi->konsultasi->bidan;
+
+    return view('orang-tua.konsultasi.show-riwayat', compact(
+        'ibu',
+        'bidan',
+        'konsultasi',
+        'sesi'
+    ));
+}
+
 }
 

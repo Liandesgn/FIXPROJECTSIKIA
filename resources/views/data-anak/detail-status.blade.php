@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Detail Status Gizi')
@@ -10,7 +11,26 @@
         ? number_format((float) $nilai, $desimal, ',', '.')
         : '-';
 
-    $formatTanggal = fn ($nilai) => $nilai ? \Carbon\Carbon::parse($nilai)->format('d/m/Y') : '-';
+    $formatTanggal = fn ($nilai) => $nilai
+        ? \Carbon\Carbon::parse($nilai)->format('d/m/Y')
+        : '-';
+
+    // Ringkasan pemeriksaan terakhir.
+    $berat = $pemeriksaan?->berat_badan;
+    $tinggi = $pemeriksaan?->tinggi_badan;
+
+    $imunisasi = $pemeriksaan?->imunisasiAnak
+        ? $pemeriksaan->imunisasiAnak
+            ->map(fn ($item) => $item->jadwalImunisasi?->jenis_vaksin)
+            ->filter()
+            ->unique()
+            ->implode(', ')
+        : '';
+
+    $vitamin = $pemeriksaan?->jadwalVitamin?->jenis_vitamin;
+
+    $imunisasi = filled($imunisasi) ? $imunisasi : 'Belum diberikan';
+    $vitamin = filled($vitamin) ? $vitamin : 'Belum diberikan';
 
     $labelStunting = match ($pemeriksaan?->status_stunting) {
         'normal' => 'Normal',
@@ -44,7 +64,6 @@
         && $pemeriksaan->z_score_tbu !== null
         && $pemeriksaan->status_stunting !== null;
 
-    $tinggi  = $pemeriksaan?->tinggi_badan;
     $median  = $pemeriksaan?->median_tbu;
     $sdMinus = $pemeriksaan?->sd_minus_1_tbu;
     $sdPlus  = $pemeriksaan?->sd_plus_1_tbu;
@@ -73,7 +92,7 @@
         'Pemeriksaan terakhir' => $formatTanggal($tanggal),
         'Umur / TB' => ($pemeriksaan?->umur_bulan ?? '-') . ' bulan / ' . $formatAngka($tinggi) . ' cm',
         'Median / -1 SD (tabel standar)' => $formatAngka($median) . ' / ' . $formatAngka($sdMinus) . ' cm',
-        'Rumus' => $rumus ?? 'Data rumus belum lengkap.',
+        'Rumus Z-score' => $rumus ?? 'Data rumus belum lengkap.',
         'Saran' => $saran,
     ];
 
@@ -84,50 +103,112 @@
 
 <div class="mx-auto w-full max-w-4xl space-y-5">
 
-    {{-- Judul + tombol Kembali (kanan atas untuk admin, bidan, dan kader) --}}
+    {{-- Judul halaman --}}
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Detail Status Gizi</h1>
-            <p class="mt-1 text-sm font-medium text-slate-600">Data Anak / Detail / Detail Status</p>
+            <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
+                Detail Status Gizi
+            </h1>
+            <p class="mt-1 text-sm font-medium text-slate-600">
+                Data Anak / Detail / Detail Status
+            </p>
         </div>
 
         @if ($kembaliDiAtas)
-            <a href="{{ route($base . '.data-anak.show', $anak) }}" class="{{ $btnKembali }}">Kembali</a>
+            <a href="{{ route($base . '.data-anak.show', $anak) }}" class="{{ $btnKembali }}">
+                Kembali
+            </a>
         @endif
     </div>
 
-    <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none">
-        <div class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-3.5">
-            <h2 class="text-base font-bold text-[#542D3D]">Status Anak — {{ $anak->nama_anak }}</h2>
+    {{-- Satu form detail status anak --}}
+    <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+
+        {{-- Header form --}}
+        <div class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-4">
+            <h2 class="text-base font-bold text-[#542D3D]">
+                Detail Status – {{ $anak->nama_anak }} 
+            </h2>
         </div>
 
-        @if ($statusTersedia)
-            <div class="flex flex-wrap gap-2 px-5 pt-5">
-                <span class="rounded-full px-3 py-1 text-xs font-bold {{ $warnaStunting }}">{{ $labelStunting }}</span>
-                @if ($pemeriksaan->tingkat_risiko)
-                    <span class="rounded-full px-3 py-1 text-xs font-bold {{ $warnaRisiko }}">{{ $labelRisiko }}</span>
-                @endif
-            </div>
+        {{-- Ringkasan pemeriksaan --}}
+        <div class="px-5 pt-5">
+            <h3 class="mb-2 text-sm font-bold text-[#C9517E]">
+                Ringkasan Pemeriksaan
+            </h3>
 
-            <dl class="divide-y divide-[#F7E6ED] px-5 pb-2">
-                @foreach ($baris as $label => $nilai)
-                    <div class="grid grid-cols-1 gap-1 py-3 text-sm sm:grid-cols-[210px_1fr] sm:gap-4">
-                        <dt class="font-semibold text-slate-600">{{ $label }}</dt>
-                        <dd class="break-words font-semibold text-[#542D3D]">{{ $nilai }}</dd>
+            <dl class="divide-y divide-[#F7E6ED]">
+                @foreach ([
+                    'Berat Badan' => $formatAngka($berat) . ' kg',
+                    'Tinggi Badan' => $formatAngka($tinggi) . ' cm',
+                    'Pengukuran Terakhir' => $formatTanggal($tanggal),
+                    'Imunisasi' => $imunisasi,
+                    'Pemberian Vitamin' => $vitamin,
+                ] as $label => $nilai)
+                    <div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-semibold text-slate-600">
+                            {{ $label }}
+                        </dt>
+                        <dd class="break-words text-sm font-semibold text-[#542D3D]">
+                            {{ $nilai }}
+                        </dd>
                     </div>
                 @endforeach
             </dl>
-        @else
-            <div class="px-5 py-10 text-center">
-                <p class="text-sm font-semibold text-slate-600">Belum ada data status gizi anak.</p>
-                <p class="mt-1 text-xs text-slate-500">Detail status akan ditampilkan setelah hasil pemeriksaan tersimpan.</p>
-            </div>
-        @endif
+        </div>
+
+        {{-- Status gizi --}}
+        <div class="border-t border-[#F1D5E0] px-5 pt-5">
+            <h3 class="mb-3 text-sm font-bold text-[#C9517E]">
+                Status Gizi Anak
+            </h3>
+
+            @if ($statusTersedia)
+                <div class="mb-4 flex flex-wrap gap-2">
+                    <span class="rounded-full px-3 py-1 text-xs font-bold {{ $warnaStunting }}">
+                        {{ $labelStunting }}
+                    </span>
+
+                    @if ($pemeriksaan->tingkat_risiko)
+                        <span class="rounded-full px-3 py-1 text-xs font-bold {{ $warnaRisiko }}">
+                            {{ $labelRisiko }}
+                        </span>
+                    @endif
+                </div>
+
+                <dl class="divide-y divide-[#F7E6ED]">
+                    @foreach ($baris as $label => $nilai)
+                        <div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[210px_1fr] sm:gap-4">
+                            <dt class="text-sm font-semibold text-slate-600">
+                                {{ $label }}
+                            </dt>
+                            <dd class="break-words text-sm font-semibold text-[#542D3D]">
+                                {{ $nilai }}
+                            </dd>
+                        </div>
+                    @endforeach
+                </dl>
+            @else
+                <div class="py-8 text-center">
+                    <p class="text-sm font-semibold text-slate-600">
+                        Belum ada data status gizi anak.
+                    </p>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Detail status akan ditampilkan setelah hasil pemeriksaan tersimpan.
+                    </p>
+                </div>
+            @endif
+        </div>
+
+        <div class="px-5 pb-5"></div>
     </section>
 
+    {{-- Tombol kembali untuk Ibu --}}
     @unless ($kembaliDiAtas)
         <div class="flex justify-end pb-3">
-            <a href="{{ route($base . '.data-anak.show', $anak) }}" class="{{ $btnKembali }}">Kembali</a>
+            <a href="{{ route($base . '.data-anak.show', $anak) }}" class="{{ $btnKembali }}">
+                Kembali
+            </a>
         </div>
     @endunless
 

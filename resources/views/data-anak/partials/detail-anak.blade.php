@@ -273,14 +273,29 @@
         'Alamat'        => $alamatDari($ibu?->wilayahKerja),
     ];
 
+   
     // Data grafik
+    $standarMedian = $standarMedian ?? [];
+
     $kolomGrafik = [
-        'berat_badan'  => ['label' => 'Berat Badan',  'satuan' => 'kg', 'warna' => '#C9517E'],
+        'berat_badan'  => ['label' => 'Berat Badan', 'satuan' => 'kg', 'warna' => '#C9517E'],
         'tinggi_badan' => ['label' => 'Tinggi Badan', 'satuan' => 'cm', 'warna' => '#3F8F8B'],
     ];
 
+    // Grafik Lingkar Kepala hanya untuk Ibu, Bidan, dan Kader.
+    if (! $isAdmin) {
+        $kolomGrafik['lingkar_kepala'] = [
+            'label' => 'Lingkar Kepala',
+            'satuan' => 'cm',
+            'warna' => '#8B6BB5',
+        ];
+    }
+
     $adaPengukuran = $riwayatPemeriksaan->contains(
-        fn ($item) => $item->berat_badan !== null || $item->tinggi_badan !== null
+        fn ($item) =>
+            $item->berat_badan !== null
+            || $item->tinggi_badan !== null
+            || (! $isAdmin && $item->lingkar_kepala !== null)
     );
 
     $dataGrafik = [];
@@ -292,32 +307,107 @@
             ->take(-12)
             ->values();
 
-        $jumlah   = $data->count();
-        $minimum  = $jumlah > 0 ? (float) $data->min($kolom) : 0;
-        $maksimum = $jumlah > 0 ? (float) $data->max($kolom) : 0;
-        $rentang  = max($maksimum - $minimum, 1);
+        $jumlah = $data->count();
 
-        $xKiri = 70; $xKanan = 570; $yAtas = 40; $yBawah = 170;
+        $standarKolom = $standarMedian[$kolom] ?? collect();
+
+        // Siapkan hasil pengukuran dan median WHO.
+        $barisGrafik = $data->map(function ($item) use (
+            $kolom,
+            $standarKolom
+        ) {
+            $umurBulan = $item->umur_bulan;
+
+            if ($kolom === 'tinggi_badan') {
+                // TB/U menggunakan median yang tersimpan saat pemeriksaan.
+                // Jika tidak tersedia, gunakan tabel standar TB/U.
+                $median = $item->median_tbu
+                    ?? ($umurBulan !== null
+                        ? $standarKolom->get((int) $umurBulan)
+                        : null);
+            } else {
+                $median = $umurBulan !== null
+                    ? $standarKolom->get((int) $umurBulan)
+                    : null;
+            }
+
+            return [
+                'item' => $item,
+                'nilai' => (float) $item->{$kolom},
+                'median' => $median !== null ? (float) $median : null,
+            ];
+        });
+
+        // Skala grafik memperhitungkan pengukuran dan median WHO.
+        $semuaNilai = $barisGrafik
+            ->flatMap(fn ($baris) => array_filter([
+                $baris['nilai'],
+                $baris['median'],
+            ], fn ($nilai) => $nilai !== null))
+            ->values();
+
+        $minimumAsli = $semuaNilai->isNotEmpty()
+            ? (float) $semuaNilai->min()
+            : 0;
+
+        $maksimumAsli = $semuaNilai->isNotEmpty()
+            ? (float) $semuaNilai->max()
+            : 0;
+
+        $rentangAsli = max($maksimumAsli - $minimumAsli, 1);
+        $jarak = $rentangAsli * 0.08;
+
+        $minimum = $minimumAsli - $jarak;
+        $maksimum = $maksimumAsli + $jarak;
+        $rentang = $maksimum - $minimum;
+
+        $xKiri = 70;
+        $xKanan = 570;
+        $yAtas = 40;
+        $yBawah = 170;
 
         $points = [];
+        $medianPoints = [];
 
-        foreach ($data as $index => $item) {
+        foreach ($barisGrafik as $index => $baris) {
+            $item = $baris['item'];
+
             $x = $jumlah > 1
                 ? $xKiri + ($index * (($xKanan - $xKiri) / ($jumlah - 1)))
                 : ($xKiri + $xKanan) / 2;
 
-            $nilai = (float) $item->{$kolom};
+            $nilai = $baris['nilai'];
 
-            $y = $maksimum === $minimum
-                ? ($yAtas + $yBawah) / 2
-                : $yBawah - ((($nilai - $minimum) / $rentang) * ($yBawah - $yAtas));
+            $y = $yBawah - (
+                (($nilai - $minimum) / $rentang)
+                * ($yBawah - $yAtas)
+            );
+
+            [$statusGrafik, $warnaStatusGrafik] = $statusGizi($item);
 
             $points[] = [
                 'x' => round($x, 1),
                 'y' => round($y, 1),
                 'nilai' => $nilai,
-                'tanggal' => $item->kegiatan?->tanggal,
-                'status' => $item->status_kesehatan,
+                'tanggal' => $item->tgl_pemeriksaan
+                    ?? $item->kegiatan?->tanggal,
+                'status' => $statusGrafik ?? 'Belum ada status',
+            ];
+
+            // Posisi median harus tetap sejajar dengan pemeriksaan.
+            $medianY = null;
+
+            if ($baris['median'] !== null) {
+                $medianY = $yBawah - (
+                    (($baris['median'] - $minimum) / $rentang)
+                    * ($yBawah - $yAtas)
+                );
+            }
+
+            $medianPoints[] = [
+                'x' => round($x, 1),
+                'y' => $medianY !== null ? round($medianY, 1) : null,
+                'nilai' => $baris['median'],
             ];
         }
 
@@ -326,8 +416,10 @@
             'minimum' => $minimum,
             'maksimum' => $maksimum,
             'points' => $points,
+            'median_points' => $medianPoints,
         ];
     }
+
 
     // Riwayat terbaru di atas
     $riwayatTerbaru = $riwayatPemeriksaan
@@ -495,72 +587,262 @@
         </section>
     @endif
 
+
     {{-- Grafik pertumbuhan --}}
     <section data-grafik-box class="{{ $kartu }}">
         <div class="{{ $kepala }}">
-            <h2 class="text-base font-bold text-[#542D3D]">Grafik Pertumbuhan</h2>
+            <h2 class="text-base font-bold text-[#542D3D]">
+                Grafik Pertumbuhan
+            </h2>
 
-            <select data-pilihan-grafik aria-label="Pilih indikator grafik" class="{{ $selectClass }}">
+            <select
+                data-pilihan-grafik
+                aria-label="Pilih indikator grafik"
+                class="{{ $selectClass }}"
+            >
                 <option value="berat_badan">Berat Badan (kg)</option>
                 <option value="tinggi_badan">Tinggi Badan (cm)</option>
+
+                @if (! $isAdmin)
+                    <option value="lingkar_kepala">Lingkar Kepala (cm)</option>
+                @endif
             </select>
         </div>
 
         <div class="p-5">
             @if (! $adaPengukuran)
                 <div class="flex min-h-40 flex-col items-center justify-center rounded-xl bg-[#FFF5F8] px-4 text-center">
-                    <p class="text-sm font-semibold text-slate-600">Belum ada riwayat pengukuran</p>
-                    <p class="mt-1 text-xs text-slate-500">Grafik akan tampil setelah data pengukuran tersimpan.</p>
+                    <p class="text-sm font-semibold text-slate-600">
+                        Belum ada riwayat pengukuran
+                    </p>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Grafik akan tampil setelah data pengukuran tersimpan.
+                    </p>
                 </div>
             @else
                 @foreach ($dataGrafik as $kolom => $grafik)
-                    <div data-grafik="{{ $kolom }}" class="{{ $kolom === 'tinggi_badan' ? 'hidden' : '' }}">
+                    <div
+                        data-grafik="{{ $kolom }}"
+                        class="{{ $kolom !== 'berat_badan' ? 'hidden' : '' }}"
+                    >
                         @if ($grafik['jumlah'] < 2)
                             <div class="flex min-h-40 flex-col items-center justify-center rounded-xl bg-[#FFF5F8] px-4 text-center">
-                                <p class="text-sm font-semibold text-slate-600">Data belum cukup untuk grafik</p>
-                                <p class="mt-1 text-xs text-slate-500">Diperlukan minimal 2 hasil pengukuran {{ strtolower($grafik['label']) }}.</p>
+                                <p class="text-sm font-semibold text-slate-600">
+                                    Data belum cukup untuk grafik
+                                </p>
+                                <p class="mt-1 text-xs text-slate-500">
+                                    Diperlukan minimal 2 hasil pengukuran {{ strtolower($grafik['label']) }}.
+                                </p>
                             </div>
                         @else
                             <div class="w-full overflow-x-auto">
-                                <svg viewBox="0 0 600 222" class="w-full min-w-[480px]" role="img" aria-label="Grafik {{ strtolower($grafik['label']) }} anak">
+                                <svg
+                                    viewBox="0 0 600 222"
+                                    class="w-full min-w-[480px]"
+                                    role="img"
+                                    aria-label="Grafik {{ strtolower($grafik['label']) }} anak"
+                                >
+                                    {{-- Garis bantu grafik --}}
                                     @foreach ([40, 82, 126, 170] as $gy)
-                                        <line x1="60" y1="{{ $gy }}" x2="580" y2="{{ $gy }}" stroke="#F1D5E0" stroke-dasharray="4 4"/>
+                                        <line
+                                            x1="60"
+                                            y1="{{ $gy }}"
+                                            x2="580"
+                                            y2="{{ $gy }}"
+                                            stroke="#F1D5E0"
+                                            stroke-dasharray="4 4"
+                                        />
                                     @endforeach
 
+                                {{-- Garis median WHO --}}
+                                @foreach ($grafik['median_points'] as $i => $median)
+                                    @if ($median['y'] !== null)
+
+                                        {{-- Garis penghubung median WHO --}}
+                                        @if (
+                                            $i > 0
+                                            && $grafik['median_points'][$i - 1]['y'] !== null
+                                        )
+                                            <line
+                                                x1="{{ $grafik['median_points'][$i - 1]['x'] }}"
+                                                y1="{{ $grafik['median_points'][$i - 1]['y'] }}"
+                                                x2="{{ $median['x'] }}"
+                                                y2="{{ $median['y'] }}"
+                                                stroke="#64748B"
+                                                stroke-width="2"
+                                                stroke-dasharray="7 5"
+                                                stroke-linecap="round"
+                                            />
+                                        @endif
+
+                                        {{-- Titik median WHO --}}
+                                        <circle
+                                            cx="{{ $median['x'] }}"
+                                            cy="{{ $median['y'] }}"
+                                            r="3.5"
+                                            fill="white"
+                                            stroke="#64748B"
+                                            stroke-width="1.5"
+                                        >
+                                            <title>
+                                                Standar WHO
+                                                {{ $formatTanggal($grafik['points'][$i]['tanggal']) }}:
+                                                {{ $angka($median['nilai']) }} {{ $grafik['satuan'] }}
+                                            </title>
+                                        </circle>
+
+                                {{-- Angka standar WHO di atas garis putus-putus --}}
+                                <text
+                                    x="{{ $median['x'] }}"
+                                    y="{{ $median['y'] - 9 }}"
+                                    font-size="9"
+                                    font-weight="700"
+                                    text-anchor="middle"
+                                    fill="#64748B"
+                                >
+                                    {{ $angka($median['nilai']) }}
+                                </text>
+
+                                    @endif
+                                @endforeach
+
+
+                                    {{-- Garis hasil pengukuran aktual --}}
                                     @foreach ($grafik['points'] as $i => $p)
                                         @if ($i > 0)
-                                            <line x1="{{ $grafik['points'][$i - 1]['x'] }}" y1="{{ $grafik['points'][$i - 1]['y'] }}"
-                                                  x2="{{ $p['x'] }}" y2="{{ $p['y'] }}"
-                                                  stroke="{{ $grafik['warna'] }}" stroke-width="2.5" stroke-linecap="round"/>
+                                            <line
+                                                x1="{{ $grafik['points'][$i - 1]['x'] }}"
+                                                y1="{{ $grafik['points'][$i - 1]['y'] }}"
+                                                x2="{{ $p['x'] }}"
+                                                y2="{{ $p['y'] }}"
+                                                stroke="{{ $grafik['warna'] }}"
+                                                stroke-width="2.5"
+                                                stroke-linecap="round"
+                                            />
                                         @endif
                                     @endforeach
 
+                                    {{-- Titik dan tanggal pemeriksaan --}}
                                     @foreach ($grafik['points'] as $i => $p)
-                                        <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="5" fill="{{ $grafik['warna'] }}" stroke="white" stroke-width="2">
-                                            <title>{{ $formatTanggal($p['tanggal']) }} · {{ $p['nilai'] }} {{ $grafik['satuan'] }} · {{ $labelStatus($p['status']) }}</title>
+                                        <circle
+                                            cx="{{ $p['x'] }}"
+                                            cy="{{ $p['y'] }}"
+                                            r="5"
+                                            fill="{{ $grafik['warna'] }}"
+                                            stroke="white"
+                                            stroke-width="2"
+                                        >
+                                            <title>{{ $formatTanggal($p['tanggal']) }} · {{ $angka($p['nilai']) }} {{ $grafik['satuan'] }} · Status: {{ $p['status'] }}</title>
                                         </circle>
 
                                         @if ($grafik['jumlah'] <= 8)
-                                            <text x="{{ $p['x'] }}" y="{{ $p['y'] - 12 }}" font-size="11" font-weight="700" text-anchor="middle" fill="#542D3D">{{ $angka($p['nilai']) }}</text>
+                                            <text
+                                                x="{{ $p['x'] }}"
+                                                y="{{ $p['y'] - 12 }}"
+                                                font-size="11"
+                                                font-weight="700"
+                                                text-anchor="middle"
+                                                fill="#542D3D"
+                                            >
+                                                {{ $angka($p['nilai']) }}
+                                            </text>
                                         @endif
 
                                         @if ($grafik['jumlah'] <= 8 || $i % 2 === 0)
-                                            <text x="{{ $p['x'] }}" y="192" font-size="10" text-anchor="middle" fill="#64748B">
-                                                {{ $p['tanggal'] ? \Carbon\Carbon::parse($p['tanggal'])->translatedFormat('M') : '' }}
+                                            <text
+                                                x="{{ $p['x'] }}"
+                                                y="192"
+                                                font-size="10"
+                                                text-anchor="middle"
+                                                fill="#64748B"
+                                            >
+                                                {{ $p['tanggal'] ? \Carbon\Carbon::parse($p['tanggal'])->format('d/m/Y') : '' }}
                                             </text>
                                         @endif
                                     @endforeach
 
-                                    <text x="4" y="20" font-size="11" font-weight="700" fill="#64748B">{{ $grafik['label'] }} ({{ $grafik['satuan'] }})</text>
-                                    <text x="54" y="44" font-size="11" text-anchor="end" fill="#64748B">{{ $angka($grafik['maksimum']) }}</text>
-                                    <text x="54" y="174" font-size="11" text-anchor="end" fill="#64748B">{{ $angka($grafik['minimum']) }}</text>
+                                    {{-- Label dan skala --}}
+                                    <text
+                                        x="4"
+                                        y="20"
+                                        font-size="11"
+                                        font-weight="700"
+                                        fill="#64748B"
+                                    >
+                                        {{ $grafik['label'] }} ({{ $grafik['satuan'] }})
+                                    </text>
+
+                                    <text
+                                        x="54"
+                                        y="44"
+                                        font-size="11"
+                                        text-anchor="end"
+                                        fill="#64748B"
+                                    >
+                                        {{ $angka($grafik['maksimum']) }}
+                                    </text>
+
+                                    <text
+                                        x="54"
+                                        y="174"
+                                        font-size="11"
+                                        text-anchor="end"
+                                        fill="#64748B"
+                                    >
+                                        {{ $angka($grafik['minimum']) }}
+                                    </text>
                                 </svg>
                             </div>
 
+                            {{-- Legenda grafik --}}
+                            @if (collect($grafik['median_points'])->contains(fn ($p) => $p['y'] !== null))
+                                <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
+                                    <div class="flex items-center gap-2">
+                                        <span
+                                            class="inline-block h-0.5 w-7 rounded"
+                                            style="background-color: {{ $grafik['warna'] }}"
+                                        ></span>
+                                        <span>Hasil pengukuran</span>
+                                    </div>
+
+                                    <div class="flex items-center gap-2">
+                                        <svg
+                                            width="28"
+                                            height="8"
+                                            viewBox="0 0 28 8"
+                                            aria-hidden="true"
+                                        >
+                                            <line
+                                                x1="0"
+                                                y1="4"
+                                                x2="28"
+                                                y2="4"
+                                                stroke="#64748B"
+                                                stroke-width="2"
+                                                stroke-dasharray="7 5"
+                                            />
+                                        </svg>
+                                        <span>Median WHO</span>
+                                    </div>
+                                </div>
+                            @endif
+
                             <p class="mt-2 text-xs text-slate-500">
-                                Grafik menunjukkan perubahan {{ strtolower($grafik['label']) }} berdasarkan hasil pemeriksaan yang tersimpan.
+                                Grafik menunjukkan perubahan {{ strtolower($grafik['label']) }} berdasarkan hasil pemeriksaan yang tersimpan. Garis putus-putus menunjukkan median standar WHO sesuai umur dan jenis kelamin anak.
                             </p>
                         @endif
+
+
+{{-- Keterangan grafik --}}
+@php
+    $judulIndikator = match ($kolom) {
+        'berat_badan' => 'BB/U (Berat Badan menurut Umur)',
+        'tinggi_badan' => 'TB/U (Tinggi Badan menurut Umur)',
+        'lingkar_kepala' => 'LK/U (Lingkar Kepala menurut Umur)',
+        default => $grafik['label'],
+    };
+@endphp
+
                     </div>
                 @endforeach
             @endif

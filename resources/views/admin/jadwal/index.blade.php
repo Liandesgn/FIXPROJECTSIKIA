@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Kelola Jadwal')
@@ -18,18 +19,30 @@
 
     {{-- Judul --}}
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Kelola Jadwal</h1>
-        <p class="mt-1 text-sm font-medium text-slate-700">Data Master / Kelola Jadwal</p>
+        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
+            Kelola Jadwal
+        </h1>
+        <p class="mt-1 text-sm font-medium text-slate-700">
+            Data Master / Kelola Jadwal
+        </p>
     </div>
 
     {{-- Tab --}}
-    <div class="flex w-full gap-2 rounded-2xl border border-[#F1D5E0] bg-white p-1.5 shadow-sm sm:w-fit" role="tablist" aria-label="Jenis jadwal">
-        <button type="button" id="tab-pemeriksaan" role="tab"
+    <div class="flex w-full gap-2 rounded-2xl border border-[#F1D5E0] bg-white p-1.5 shadow-sm sm:w-fit"
+         role="tablist" aria-label="Jenis jadwal">
+
+        <button type="button"
+                id="tab-pemeriksaan"
+                role="tab"
+                aria-selected="true"
                 class="tab-jadwal flex-1 whitespace-nowrap rounded-xl bg-[#C9517E] px-4 py-2 text-sm font-semibold text-white shadow-sm transition sm:flex-none">
             Pemeriksaan Ibu Hamil
         </button>
 
-        <button type="button" id="tab-posyandu" role="tab"
+        <button type="button"
+                id="tab-posyandu"
+                role="tab"
+                aria-selected="false"
                 class="tab-jadwal flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0] sm:flex-none">
             Posyandu
         </button>
@@ -38,36 +51,55 @@
     {{-- Daftar --}}
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
-        {{-- Pencarian, filter bulan, dan tombol Tambah (satu baris) --}}
+        {{-- Pencarian dan filter tanggal --}}
         <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
+
+                {{-- Pencarian --}}
                 <div class="relative flex-1">
-                    <label for="search-jadwal" class="sr-only">Cari jadwal</label>
-                    <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
-                    <input type="search" id="search-jadwal" autocomplete="off" placeholder="Cari Pemeriksaan"
+                    <label for="search-jadwal" class="sr-only">
+                        Cari jadwal
+                    </label>
+
+                    <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#C9517E]"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="2"
+                         aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"/>
+                        <path stroke-linecap="round" d="m20 20-3.5-3.5"/>
+                    </svg>
+
+                    <input type="search"
+                           id="search-jadwal"
+                           autocomplete="off"
+                           placeholder="Cari Pemeriksaan"
                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                 </div>
 
+                {{-- Filter tanggal --}}
                 <div class="lg:w-52">
-                    <label for="filter-bulan" class="sr-only">Filter bulan</label>
-                    <select id="filter-bulan"
-                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
-                        <option value="">Semua Bulan</option>
 
-                        @foreach (range(1, 12) as $bulan)
-                            <option value="{{ sprintf('%02d', $bulan) }}">
-                                {{ \Carbon\Carbon::create()->month($bulan)->locale('id')->translatedFormat('F') }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <input type="date"
+                           id="filter-tanggal"
+                           title="Pilih tanggal jadwal"
+                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                 </div>
 
+                {{-- Tombol Tambah --}}
                 <a id="tambah-jadwal"
-                   href="{{ route('admin.jadwal.create', ['tipe' => 'posyandu']) }}"
+                   href="{{ route('admin.jadwal.create', ['tipe' => 'pemeriksaan']) }}"
                    class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#C9517E] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
-                    <span class="text-lg leading-none">+</span> Tambah Jadwal
+                    <span class="text-lg leading-none">+</span>
+                    Tambah Jadwal
                 </a>
+
             </div>
+
+            <p class="mt-2 text-xs text-[#542D3D]">
+                Pilih tanggal pada kalender untuk langsung menampilkan jadwal di tanggal tersebut.
+            </p>
         </div>
 
         {{-- ================================= --}}
@@ -104,7 +136,7 @@
 
                         <tr class="jadwal-row transition hover:bg-[#FCE7F0]/50"
                             data-type="posyandu"
-                            data-month="{{ $tanggal->format('m') }}"
+                            data-date="{{ $tanggal->format('Y-m-d') }}"
                             data-search="{{ strtolower(
                                 $jadwal->jenis_kegiatan . ' ' .
                                 $jadwal->lokasi . ' ' .
@@ -114,12 +146,15 @@
                                 ($jadwal->bidan?->user?->name ?? '')
                             ) }}">
 
-                            <td class="{{ $tdClass }} whitespace-nowrap font-semibold text-slate-700">{{ $loop->iteration }}</td>
+                            <td class="{{ $tdClass }} whitespace-nowrap font-semibold text-slate-700">
+                                {{ $loop->iteration }}
+                            </td>
 
                             <td class="{{ $tdClass }}">
-                                <p class="font-bold text-[#542D3D]">{{ $jadwal->jenis_kegiatan }}</p>
+                                <p class="font-bold text-[#542D3D]">
+                                    {{ $jadwal->jenis_kegiatan }}
+                                </p>
 
-                                {{-- Ringkasan untuk layar kecil --}}
                                 <div class="mt-1 space-y-0.5 text-xs text-slate-700 xl:hidden">
                                     <p>{{ $hariTanggal }}, {{ substr($jadwal->waktu, 0, 5) }}</p>
                                     <p>{{ $jadwal->lokasi }} · {{ $namaKelurahan }}</p>
@@ -128,8 +163,12 @@
                                 </div>
                             </td>
 
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">{{ $hariTanggal }}</td>
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">{{ substr($jadwal->waktu, 0, 5) }}</td>
+                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">
+                                {{ $hariTanggal }}
+                            </td>
+                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">
+                                {{ substr($jadwal->waktu, 0, 5) }}
+                            </td>
                             <td class="{{ $tdClass }} hidden xl:table-cell">{{ $jadwal->lokasi }}</td>
                             <td class="{{ $tdClass }} hidden xl:table-cell">{{ $namaKelurahan }}</td>
                             <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">{{ $namaPosyandu }}</td>
@@ -138,11 +177,14 @@
 
                             <td class="whitespace-nowrap px-4 py-3.5">
                                 <div class="flex items-center justify-center gap-2">
-                                    <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}" class="{{ $btnEdit }}">
+                                    <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}"
+                                       class="{{ $btnEdit }}">
                                         Edit
                                     </a>
 
-                                    <form action="{{ route('admin.jadwal.destroy', $jadwal->id_jadwal) }}" method="POST" class="m-0"
+                                    <form action="{{ route('admin.jadwal.destroy', $jadwal->id_jadwal) }}"
+                                          method="POST"
+                                          class="m-0"
                                           data-confirm-delete
                                           data-name="{{ $jadwal->jenis_kegiatan }}"
                                           data-title="Hapus jadwal {{ $jadwal->jenis_kegiatan }}?"
@@ -150,6 +192,7 @@
                                           data-confirm-text="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
+
                                         <button type="submit" class="{{ $btnHapus }}">
                                             Hapus
                                         </button>
@@ -161,14 +204,18 @@
                     @empty
                         <tr class="empty-row">
                             <td colspan="10" class="px-5 py-12 text-center">
-                                <p class="font-bold text-[#542D3D]">Belum ada jadwal Posyandu.</p>
+                                <p class="font-bold text-[#542D3D]">
+                                    Belum ada jadwal Posyandu.
+                                </p>
                             </td>
                         </tr>
                     @endforelse
 
                     <tr id="posyandu-no-result" class="hidden">
                         <td colspan="10" class="px-5 py-12 text-center">
-                            <p class="font-bold text-[#542D3D]">Jadwal Posyandu tidak ditemukan.</p>
+                            <p class="font-bold text-[#542D3D]">
+                                Jadwal Posyandu tidak ditemukan.
+                            </p>
                         </td>
                     </tr>
                 </tbody>
@@ -210,7 +257,7 @@
 
                         <tr class="jadwal-row transition hover:bg-[#FCE7F0]/50"
                             data-type="pemeriksaan"
-                            data-month="{{ $tanggal->format('m') }}"
+                            data-date="{{ $tanggal->format('Y-m-d') }}"
                             data-search="{{ strtolower(
                                 $jadwal->jenis_kegiatan . ' ' .
                                 $jadwal->lokasi . ' ' .
@@ -219,24 +266,32 @@
                                 $catatan
                             ) }}">
 
-                            <td class="{{ $tdClass }} whitespace-nowrap font-semibold text-slate-700">{{ $loop->iteration }}</td>
+                            <td class="{{ $tdClass }} whitespace-nowrap font-semibold text-slate-700">
+                                {{ $loop->iteration }}
+                            </td>
 
                             <td class="{{ $tdClass }}">
-                                <p class="font-bold text-[#542D3D]">{{ $jadwal->jenis_kegiatan }}</p>
+                                <p class="font-bold text-[#542D3D]">
+                                    {{ $jadwal->jenis_kegiatan }}
+                                </p>
 
-                                {{-- Ringkasan untuk layar kecil --}}
                                 <div class="mt-1 space-y-0.5 text-xs text-slate-700 xl:hidden">
                                     <p>{{ $hariTanggal }}, {{ substr($jadwal->waktu, 0, 5) }}</p>
                                     <p>{{ $jadwal->lokasi }} · {{ $namaKelurahan }}</p>
                                     <p>Bidan: {{ $namaBidan }}</p>
+
                                     @if ($catatan !== '-')
                                         <p>Catatan: {{ $catatan }}</p>
                                     @endif
                                 </div>
                             </td>
 
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">{{ $hariTanggal }}</td>
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">{{ substr($jadwal->waktu, 0, 5) }}</td>
+                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">
+                                {{ $hariTanggal }}
+                            </td>
+                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">
+                                {{ substr($jadwal->waktu, 0, 5) }}
+                            </td>
                             <td class="{{ $tdClass }} hidden xl:table-cell">{{ $jadwal->lokasi }}</td>
                             <td class="{{ $tdClass }} hidden xl:table-cell">{{ $namaKelurahan }}</td>
                             <td class="{{ $tdClass }} hidden xl:table-cell">{{ $namaBidan }}</td>
@@ -244,11 +299,14 @@
 
                             <td class="whitespace-nowrap px-4 py-3.5">
                                 <div class="flex items-center justify-center gap-2">
-                                    <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}" class="{{ $btnEdit }}">
+                                    <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}"
+                                       class="{{ $btnEdit }}">
                                         Edit
                                     </a>
 
-                                    <form action="{{ route('admin.jadwal.destroy', $jadwal->id_jadwal) }}" method="POST" class="m-0"
+                                    <form action="{{ route('admin.jadwal.destroy', $jadwal->id_jadwal) }}"
+                                          method="POST"
+                                          class="m-0"
                                           data-confirm-delete
                                           data-name="{{ $jadwal->jenis_kegiatan }}"
                                           data-title="Hapus jadwal {{ $jadwal->jenis_kegiatan }}?"
@@ -256,6 +314,7 @@
                                           data-confirm-text="Ya, Hapus">
                                         @csrf
                                         @method('DELETE')
+
                                         <button type="submit" class="{{ $btnHapus }}">
                                             Hapus
                                         </button>
@@ -267,14 +326,18 @@
                     @empty
                         <tr class="empty-row">
                             <td colspan="9" class="px-5 py-12 text-center">
-                                <p class="font-bold text-[#542D3D]">Belum ada jadwal pemeriksaan ibu hamil.</p>
+                                <p class="font-bold text-[#542D3D]">
+                                    Belum ada jadwal pemeriksaan ibu hamil.
+                                </p>
                             </td>
                         </tr>
                     @endforelse
 
                     <tr id="pemeriksaan-no-result" class="hidden">
                         <td colspan="9" class="px-5 py-12 text-center">
-                            <p class="font-bold text-[#542D3D]">Jadwal pemeriksaan tidak ditemukan.</p>
+                            <p class="font-bold text-[#542D3D]">
+                                Jadwal pemeriksaan tidak ditemukan.
+                            </p>
                         </td>
                     </tr>
                 </tbody>
@@ -286,7 +349,6 @@
 @endsection
 
 @push('scripts')
-{{-- Script Tab, Pencarian, dan Filter Bulan --}}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
@@ -297,61 +359,44 @@ document.addEventListener('DOMContentLoaded', function () {
     const panelPemeriksaan = document.getElementById('panel-pemeriksaan');
 
     const searchInput = document.getElementById('search-jadwal');
-    const filterBulan = document.getElementById('filter-bulan');
+    const filterTanggal = document.getElementById('filter-tanggal');
+    const tambahJadwal = document.getElementById('tambah-jadwal');
 
-    const params = new URLSearchParams(window.location.search);
-    let tipeAktif = params.get('tab') === 'posyandu'
+    let tipeAktif = new URLSearchParams(window.location.search).get('tab') === 'posyandu'
         ? 'posyandu'
         : 'pemeriksaan';
 
-    const kelasAktif = ['bg-[#C9517E]', 'text-white', 'shadow-sm'];
-    const kelasNonaktif = ['text-[#542D3D]', 'hover:bg-[#FCE7F0]'];
-
     function aturTab(tombol, aktif) {
-        kelasAktif.forEach(function (c) { tombol.classList.toggle(c, aktif); });
-        kelasNonaktif.forEach(function (c) { tombol.classList.toggle(c, !aktif); });
+        tombol.classList.toggle('bg-[#C9517E]', aktif);
+        tombol.classList.toggle('text-white', aktif);
+        tombol.classList.toggle('shadow-sm', aktif);
+
+        tombol.classList.toggle('text-[#542D3D]', !aktif);
+        tombol.classList.toggle('hover:bg-[#FCE7F0]', !aktif);
+
         tombol.setAttribute('aria-selected', String(aktif));
-    }
-
-    function gantiTab(tipe) {
-        tipeAktif = tipe;
-
-        const posyanduAktif = tipe === 'posyandu';
-
-        panelPosyandu.classList.toggle('hidden', !posyanduAktif);
-        panelPemeriksaan.classList.toggle('hidden', posyanduAktif);
-
-        aturTab(tabPosyandu, posyanduAktif);
-        aturTab(tabPemeriksaan, !posyanduAktif);
-
-        document.getElementById('tambah-jadwal').href =
-        `{{ route('admin.jadwal.create') }}?tipe=${tipe}`;
-
-        searchInput.placeholder = posyanduAktif
-            ? 'Cari Posyandu'
-            : 'Cari Pemeriksaan';
-
-        searchInput.value = '';
-        filterBulan.value = '';
-
-        filterJadwal();
     }
 
     function filterJadwal() {
         const kataKunci = searchInput.value.toLowerCase().trim();
-        const bulan = filterBulan.value;
+        const tanggalDipilih = filterTanggal.value;
 
         const rows = document.querySelectorAll(
-            `.jadwal-row[data-type="${tipeAktif}"]`
+            '.jadwal-row[data-type="' + tipeAktif + '"]'
         );
 
         let jumlahTampil = 0;
 
-        rows.forEach(row => {
-            const cocokKata = row.dataset.search.includes(kataKunci);
-            const cocokBulan = bulan === '' || row.dataset.month === bulan;
+        rows.forEach(function (row) {
+            const teksPencarian = row.dataset.search || '';
+            const tanggalJadwal = row.dataset.date || '';
 
-            const tampil = cocokKata && cocokBulan;
+            const cocokKata = teksPencarian.includes(kataKunci);
+
+            const cocokTanggal =
+                tanggalDipilih === '' || tanggalJadwal === tanggalDipilih;
+
+            const tampil = cocokKata && cocokTanggal;
 
             row.classList.toggle('hidden', !tampil);
 
@@ -369,12 +414,54 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    tabPosyandu.addEventListener('click', () => gantiTab('posyandu'));
-    tabPemeriksaan.addEventListener('click', () => gantiTab('pemeriksaan'));
+    function gantiTab(tipe) {
+        tipeAktif = tipe;
 
+        const posyanduAktif = tipe === 'posyandu';
+
+        panelPosyandu.classList.toggle('hidden', !posyanduAktif);
+        panelPemeriksaan.classList.toggle('hidden', posyanduAktif);
+
+        aturTab(tabPosyandu, posyanduAktif);
+        aturTab(tabPemeriksaan, !posyanduAktif);
+
+        tambahJadwal.href =
+            `{{ route('admin.jadwal.create') }}?tipe=${tipe}`;
+
+        searchInput.placeholder = posyanduAktif
+            ? 'Cari Posyandu'
+            : 'Cari Pemeriksaan';
+
+        searchInput.value = '';
+        filterTanggal.value = '';
+
+        filterJadwal();
+    }
+
+    // Pencarian langsung saat pengguna mengetik.
     searchInput.addEventListener('input', filterJadwal);
-    filterBulan.addEventListener('change', filterJadwal);
 
+    // Filter langsung saat tanggal dipilih dari kalender.
+    filterTanggal.addEventListener('input', filterJadwal);
+    filterTanggal.addEventListener('change', filterJadwal);
+
+    // Hapus filter tanggal jika tombol kalender dibersihkan.
+    filterTanggal.addEventListener('click', function () {
+        if (filterTanggal.value === '') {
+            filterJadwal();
+        }
+    });
+
+    // Pindah tab jadwal.
+    tabPosyandu.addEventListener('click', function () {
+        gantiTab('posyandu');
+    });
+
+    tabPemeriksaan.addEventListener('click', function () {
+        gantiTab('pemeriksaan');
+    });
+
+    // Tampilkan tab awal.
     gantiTab(tipeAktif);
 
 });

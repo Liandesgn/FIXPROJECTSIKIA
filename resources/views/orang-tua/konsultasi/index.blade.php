@@ -36,10 +36,12 @@
                 </div>
             </div>
 
-            <a href="{{ route('ibu.konsultasi.riwayat') }}"
-               class="ml-3 shrink-0 rounded-md bg-gray-200 px-4 py-1.5 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-300">
+        @if ($konsultasi)
+            <a href="{{ route('ibu.konsultasi.riwayat', $konsultasi->id) }}"
+            class="ml-3 shrink-0 rounded-md bg-gray-200 px-4 py-1.5 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-300">
                 Riwayat
             </a>
+        @endif
         </div>
 
         {{-- Area percakapan --}}

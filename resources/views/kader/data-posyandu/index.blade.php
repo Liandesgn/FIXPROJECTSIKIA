@@ -26,7 +26,6 @@
 
     // Pilihan status (sesuai tabel status stunting)
     $opsiStatus = [
-        'belum_diperiksa'  => 'Belum Diperiksa',
         'Normal'           => 'Normal',
         'Normal (Waspada)' => 'Normal (Waspada)',
         'Pendek'           => 'Pendek (Stunting)',

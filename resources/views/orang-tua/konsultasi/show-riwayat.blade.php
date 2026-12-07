@@ -33,9 +33,9 @@
                 {{ $sesi->tanggal_sesi?->translatedFormat('l, d/m/Y') }}
             </h2>
 
-            <a href="{{ route('ibu.konsultasi.riwayat') }}"
-               class="shrink-0 rounded-md bg-gray-300 px-4 py-1.5 text-[10px] font-semibold text-gray-800 hover:bg-gray-400">
-                Riwayat
+            <a href="{{ route('ibu.konsultasi.riwayat', [
+                'konsultasi' => $konsultasi->id,
+            ]) }}">0
             </a>
         </div>
 

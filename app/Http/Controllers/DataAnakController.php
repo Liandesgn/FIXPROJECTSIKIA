@@ -9,6 +9,8 @@ use App\Enums\StatusKehamilanEnum;
 use App\Http\Requests\AnakRequest;
 use App\Models\Anak;
 use App\Models\Ibu;
+use App\Models\StandarBBU;
+use App\Models\StandarLKU;
 use App\Models\PemeriksaanPosyandu;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,7 +43,19 @@ class DataAnakController extends Controller
                 ->get()
                 ->groupBy('anak_id');
 
-            $detailAnak = $anaks->map(function ($anak) use ($riwayatSemuaAnak) {
+            $standarMedianSemua = [
+                'L' => $this->standarMedianAnak(
+                    new Anak(['jenis_kelamin' => 'L'])
+                ),
+                'P' => $this->standarMedianAnak(
+                    new Anak(['jenis_kelamin' => 'P'])
+                ),
+            ];
+
+            $detailAnak = $anaks->map(function ($anak) use (
+                $riwayatSemuaAnak,
+                $standarMedianSemua
+            ) {
                 $riwayatPemeriksaan = ($riwayatSemuaAnak->get($anak->id) ?? collect())
                     ->values();
 
@@ -49,6 +63,7 @@ class DataAnakController extends Controller
                     'anak' => $anak,
                     'riwayatPemeriksaan' => $riwayatPemeriksaan,
                     'pemeriksaanTerakhir' => $riwayatPemeriksaan->last(),
+                    'standarMedian' => $standarMedianSemua[$anak->jenis_kelamin] ?? [],
                 ];
             });
 
@@ -195,53 +210,60 @@ class DataAnakController extends Controller
             'base' => $this->base($request),
             'riwayatPemeriksaan' => $riwayatPemeriksaan,
             'pemeriksaanTerakhir' => $pemeriksaanTerakhir,
+            'standarMedian' => $this->standarMedianAnak($anak),
         ]);
     }
 
-    public function detailStatus(Request $request, Anak $anak): View
-    {
-        $user = $request->user();
+   
+public function detailStatus(Request $request, Anak $anak): View
+{
+    $user = $request->user();
 
-        // Ibu hanya boleh melihat status anak miliknya sendiri.
-        if ($user->isOrangTua()) {
-            $anakMilikIbu = Anak::query()
+    // Ibu hanya boleh melihat status anak miliknya sendiri.
+    if ($user->isOrangTua()) {
+        $anakMilikIbu = Anak::query()
+            ->whereKey($anak->id)
+            ->whereHas('ibu', function ($query) use ($user) {
+                $query->where('user_id', $user->id);
+            })
+            ->exists();
+
+        abort_unless(
+            $anakMilikIbu,
+            403,
+            'Akses ditolak. Anak bukan milik akun Anda.'
+        );
+    } else {
+        abort_unless(
+            Anak::visibleTo($user)
                 ->whereKey($anak->id)
-                ->whereHas('ibu', function ($query) use ($user) {
-                    $query->where('user_id', $user->id);
-                })
-                ->exists();
-
-            abort_unless(
-                $anakMilikIbu,
-                403,
-                'Akses ditolak. Anak bukan milik akun Anda.'
-            );
-        } else {
-            abort_unless(
-                Anak::visibleTo($user)
-                    ->whereKey($anak->id)
-                    ->exists(),
-                403,
-                'Akses ditolak.'
-            );
-        }
-
-        $anak->load('ibu.user');
-
-        // Ambil pemeriksaan terbaru tanpa mewajibkan kegiatan Posyandu.
-        $pemeriksaanTerakhir = PemeriksaanPosyandu::query()
-            ->with('kegiatan')
-            ->where('anak_id', $anak->id)
-            ->orderByDesc('tgl_pemeriksaan')
-            ->orderByDesc('id')
-            ->first();
-
-        return view('data-anak.detail-status', [
-            'anak' => $anak,
-            'base' => $this->base($request),
-            'pemeriksaan' => $pemeriksaanTerakhir,
-        ]);
+                ->exists(),
+            403,
+            'Akses ditolak.'
+        );
     }
+
+    $anak->load('ibu.user');
+
+    // Ambil pemeriksaan terakhir beserta data imunisasi dan vitamin.
+    $pemeriksaanTerakhir = PemeriksaanPosyandu::query()
+        ->with([
+            'kegiatan',
+            'imunisasiAnak.jadwalImunisasi',
+            'jadwalVitamin',
+        ])
+        ->where('anak_id', $anak->id)
+        ->orderByDesc('tgl_pemeriksaan')
+        ->orderByDesc('id')
+        ->first();
+
+    return view('data-anak.detail-status', [
+        'anak' => $anak,
+        'base' => $this->base($request),
+        'pemeriksaan' => $pemeriksaanTerakhir,
+    ]);
+}
+
 
     public function edit(Request $request, Anak $anak): View
     {
@@ -347,4 +369,35 @@ class DataAnakController extends Controller
             ->sortBy(fn ($i) => $i->user?->name)
             ->values();
     }
+    /**
+ * Mengambil median WHO berdasarkan jenis kelamin anak.
+ */
+private function standarMedianAnak(Anak $anak): array
+{
+    $jenisKelamin = $anak->jenis_kelamin;
+
+    $standarBBU = \Illuminate\Support\Facades\Schema::hasTable('standar_bbu')
+        ? StandarBBU::query()
+            ->where('jenis_kelamin', $jenisKelamin)
+            ->pluck('median', 'umur_bulan')
+        : collect();
+
+    $standarTBU = \Illuminate\Support\Facades\Schema::hasTable('standar_tbu')
+        ? \App\Models\StandarTBU::query()
+            ->where('jenis_kelamin', $jenisKelamin)
+            ->pluck('median', 'umur_bulan')
+        : collect();
+
+    $standarLKU = \Illuminate\Support\Facades\Schema::hasTable('standar_lku')
+        ? StandarLKU::query()
+            ->where('jenis_kelamin', $jenisKelamin)
+            ->pluck('median', 'umur_bulan')
+        : collect();
+
+    return [
+        'berat_badan' => $standarBBU,
+        'tinggi_badan' => $standarTBU,
+        'lingkar_kepala' => $standarLKU,
+    ];
+}
 }

@@ -126,8 +126,9 @@
         ->unique()
         ->values();
 
-    // Grafik perkembangan kehamilan.
-    $tampilGrafik = $ibu->sedangHamil();
+    // Grafik perkembangan kehamilan tetap ditampilkan,
+    // termasuk untuk ibu yang sudah melahirkan.
+    $tampilGrafik = true;
 
     $dataGrafik = $riwayat
         ->filter(fn ($r) => in_array($r['status'], ['normal', 'perlu_perhatian'], true))
@@ -140,9 +141,8 @@
         ->take(-12)
         ->values();
 
-    $adaBB = $tampilGrafik
-        && $dataGrafik->isNotEmpty()
-        && $dataGrafik->contains(fn ($r) => $r['bb'] !== null);
+    $adaBB = $dataGrafik->isNotEmpty()
+    && $dataGrafik->contains(fn ($r) => $r['bb'] !== null);
 
     $jumlahGrafik = $dataGrafik->count();
 
@@ -231,10 +231,9 @@
                     </span>
                     <h2 class="text-base font-bold text-[#542D3D]">Status Kehamilan</h2>
                 </div>
-
-                @if ($base === 'bidan')
+                @if ($base === 'bidan' && $ibu->sedangHamil())
                     <a href="{{ route('bidan.pemeriksaan-ibu.status', $ibu->id) }}"
-                       class="inline-flex items-center gap-1.5 rounded-lg bg-[#C9517E] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#C9517E] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
                         Lihat Detail Status
                         <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/>
@@ -274,7 +273,7 @@
                     @endif
                 @else
                     <p class="text-sm text-slate-600">
-                        Ibu saat ini tidak dalam status kehamilan.
+                    Ibu saat ini sudah melahirkan.
                     </p>
                 @endif
             </div>

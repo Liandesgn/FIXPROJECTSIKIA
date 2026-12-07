@@ -358,183 +358,209 @@ class DataPosyanduController extends Controller
      * Form input pemeriksaan anak.
      * Tidak membutuhkan kegiatan Posyandu.
      */
-    public function createPemeriksaan(
-        Request $request,
-        Anak $anak
-    ): View {
-        $base = $this->base($request);
 
-        abort_unless(
-            in_array($base, ['kader', 'bidan'], true),
-            403,
-            'Role tidak diizinkan menginput pemeriksaan.'
-        );
+/**
+ * Form input pemeriksaan anak.
+ * Wajib memiliki jadwal Posyandu pada hari pemeriksaan.
+ */
+public function createPemeriksaan(
+    Request $request,
+    Anak $anak
+): View {
+    $base = $this->base($request);
 
-        $this->pastikanAnakDalamWilayah($request, $anak);
+    abort_unless(
+        in_array($base, ['kader', 'bidan'], true),
+        403,
+        'Role tidak diizinkan menginput pemeriksaan.'
+    );
 
-        $sudahAda = PemeriksaanPosyandu::query()
-            ->where('anak_id', $anak->id)
-            ->whereDate('tgl_pemeriksaan', today())
-            ->exists();
+    $this->pastikanAnakDalamWilayah($request, $anak);
 
-        abort_if(
-            $sudahAda,
-            409,
-            'Anak sudah memiliki pemeriksaan hari ini. Silakan gunakan Edit.'
-        );
+    $sudahAda = PemeriksaanPosyandu::query()
+        ->where('anak_id', $anak->id)
+        ->whereDate('tgl_pemeriksaan', today())
+        ->exists();
 
-        // Kegiatan bersifat opsional dan hanya untuk informasi form.
-        $kegiatan = $this->cariKegiatanHariIniUntukAnak($anak);
+    abort_if(
+        $sudahAda,
+        409,
+        'Anak sudah memiliki pemeriksaan hari ini. Silakan gunakan Edit.'
+    );
 
-        return view('kader.data-posyandu.create-pemeriksaan', [
-            'kegiatan' => $kegiatan,
-            'anak' => $anak,
-            'base' => $base,
-        ]);
-    }
+    // Pemeriksaan anak hanya boleh dilakukan jika ada jadwal Posyandu.
+    $kegiatan = $this->cariKegiatanTerjadwalUntukAnak(
+        $anak,
+        today()->toDateString()
+    );
+
+    abort_if(
+        ! $kegiatan,
+        403,
+        'Belum ada jadwal Posyandu untuk wilayah anak hari ini.'
+    );
+
+    return view('kader.data-posyandu.create-pemeriksaan', [
+        'kegiatan' => $kegiatan,
+        'anak' => $anak,
+        'base' => $base,
+    ]);
+}
+
 
     /**
      * Menyimpan pemeriksaan baru.
      */
-    public function storePemeriksaan(
-        Request $request,
-        Anak $anak
-    ) {
-        $base = $this->base($request);
+  
+/**
+ * Menyimpan pemeriksaan baru.
+ * Jadwal Posyandu wajib tersedia.
+ */
+public function storePemeriksaan(
+    Request $request,
+    Anak $anak
+) {
+    $base = $this->base($request);
 
-        abort_unless(
-            in_array($base, ['kader', 'bidan'], true),
-            403
-        );
+    abort_unless(
+        in_array($base, ['kader', 'bidan'], true),
+        403
+    );
 
-        $this->pastikanAnakDalamWilayah($request, $anak);
+    $this->pastikanAnakDalamWilayah($request, $anak);
 
-        $data = $request->validate([
-            'tgl_pemeriksaan' => ['required', 'date'],
-            'berat_badan' => ['required', 'numeric', 'min:0.1', 'max:100'],
-            'tinggi_badan' => ['required', 'numeric', 'min:1', 'max:200'],
-            'lingkar_kepala' => ['nullable', 'numeric', 'min:1', 'max:100'],
-            'lila' => ['nullable', 'numeric', 'min:1', 'max:100'],
-            'jadwal_vitamin' => ['nullable', 'string', 'max:255'],
-            'catatan' => ['nullable', 'string', 'max:5000'],
+    $data = $request->validate([
+        'tgl_pemeriksaan' => ['required', 'date'],
+        'berat_badan' => ['required', 'numeric', 'min:0.1', 'max:100'],
+        'tinggi_badan' => ['required', 'numeric', 'min:1', 'max:200'],
+        'lingkar_kepala' => ['nullable', 'numeric', 'min:1', 'max:100'],
+        'lila' => ['nullable', 'numeric', 'min:1', 'max:100'],
+        'jadwal_vitamin' => ['nullable', 'string', 'max:255'],
+        'catatan' => ['nullable', 'string', 'max:5000'],
+    ]);
+
+    abort_unless(
+        Carbon::parse($data['tgl_pemeriksaan'])->isToday(),
+        422,
+        'Pemeriksaan baru hanya dapat dicatat untuk tanggal hari ini.'
+    );
+
+    if (! $anak->tgl_lahir) {
+        throw ValidationException::withMessages([
+            'tgl_pemeriksaan' => 'Tanggal lahir anak belum tersedia.',
         ]);
-
-        abort_unless(
-            Carbon::parse($data['tgl_pemeriksaan'])->isToday(),
-            422,
-            'Pemeriksaan baru hanya dapat dicatat untuk tanggal hari ini.'
-        );
-
-        if (! $anak->tgl_lahir) {
-            throw ValidationException::withMessages([
-                'tgl_pemeriksaan' => 'Tanggal lahir anak belum tersedia.',
-            ]);
-        }
-
-        if (
-            Carbon::parse($data['tgl_pemeriksaan'])
-                ->lt(Carbon::parse($anak->tgl_lahir))
-        ) {
-            throw ValidationException::withMessages([
-                'tgl_pemeriksaan' => 'Tanggal pemeriksaan tidak boleh sebelum tanggal lahir anak.',
-            ]);
-        }
-
-        $user = $request->user()->loadMissing([
-            'kader',
-            'bidan',
-        ]);
-
-        $kaderId = $base === 'kader'
-            ? $user->kader?->id
-            : null;
-
-        $bidanId = $base === 'bidan'
-            ? $user->bidan?->id
-            : null;
-
-        if ($base === 'kader' && ! $kaderId) {
-            abort(403, 'Profil Kader tidak ditemukan.');
-        }
-
-        if ($base === 'bidan' && ! $bidanId) {
-            abort(403, 'Profil Bidan tidak ditemukan.');
-        }
-
-        // Jika ada kegiatan di kelurahan/desa anak hari ini, hubungkan.
-        // Jika tidak ada, kegiatan_posyandu_id disimpan NULL.
-        $kegiatan = $this->cariKegiatanHariIniUntukAnak(
-            $anak,
-            $data['tgl_pemeriksaan']
-        );
-
-        $kegiatanId = $kegiatan?->id;
-
-        $calculator = new StuntingCalculator();
-
-        $hasil = $calculator->hitung(
-            $anak->jenis_kelamin,
-            $anak->tgl_lahir,
-            $data['tgl_pemeriksaan'],
-            (float) $data['tinggi_badan']
-        );
-
-        DB::transaction(function () use (
-            $data,
-            $hasil,
-            $anak,
-            $kegiatanId,
-            $user,
-            $kaderId,
-            $bidanId
-        ) {
-            $anakTerkunci = Anak::query()
-                ->lockForUpdate()
-                ->findOrFail($anak->id);
-
-            $sudahAda = PemeriksaanPosyandu::query()
-                ->where('anak_id', $anakTerkunci->id)
-                ->whereDate('tgl_pemeriksaan', $data['tgl_pemeriksaan'])
-                ->exists();
-
-            if ($sudahAda) {
-                throw ValidationException::withMessages([
-                    'tgl_pemeriksaan' => 'Anak sudah memiliki pemeriksaan pada tanggal ini.',
-                ]);
-            }
-
-            PemeriksaanPosyandu::create([
-                'anak_id' => $anakTerkunci->id,
-                'kegiatan_posyandu_id' => $kegiatanId,
-                'kader_id' => $kaderId,
-                'bidan_id' => $bidanId,
-
-                'tgl_pemeriksaan' => $data['tgl_pemeriksaan'],
-                'berat_badan' => $data['berat_badan'],
-                'tinggi_badan' => $data['tinggi_badan'],
-                'lingkar_kepala' => $data['lingkar_kepala'] ?? null,
-                'lila' => $data['lila'] ?? null,
-
-                'jadwal_vitamin' => $data['jadwal_vitamin'] ?? null,
-                'catatan' => $data['catatan'] ?? null,
-
-                'umur_bulan' => $hasil['umur_bulan'],
-                'z_score_tbu' => $hasil['z_score_tbu'],
-                'median_tbu' => $hasil['median_tbu'],
-                'sd_minus_1_tbu' => $hasil['sd_minus_1_tbu'],
-                'sd_plus_1_tbu' => $hasil['sd_plus_1_tbu'],
-                'status_stunting' => $hasil['status_stunting'],
-                'tingkat_risiko' => $hasil['tingkat_risiko'],
-
-                'pencatat_user_id' => $user->id,
-                'pengubah_user_id' => null,
-            ]);
-        });
-
-        return redirect()
-            ->route($base . '.data-posyandu.index')
-            ->with('success', 'Pemeriksaan anak berhasil disimpan.');
     }
+
+    if (
+        Carbon::parse($data['tgl_pemeriksaan'])
+            ->lt(Carbon::parse($anak->tgl_lahir))
+    ) {
+        throw ValidationException::withMessages([
+            'tgl_pemeriksaan' => 'Tanggal pemeriksaan tidak boleh sebelum tanggal lahir anak.',
+        ]);
+    }
+
+    $user = $request->user()->loadMissing([
+        'kader',
+        'bidan',
+    ]);
+
+    $kaderId = $base === 'kader'
+        ? $user->kader?->id
+        : null;
+
+    $bidanId = $base === 'bidan'
+        ? $user->bidan?->id
+        : null;
+
+    if ($base === 'kader' && ! $kaderId) {
+        abort(403, 'Profil Kader tidak ditemukan.');
+    }
+
+    if ($base === 'bidan' && ! $bidanId) {
+        abort(403, 'Profil Bidan tidak ditemukan.');
+    }
+
+    // Jadwal Posyandu wajib ditemukan sebelum pemeriksaan disimpan.
+    $kegiatan = $this->cariKegiatanTerjadwalUntukAnak(
+        $anak,
+        $data['tgl_pemeriksaan']
+    );
+
+    if (! $kegiatan) {
+        throw ValidationException::withMessages([
+            'tgl_pemeriksaan' => 'Tidak dapat menyimpan pemeriksaan karena belum ada jadwal Posyandu untuk wilayah anak pada hari ini.',
+        ]);
+    }
+
+    $kegiatanId = $kegiatan->id;
+
+    $calculator = new StuntingCalculator();
+
+    $hasil = $calculator->hitung(
+        $anak->jenis_kelamin,
+        $anak->tgl_lahir,
+        $data['tgl_pemeriksaan'],
+        (float) $data['tinggi_badan']
+    );
+
+    DB::transaction(function () use (
+        $data,
+        $hasil,
+        $anak,
+        $kegiatanId,
+        $user,
+        $kaderId,
+        $bidanId
+    ) {
+        $anakTerkunci = Anak::query()
+            ->lockForUpdate()
+            ->findOrFail($anak->id);
+
+        $sudahAda = PemeriksaanPosyandu::query()
+            ->where('anak_id', $anakTerkunci->id)
+            ->whereDate('tgl_pemeriksaan', $data['tgl_pemeriksaan'])
+            ->exists();
+
+        if ($sudahAda) {
+            throw ValidationException::withMessages([
+                'tgl_pemeriksaan' => 'Anak sudah memiliki pemeriksaan pada tanggal ini.',
+            ]);
+        }
+
+        PemeriksaanPosyandu::create([
+            'anak_id' => $anakTerkunci->id,
+            'kegiatan_posyandu_id' => $kegiatanId,
+            'kader_id' => $kaderId,
+            'bidan_id' => $bidanId,
+
+            'tgl_pemeriksaan' => $data['tgl_pemeriksaan'],
+            'berat_badan' => $data['berat_badan'],
+            'tinggi_badan' => $data['tinggi_badan'],
+            'lingkar_kepala' => $data['lingkar_kepala'] ?? null,
+            'lila' => $data['lila'] ?? null,
+
+            'jadwal_vitamin' => $data['jadwal_vitamin'] ?? null,
+            'catatan' => $data['catatan'] ?? null,
+
+            'umur_bulan' => $hasil['umur_bulan'],
+            'z_score_tbu' => $hasil['z_score_tbu'],
+            'median_tbu' => $hasil['median_tbu'],
+            'sd_minus_1_tbu' => $hasil['sd_minus_1_tbu'],
+            'sd_plus_1_tbu' => $hasil['sd_plus_1_tbu'],
+            'status_stunting' => $hasil['status_stunting'],
+            'tingkat_risiko' => $hasil['tingkat_risiko'],
+
+            'pencatat_user_id' => $user->id,
+            'pengubah_user_id' => null,
+        ]);
+    });
+
+    return redirect()
+        ->route($base . '.data-posyandu.index')
+        ->with('success', 'Pemeriksaan anak berhasil disimpan.');
+}
+
 
     /**
      * Form edit pemeriksaan hari ini untuk Kader.
@@ -907,39 +933,48 @@ class DataPosyanduController extends Controller
         }
     }
 
-    /**
-     * Mencari kegiatan Posyandu hari ini sesuai kelurahan/desa anak.
-     * Menghasilkan NULL jika tidak ada kegiatan yang cocok.
-     */
-    private function cariKegiatanHariIniUntukAnak(
-        Anak $anak,
-        ?string $tanggal = null
-    ): ?KegiatanPosyandu {
-        $ibu = DB::table('ibu')
-            ->where('id', $anak->ibu_id)
-            ->first();
+   
+/**
+ * Mencari kegiatan Posyandu yang benar-benar sudah memiliki jadwal
+ * pada tanggal pemeriksaan dan sesuai kelurahan/desa anak.
+ */
+private function cariKegiatanTerjadwalUntukAnak(
+    Anak $anak,
+    ?string $tanggal = null
+): ?KegiatanPosyandu {
+    $ibu = DB::table('ibu')
+        ->where('id', $anak->ibu_id)
+        ->first();
 
-        if (! $ibu || ! $ibu->wilayah_kerja_id) {
-            return null;
-        }
-
-        $wilayahKerja = WilayahKerja::find($ibu->wilayah_kerja_id);
-
-        if (! $wilayahKerja?->kelurahan_desa_id) {
-            return null;
-        }
-
-        return KegiatanPosyandu::query()
-            ->whereDate('tanggal', $tanggal ?? today())
-            ->whereHas('rw', function ($q) use ($wilayahKerja) {
-                $q->where(
-                    'kelurahan_desa_id',
-                    $wilayahKerja->kelurahan_desa_id
-                );
-            })
-            ->orderBy('waktu')
-            ->first();
+    if (! $ibu || ! $ibu->wilayah_kerja_id) {
+        return null;
     }
+
+    $wilayahKerja = WilayahKerja::find($ibu->wilayah_kerja_id);
+
+    if (! $wilayahKerja?->kelurahan_desa_id) {
+        return null;
+    }
+
+    $tanggal = $tanggal ?? today()->toDateString();
+
+    $jadwalPosyandu = \App\Models\JadwalPosyandu::query()
+        ->with(['jadwal', 'kegiatan'])
+        ->whereHas('jadwal', function ($query) use ($tanggal) {
+            $query->whereDate('tanggal', $tanggal);
+        })
+        ->whereHas('kegiatan.rw', function ($query) use ($wilayahKerja) {
+            $query->where(
+                'kelurahan_desa_id',
+                $wilayahKerja->kelurahan_desa_id
+            );
+        })
+        ->orderBy('id_jadwal_posyandu')
+        ->first();
+
+    return $jadwalPosyandu?->kegiatan;
+}
+
 
     private function base(Request $request): string
     {

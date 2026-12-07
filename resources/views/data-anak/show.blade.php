@@ -8,6 +8,7 @@
         'base' => $base,
         'riwayatPemeriksaan' => $riwayatPemeriksaan,
         'pemeriksaanTerakhir' => $pemeriksaanTerakhir,
+        'standarMedian' => $standarMedian,
         'tampilanGabungan' => false,
     ])
 @endsection

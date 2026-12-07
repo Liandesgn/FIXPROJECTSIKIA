@@ -7,14 +7,12 @@
 <div class="min-h-screen bg-white px-5 py-5 sm:px-7">
 
     {{-- Judul halaman --}}
+   {{-- Judul --}}
     <div class="mb-5">
-        <h1 class="text-[22px] font-bold text-gray-900">
-            Konsultasi
-        </h1>
-        <p class="mt-1 text-xs text-gray-600">
-            Konsultasi
-        </p>
+        <h1 class="text-[22px] font-bold text-gray-900">Konsultasi</h1>
+        <p class="mt-1 text-xs text-gray-600">Konsultasi</p>
     </div>
+
 
     {{-- Panel daftar Ibu dan percakapan --}}
     <div class="grid w-full max-w-[1050px] grid-cols-1 gap-3 lg:grid-cols-[250px_minmax(0,1fr)]">
@@ -67,12 +65,10 @@
                         $aktif = $item->id === $konsultasi->id;
                     @endphp
 
-                    <a href="{{ route('bidan.konsultasi.show', $item->id) }}"
-                       data-nama="{{ strtolower($namaIbu) }}"
-                       data-menunggu="{{ $item->belum_dibalas ? '1' : '0' }}"
-                       class="item-konsultasi flex items-center gap-2 border-b border-gray-100 px-3 py-3 transition
-                       {{ $aktif ? 'bg-[#FCE7F0]' : 'hover:bg-[#FFF7FA]' }}">
-
+         <a href="{{ route('bidan.konsultasi.show', $item->id) }}"
+        data-nama="{{ strtolower($namaIbu) }}"
+        data-menunggu="{{ $item->belum_dibalas ? '1' : '0' }}"
+        class="item-konsultasi flex items-center gap-3 border-b border-gray-100 px-3 py-3 transition hover:bg-[#FFF7FA] {{ $aktif ? 'bg-[#FFF7FA]' : '' }}">
                         <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-200 text-[11px] font-semibold text-gray-700">
                             {{ strtoupper(substr($namaIbu, 0, 1)) }}
                         </div>
@@ -144,9 +140,10 @@
                     </div>
                 </div>
 
-                <span class="shrink-0 rounded-md bg-gray-100 px-2.5 py-1 text-[9px] text-gray-600">
-                    Konsultasi
-                </span>
+            <a href="{{ route('bidan.konsultasi.riwayat', $konsultasi->id) }}"
+            class="shrink-0 rounded-md border border-[#E99AB7] bg-[#FCE7F0] px-2.5 py-1.5 text-[9px] font-semibold text-[#C9517E] transition hover:bg-[#F1D5E0]">
+                Riwayat Konsultasi
+            </a>
             </div>
 
             {{-- Area pesan --}}
@@ -305,31 +302,40 @@ document.addEventListener('DOMContentLoaded', function () {
     const tombolMuat = document.getElementById('tombol-muat-pesan');
     const formBalas = document.querySelector('form[action*="/balas"]');
 
-    let filterAktif = 'semua';
+    let filterAktif = sessionStorage.getItem('filterKonsultasiBidan') || 'semua';
 
-    function tampilkanKonsultasi() {
-        const keyword = pencarian?.value.toLowerCase().trim() || '';
-        let jumlah = 0;
+   function tampilkanKonsultasi() {
+    const keyword = pencarian?.value.toLowerCase().trim() || '';
+    let jumlah = 0;
 
-        itemKonsultasi.forEach(function (item) {
-            const cocokNama = item.dataset.nama.includes(keyword);
-            const cocokFilter = filterAktif === 'semua'
-                || item.dataset.menunggu === '1';
+    itemKonsultasi.forEach(function (item) {
+        const nama = item.dataset.nama || '';
+        const menunggu = item.dataset.menunggu === '1';
 
-            const tampil = cocokNama && cocokFilter;
-            item.classList.toggle('hidden', !tampil);
+        const cocokNama = nama.includes(keyword);
 
-            if (tampil) jumlah++;
-        });
+        const cocokFilter =
+            filterAktif === 'semua' ||
+            (filterAktif === 'menunggu' && menunggu);
 
-        hasilKosong?.classList.toggle('hidden', jumlah > 0);
-    }
+        const tampil = cocokNama && cocokFilter;
+
+        item.classList.toggle('hidden', !tampil);
+
+        if (tampil) {
+            jumlah++;
+        }
+    });
+
+    hasilKosong?.classList.toggle('hidden', jumlah > 0);
+}
 
     pencarian?.addEventListener('input', tampilkanKonsultasi);
 
     tombolFilter.forEach(function (tombol) {
         tombol.addEventListener('click', function () {
             filterAktif = tombol.dataset.filter;
+    sessionStorage.setItem('filterKonsultasiBidan', filterAktif);
 
             tombolFilter.forEach(function (lainnya) {
                 lainnya.classList.remove('bg-[#C9517E]', 'text-white');
@@ -342,6 +348,19 @@ document.addEventListener('DOMContentLoaded', function () {
             tampilkanKonsultasi();
         });
     });
+
+        // Pulihkan filter terakhir ketika membuka percakapan.
+    tombolFilter.forEach(function (tombol) {
+        tombol.classList.remove('bg-[#C9517E]', 'text-white');
+        tombol.classList.add('bg-gray-100', 'text-gray-600');
+
+        if (tombol.dataset.filter === filterAktif) {
+            tombol.classList.remove('bg-gray-100', 'text-gray-600');
+            tombol.classList.add('bg-[#C9517E]', 'text-white');
+        }
+    });
+
+    tampilkanKonsultasi();
 
     if (!areaChat) return;
 
@@ -642,5 +661,5 @@ function buatPesan(pesan) {
     ambilPesanBaru();
     setInterval(ambilPesanBaru, 2000);
 });
-
+</script>
 @endsection

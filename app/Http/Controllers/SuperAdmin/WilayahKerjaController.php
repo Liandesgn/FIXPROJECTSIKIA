@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Models\JadwalPemeriksaan;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\WilayahKerjaRequest;
 use App\Models\WilayahKerja;
@@ -138,28 +139,34 @@ class WilayahKerjaController extends Controller
             ->with('success', 'Data wilayah berhasil diperbarui.');
     }
 
-    public function destroy(WilayahKerja $wilayah): RedirectResponse
-    {
-        if (
-            $wilayah->users()->exists()
-            || $wilayah->admins()->exists()
-            || $wilayah->kegiatanPosyandu()->exists()
-            || Ibu::where('wilayah_kerja_id', $wilayah->id)->exists()
-            || Bidan::where('wilayah_kerja_id', $wilayah->id)->exists()
-            || Kader::where('wilayah_kerja_id', $wilayah->id)->exists()
-        ) {
-            return back()->with(
-                'error',
-                'Data tidak dapat dihapus karena masih terkait data lain.'
-            );
-        }
+public function destroy(WilayahKerja $wilayah): RedirectResponse
+{
+    // Cek apakah wilayah masih digunakan oleh data lain.
+    $masihDigunakan =
+        $wilayah->users()->exists()
+        || $wilayah->admins()->exists()
+        || $wilayah->kegiatanPosyandu()->exists()
+        || Ibu::where('wilayah_kerja_id', $wilayah->id)->exists()
+        || Bidan::where('wilayah_kerja_id', $wilayah->id)->exists()
+        || Kader::where('wilayah_kerja_id', $wilayah->id)->exists()
+        || JadwalPemeriksaan::where(
+            'id_wilayah_kerja',
+            $wilayah->id
+        )->exists();
 
-        $wilayah->delete();
-
-        return redirect()
-            ->route('superadmin.wilayah-kerja.index')
-            ->with('success', 'Data wilayah berhasil dihapus.');
+    if ($masihDigunakan) {
+        return back()->with(
+            'error',
+            'Data wilayah tidak dapat dihapus karena masih digunakan oleh data pengguna, kegiatan Posyandu, atau jadwal pemeriksaan.'
+        );
     }
+
+    $wilayah->delete();
+
+    return redirect()
+        ->route('superadmin.wilayah-kerja.index')
+        ->with('success', 'Data wilayah berhasil dihapus.');
+}
 
     // DROPDOWN PUSKESMAS BERDASARKAN KECAMATAN.
 

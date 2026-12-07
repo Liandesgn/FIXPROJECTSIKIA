@@ -178,22 +178,30 @@ public function show(Konsultasi $konsultasi)
         'bidan.user',
     ]);
 
-    // Ambil 30 pesan terakhir, termasuk pesan otomatis.
-    $pesanAwal = $konsultasi->pesan()
+// Ambil hanya sesi konsultasi yang masih aktif.
+$sesiAktif = $konsultasi->sesi()
+    ->where('status', 'aktif')
+    ->latest('id')
+    ->first();
+
+// Ambil maksimal 30 pesan dari sesi aktif saja.
+$pesanAwal = $sesiAktif
+    ? $sesiAktif->pesan()
         ->with('sesi')
         ->latest('id')
         ->limit(30)
         ->get()
         ->reverse()
-        ->values();
+        ->values()
+    : collect();
 
-    $pesanTertuaId = $pesanAwal->first()?->id;
+$pesanTertuaId = $pesanAwal->first()?->id;
 
-    $adaPesanSebelumnya = $pesanTertuaId
-        ? $konsultasi->pesan()
-            ->where('id', '<', $pesanTertuaId)
-            ->exists()
-        : false;
+$adaPesanSebelumnya = $sesiAktif && $pesanTertuaId
+    ? $sesiAktif->pesan()
+        ->where('id', '<', $pesanTertuaId)
+        ->exists()
+    : false;
 
     return view('bidan.konsultasi.show', compact(
         'konsultasi',
@@ -203,8 +211,72 @@ public function show(Konsultasi $konsultasi)
     ));
 }
 
+
+
+/**
+ * Menampilkan daftar sesi konsultasi yang sudah selesai
+ * pada wilayah kelurahan/desa Bidan.
+ */
+public function riwayat(Konsultasi $konsultasi)
+{
+    $this->pastikanAkses($konsultasi);
+
+    $this->arsipkanSesiLewatTengahMalam($konsultasi->id);
+
+    $riwayat = SesiKonsultasi::query()
+        ->where('id_konsultasi', $konsultasi->id)
+        ->where('status', 'selesai')
+        ->with([
+            'konsultasi.ibu.user',
+            'pesan' => function ($query) {
+                $query->latest('id')->limit(1);
+            },
+        ])
+        ->orderByDesc('tanggal_sesi')
+        ->orderByDesc('id')
+        ->get();
+
+    return view('bidan.konsultasi.riwayat', compact(
+        'konsultasi',
+        'riwayat'
+    ));
+}
+
+/**
+ * Menampilkan seluruh pesan dalam satu sesi riwayat.
+ * Halaman hanya dapat dibaca oleh Bidan yang berwenang.
+ */
+public function showRiwayat(
+    Konsultasi $konsultasi,
+    SesiKonsultasi $sesi
+) {
+    $this->pastikanAkses($konsultasi);
+
+    $sesi = SesiKonsultasi::query()
+        ->whereKey($sesi->id)
+        ->where('id_konsultasi', $konsultasi->id)
+        ->where('status', 'selesai')
+        ->with([
+            'konsultasi.ibu.user',
+            'konsultasi.ibu.wilayahKerja',
+            'konsultasi.bidan.user',
+            'pesan' => function ($query) {
+                $query->orderBy('id');
+            },
+        ])
+        ->firstOrFail();
+
+    return view('bidan.konsultasi.show-riwayat', compact(
+        'sesi',
+        'konsultasi'
+    ));
+}
+
 /**
  * Mengambil pesan baru untuk memperbarui chat tanpa refresh.
+ */
+/**
+ * Mengambil pesan terbaru hanya dari sesi aktif.
  */
 public function pesanTerbaru(Request $request, Konsultasi $konsultasi)
 {
@@ -214,7 +286,24 @@ public function pesanTerbaru(Request $request, Konsultasi $konsultasi)
         'after_id' => ['nullable', 'integer', 'min:0'],
     ]);
 
-    $pesan = $konsultasi->pesan()
+    // Arsipkan sesi dari hari sebelumnya.
+    $this->arsipkanSesiLewatTengahMalam($konsultasi->id);
+
+    // Ambil sesi aktif saja.
+    $sesiAktif = $konsultasi->sesi()
+        ->where('status', 'aktif')
+        ->latest('id')
+        ->first();
+
+    // Jika tidak ada sesi aktif, jangan tampilkan pesan sesi lama.
+    if (! $sesiAktif) {
+        return response()->json([
+            'pesan' => [],
+        ]);
+    }
+
+    // Ambil pesan terbaru hanya dari sesi aktif.
+    $pesan = $sesiAktif->pesan()
         ->where('id', '>', $validated['after_id'] ?? 0)
         ->orderBy('id')
         ->get()
@@ -291,44 +380,64 @@ public function balas(Request $request, Konsultasi $konsultasi)
         ]);
     }
 
-    // Tetap mendukung pengiriman biasa tanpa AJAX.
+    // Tetap mendukung pengiriman biasa tanpa popup sukses.
     return redirect()
-        ->route('bidan.konsultasi.show', $konsultasi->id)
-        ->with('success', 'Balasan berhasil dikirim.');
+        ->route('bidan.konsultasi.show', $konsultasi->id);
 }
 
 
     /**
      * Mengambil pesan-pesan yang lebih lama.
      */
-    public function muatPesanSebelumnya(Request $request, Konsultasi $konsultasi)
-    {
-        $this->pastikanAkses($konsultasi);
+   /**
+ * Memuat pesan sebelumnya hanya dari sesi aktif.
+ */
+public function muatPesanSebelumnya(Request $request, Konsultasi $konsultasi)
+{
+    $this->pastikanAkses($konsultasi);
 
-        $validated = $request->validate([
-            'sebelum_id' => ['required', 'integer', 'min:1'],
-        ]);
+    $validated = $request->validate([
+        'sebelum_id' => ['required', 'integer', 'min:1'],
+    ]);
 
-        $pesan = $konsultasi->pesan()
-            ->with('sesi')
-            ->where('id', '<', $validated['sebelum_id'])
-            ->latest('id')
-            ->limit(30)
-            ->get()
-            ->reverse()
-            ->values();
+    // Arsipkan sesi dari hari sebelumnya.
+    $this->arsipkanSesiLewatTengahMalam($konsultasi->id);
 
-        $pesanTertuaId = $pesan->first()?->id;
+    // Ambil sesi aktif saja.
+    $sesiAktif = $konsultasi->sesi()
+        ->where('status', 'aktif')
+        ->latest('id')
+        ->first();
 
-        $adaPesanSebelumnya = $pesanTertuaId
-            ? $konsultasi->pesan()
-                ->where('id', '<', $pesanTertuaId)
-                ->exists()
-            : false;
-
+    // Jika tidak ada sesi aktif, kembalikan pesan kosong.
+    if (! $sesiAktif) {
         return response()->json([
-            'pesan' => $pesan,
-            'ada_pesan_sebelumnya' => $adaPesanSebelumnya,
+            'pesan' => [],
+            'ada_pesan_sebelumnya' => false,
         ]);
     }
+
+    // Ambil pesan sebelumnya dari sesi aktif saja.
+    $pesan = $sesiAktif->pesan()
+        ->with('sesi')
+        ->where('id', '<', $validated['sebelum_id'])
+        ->latest('id')
+        ->limit(30)
+        ->get()
+        ->reverse()
+        ->values();
+
+    $pesanTertuaId = $pesan->first()?->id;
+
+    $adaPesanSebelumnya = $pesanTertuaId
+        ? $sesiAktif->pesan()
+            ->where('id', '<', $pesanTertuaId)
+            ->exists()
+        : false;
+
+    return response()->json([
+        'pesan' => $pesan,
+        'ada_pesan_sebelumnya' => $adaPesanSebelumnya,
+    ]);
+}
 }

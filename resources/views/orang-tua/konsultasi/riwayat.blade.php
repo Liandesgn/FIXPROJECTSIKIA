@@ -61,7 +61,10 @@
                         </p>
                     </div>
 
-                    <a href="{{ route('ibu.konsultasi.riwayat.show', $item->id) }}"
+                    <a href="{{ route('ibu.konsultasi.riwayat.show', [
+                        'konsultasi' => $konsultasi->id,
+                        'sesi' => $item->id,
+                    ]) }}"
                        class="flex h-7 w-[65px] shrink-0 items-center justify-center rounded-md bg-gray-300 text-[10px] font-semibold text-gray-800 transition hover:bg-gray-400">
                         Buka
                     </a>

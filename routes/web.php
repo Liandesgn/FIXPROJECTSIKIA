@@ -550,6 +550,12 @@ Route::prefix('konsultasi')
         Route::get('/', 'index')
             ->name('index');
 
+        Route::get('/{konsultasi}/riwayat', 'riwayat')
+            ->name('riwayat');
+
+        Route::get('/{konsultasi}/riwayat/{sesi}', 'showRiwayat')
+            ->name('riwayat.show');
+
         // Membuka percakapan dengan ibu
         Route::get('/{konsultasi}', 'show')
             ->name('show');
@@ -702,19 +708,41 @@ Route::put(
         ->name('pesan-terbaru');
 
         Route::post('/kirim', 'kirim')->name('kirim');
-        Route::get('/riwayat', 'riwayat')->name('riwayat');
-        Route::get('/riwayat/{sesi}', 'showRiwayat')
+        Route::get('/{konsultasi}/riwayat', 'riwayat')
+            ->name('riwayat');
+
+        Route::get('/{konsultasi}/riwayat/{sesi}', 'showRiwayat')
             ->name('riwayat.show');
     });
 
-           // Modul 5 - Edukasi Kesehatan
-            Route::prefix('edukasi')
-                ->name('edukasi.')
-                ->controller(OrangTuaEdukasiController::class)
-                ->group(function () {
-                    Route::get('/', 'index')->name('index');
-                    Route::get('/{id}/download', 'download')->name('download');
-                    Route::get('/{id}', 'show')->name('show');
-                });
+// Modul 5 - Kelola Edukasi
+Route::prefix('edukasi')
+    ->name('edukasi.')
+    ->group(function () {
+
+        Route::get('/', [EdukasiController::class, 'index'])
+            ->middleware('can:edukasi.view')
+            ->name('index');
+
+        Route::get('/create', [EdukasiController::class, 'create'])
+            ->middleware('can:edukasi.create')
+            ->name('create');
+
+        Route::post('/', [EdukasiController::class, 'store'])
+            ->middleware('can:edukasi.create')
+            ->name('store');
+
+        Route::get('/{edukasi}/edit', [EdukasiController::class, 'edit'])
+            ->middleware('can:edukasi.update')
+            ->name('edit');
+
+        Route::put('/{edukasi}', [EdukasiController::class, 'update'])
+            ->middleware('can:edukasi.update')
+            ->name('update');
+
+        Route::delete('/{edukasi}', [EdukasiController::class, 'destroy'])
+            ->middleware('can:edukasi.delete')
+            ->name('destroy');
+    });
         });
 });

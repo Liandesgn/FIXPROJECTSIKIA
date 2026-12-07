@@ -37,6 +37,11 @@ enum PermissionEnum: string
     case PosyanduView = 'posyandu.view';
     case LaporanView = 'laporan.view';
 
+    case EdukasiView = 'edukasi.view';
+    case EdukasiCreate = 'edukasi.create';
+    case EdukasiUpdate = 'edukasi.update';
+    case EdukasiDelete = 'edukasi.delete';
+
     public function label(): string
     {
         return match ($this) {
@@ -67,6 +72,10 @@ enum PermissionEnum: string
             self::AnakUpdate => 'Mengubah data anak',
             self::PosyanduView => 'Melihat data posyandu',
             self::LaporanView => 'Melihat laporan',
+            self::EdukasiView => 'Melihat edukasi',
+            self::EdukasiCreate => 'Menambah materi edukasi',
+            self::EdukasiUpdate => 'Mengubah materi edukasi',
+            self::EdukasiDelete => 'Menghapus materi edukasi',
         };
     }
 
@@ -98,6 +107,10 @@ enum PermissionEnum: string
             self::AnakUpdate->value,
             self::PosyanduView->value,
             self::LaporanView->value,
+            self::EdukasiView->value,
+            self::EdukasiCreate->value,
+            self::EdukasiUpdate->value,
+            self::EdukasiDelete->value,
         ];
     }
 }

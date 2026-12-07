@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Laporan Super Admin')
@@ -102,7 +103,7 @@
             <select
                 id="puskesmas_id"
                 name="puskesmas_id"
-                class="{{ $fieldClass }} lg:w-64"
+                class="{{ $fieldClass }} lg:w-72"
             >
                 <option value="">Semua Puskesmas</option>
 
@@ -112,6 +113,7 @@
                         @selected((string) $puskesmasId === (string) $item->id)
                     >
                         {{ $item->nama_puskesmas }}
+                        — {{ $item->kecamatan?->nama_kecamatan ?? '-' }}
                     </option>
                 @endforeach
             </select>
@@ -262,15 +264,16 @@
                     Rekap per Puskesmas
                 </h2>
                 <p class="mt-1 text-xs text-slate-500">
-                    Ringkasan kondisi kesehatan berdasarkan Puskesmas.
+                    Ringkasan kondisi kesehatan berdasarkan Puskesmas dan Kecamatan.
                 </p>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[58rem] text-left">
+                <table class="w-full min-w-[66rem] text-left">
                     <thead class="bg-[#FCE7F0]">
                         <tr>
                             <th class="{{ $thClass }}">Puskesmas</th>
+                            <th class="{{ $thClass }}">Kecamatan</th>
                             <th class="{{ $thClass }} text-center">Ibu Hamil</th>
                             <th class="{{ $thClass }} text-center">Anak</th>
                             <th class="{{ $thClass }} text-center">Risiko Rendah</th>
@@ -285,6 +288,9 @@
                             <tr class="transition hover:bg-[#FCE7F0]/50">
                                 <td class="{{ $tdClass }} font-bold text-[#542D3D]">
                                     {{ $item->nama_puskesmas }}
+                                </td>
+                                <td class="{{ $tdClass }}">
+                                    {{ $item->nama_kecamatan ?? '-' }}
                                 </td>
                                 <td class="{{ $tdClass }} text-center">
                                     {{ number_format($item->ibu_hamil) }}
@@ -309,7 +315,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
+                                <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-500">
                                     Belum ada data rekap kesehatan.
                                 </td>
                             </tr>
@@ -326,17 +332,18 @@
             <div class="border-b border-[#F1D5E0] px-4 py-4">
                 <h2 class="font-bold text-[#542D3D]">Laporan Kegiatan</h2>
                 <p class="mt-1 text-xs text-slate-500">
-                    Daftar kegiatan Posyandu berdasarkan periode dan Puskesmas.
+                    Daftar kegiatan Posyandu berdasarkan periode, Puskesmas, dan Kecamatan.
                 </p>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[54rem] text-left">
+                <table class="w-full min-w-[62rem] text-left">
                     <thead class="bg-[#FCE7F0]">
                         <tr>
                             <th class="{{ $thClass }}">Tanggal</th>
                             <th class="{{ $thClass }}">Jenis Kegiatan</th>
                             <th class="{{ $thClass }}">Puskesmas</th>
+                            <th class="{{ $thClass }}">Kecamatan</th>
                             <th class="{{ $thClass }}">Posyandu</th>
                             <th class="{{ $thClass }}">Lokasi</th>
                             <th class="{{ $thClass }} text-center">Anak Diperiksa</th>
@@ -358,6 +365,9 @@
                                     {{ $item->nama_puskesmas }}
                                 </td>
                                 <td class="{{ $tdClass }}">
+                                    {{ $item->nama_kecamatan ?? '-' }}
+                                </td>
+                                <td class="{{ $tdClass }}">
                                     {{ $item->nama_posyandu }}
                                 </td>
                                 <td class="{{ $tdClass }}">
@@ -369,7 +379,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">
+                                <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
                                     Belum ada kegiatan Posyandu.
                                 </td>
                             </tr>
@@ -391,12 +401,13 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[58rem] text-left">
+                <table class="w-full min-w-[66rem] text-left">
                     <thead class="bg-[#FCE7F0]">
                         <tr>
                             <th class="{{ $thClass }}">Nama</th>
                             <th class="{{ $thClass }}">Jenis</th>
                             <th class="{{ $thClass }}">Puskesmas</th>
+                            <th class="{{ $thClass }}">Kecamatan</th>
                             <th class="{{ $thClass }}">Kelurahan/Desa</th>
                             <th class="{{ $thClass }}">Risiko</th>
                             <th class="{{ $thClass }}">Stunting</th>
@@ -417,6 +428,9 @@
                                     {{ $item->nama_puskesmas }}
                                 </td>
                                 <td class="{{ $tdClass }}">
+                                    {{ $item->nama_kecamatan ?? '-' }}
+                                </td>
+                                <td class="{{ $tdClass }}">
                                     {{ $item->kelurahan_desa }}
                                 </td>
                                 <td class="{{ $tdClass }}">
@@ -435,7 +449,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
+                                <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-500">
                                     Belum ada data risiko.
                                 </td>
                             </tr>

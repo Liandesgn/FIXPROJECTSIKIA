@@ -17,12 +17,12 @@
 
     $cards = [
         [
-            'label' => 'Jumlah Ibu Wilayah',
+            'label' => 'Ibu Wilayah',
             'value' => $stats['ibu_melahirkan'] + $stats['ibu_hamil'],
             'icon' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0',
         ],
         [
-            'label' => 'Jumlah Anak Wilayah',
+            'label' => 'Anak Wilayah',
             'value' => $stats['anak'],
             'icon' => 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4 14v-6l-2-4h12l-2 4v6',
         ],

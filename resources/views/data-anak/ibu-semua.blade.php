@@ -17,6 +17,7 @@
                 'base' => $base,
                 'riwayatPemeriksaan' => $detail['riwayatPemeriksaan'],
                 'pemeriksaanTerakhir' => $detail['pemeriksaanTerakhir'],
+                'standarMedian' => $detail['standarMedian'],
                 'tampilanGabungan' => true,
                 'nomor' => $loop->iteration,
                 'jumlahAnak' => 1,

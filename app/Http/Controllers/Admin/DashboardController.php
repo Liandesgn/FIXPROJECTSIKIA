@@ -81,9 +81,15 @@ class DashboardController extends Controller
                 ->count();
 
             // Jumlah seluruh kegiatan Posyandu.
-            $stats['kegiatan'] = DB::table('kegiatan_posyandu as kp')
-                ->join('wilayah_kerja as wk', 'wk.id', '=', 'kp.id_wilayah')
-                ->where('wk.puskesmas_id', $puskesmasId)
+            $stats['kegiatan'] = \App\Models\KegiatanPosyandu::query()
+                ->where(function ($query) use ($puskesmasId) {
+                    $query->whereHas('wilayah', function ($wilayah) use ($puskesmasId) {
+                        $wilayah->where('puskesmas_id', $puskesmasId);
+                    })
+                    ->orWhereHas('rw.kelurahanDesa', function ($kelurahan) use ($puskesmasId) {
+                        $kelurahan->where('puskesmas_id', $puskesmasId);
+                    });
+                })
                 ->count();
 
             // Ambil pemeriksaan terbaru berdasarkan ID untuk setiap ibu.

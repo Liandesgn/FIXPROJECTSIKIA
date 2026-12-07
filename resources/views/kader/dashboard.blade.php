@@ -21,7 +21,7 @@
             ?? (is_string($wk?->kelurahan) ? $wk->kelurahan : null)
             ?? $wk?->nama_wilayah;
 
-        $subjudul = $namaKelurahan ? 'Kelurahan ' . $namaKelurahan : 'Wilayah belum ditetapkan';
+        $subjudul = $namaKelurahan ?  $namaKelurahan : 'Wilayah belum ditetapkan';
 
         $cards = [
             [

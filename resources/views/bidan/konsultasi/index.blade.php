@@ -139,7 +139,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const item = document.querySelectorAll('.item-konsultasi');
     const hasilKosong = document.getElementById('hasil-kosong');
 
-    let filterAktif = 'semua';
+    let filterAktif = sessionStorage.getItem('filterKonsultasiBidan') || 'semua';
 
     function tampilkanKonsultasi() {
         const keyword = pencarian.value.toLowerCase().trim();
@@ -157,14 +157,15 @@ document.addEventListener('DOMContentLoaded', function () {
             if (tampil) jumlah++;
         });
 
-        hasilKosong.classList.toggle('hidden', jumlah > 0);
-    }
+                hasilKosong.classList.toggle('hidden', jumlah > 0);
+            }
 
-    pencarian.addEventListener('input', tampilkanKonsultasi);
+            pencarian.addEventListener('input', tampilkanKonsultasi);
 
-    tombolFilter.forEach(function (tombol) {
-        tombol.addEventListener('click', function () {
-            filterAktif = tombol.dataset.filter;
+            tombolFilter.forEach(function (tombol) {
+                tombol.addEventListener('click', function () {
+                    filterAktif = tombol.dataset.filter;
+        sessionStorage.setItem('filterKonsultasiBidan', filterAktif);
 
             tombolFilter.forEach(function (itemTombol) {
                 itemTombol.classList.remove(
@@ -175,6 +176,18 @@ document.addEventListener('DOMContentLoaded', function () {
                     'bg-gray-100',
                     'text-gray-600'
                 );
+                // Pulihkan filter terakhir ketika halaman dibuka kembali.
+                tombolFilter.forEach(function (tombol) {
+                    tombol.classList.remove('bg-[#C9517E]', 'text-white');
+                    tombol.classList.add('bg-gray-100', 'text-gray-600');
+
+                    if (tombol.dataset.filter === filterAktif) {
+                        tombol.classList.remove('bg-gray-100', 'text-gray-600');
+                        tombol.classList.add('bg-[#C9517E]', 'text-white');
+                    }
+                });
+
+                tampilkanKonsultasi();
             });
 
             tombol.classList.remove('bg-gray-100', 'text-gray-600');
