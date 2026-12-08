@@ -124,6 +124,22 @@
                         {{ $isi }}
                     </p>
 
+                    @if (
+                            ($data['jenis'] ?? null) === 'pesan_konsultasi'
+                            && !empty($data['url'])
+                        )
+                            <a href="{{ $data['url'] }}"
+                            class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[#C9517E] hover:text-[#542D3D]">
+                                Buka percakapan
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2"
+                                    aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M7 17 17 7M7 7h10v10"/>
+                                </svg>
+                            </a>
+                        @endif
+
                     @if (!empty($data['catatan']) && $kategori === 'pemeriksaan')
                         <p class="mt-1 text-xs font-medium text-slate-600">
                             Catatan: {{ $data['catatan'] }}

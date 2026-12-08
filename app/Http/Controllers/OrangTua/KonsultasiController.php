@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\OrangTua;
 
+use App\Notifications\SikiaNotification;
 use App\Http\Controllers\Controller;
 use App\Models\Bidan;
 use App\Models\Ibu;
@@ -274,16 +275,14 @@ public function kirim(Request $request)
 
     $ibu = $this->ibuLogin();
 
-    DB::transaction(function () use ($ibu, $validated) {
+    $konsultasi = DB::transaction(function () use ($ibu, $validated) {
         $this->arsipkanSesiLewatTengahMalam($ibu);
 
-        // Cari konsultasi milik Ibu.
         $konsultasi = Konsultasi::query()
             ->where('id_ibu', $ibu->id)
             ->lockForUpdate()
             ->first();
 
-        // Jika belum ada, tentukan Bidan dan buat konsultasi.
         if (! $konsultasi) {
             $bidan = $this->bidanWilayahIbu($ibu);
 
@@ -293,20 +292,17 @@ public function kirim(Request $request)
             ]);
         }
 
-        // Gunakan sesi aktif jika tersedia.
         $sesi = $konsultasi->sesi()
             ->where('status', 'aktif')
             ->latest('id')
             ->first();
 
-        // Jika belum ada sesi aktif, buat sesi baru.
         if (! $sesi) {
             $sesi = $konsultasi->sesi()->create([
                 'status' => 'aktif',
             ]);
         }
 
-        // Simpan pesan manual dari Ibu.
         $konsultasi->pesan()->create([
             'id_sesi' => $sesi->id,
             'pengirim' => 'ibu',
@@ -314,13 +310,33 @@ public function kirim(Request $request)
             'jenis' => 'manual',
         ]);
 
-        // Kirim pesan informasi jika di luar jam layanan.
+        // Pesan otomatis tetap berjalan seperti sebelumnya.
+        // Pesan otomatis tidak mengirim notifikasi konsultasi.
         $this->kirimPesanOtomatis($konsultasi, $sesi);
 
         $konsultasi->touch();
+
+        return $konsultasi;
     });
 
-    // Jika permintaan berasal dari AJAX, kembalikan JSON.
+    // Kirim notifikasi hanya kepada Bidan yang ditugaskan
+    // pada konsultasi tersebut.
+    $konsultasi->loadMissing('bidan.user');
+
+    $userBidan = $konsultasi->bidan?->user;
+
+    if ($userBidan) {
+        $userBidan->notify(new SikiaNotification(
+            'pesan_konsultasi',
+            'Pesan Konsultasi Baru',
+            'Ibu mengirim pesan konsultasi baru.',
+            [
+                'id_konsultasi' => $konsultasi->id,
+                'url' => route('bidan.konsultasi.show', $konsultasi->id),
+            ]
+        ));
+    }
+
     if ($request->expectsJson()) {
         return response()->json([
             'success' => true,
@@ -328,12 +344,8 @@ public function kirim(Request $request)
         ]);
     }
 
-    // Tetap mendukung pengiriman biasa tanpa AJAX.
-    return redirect()
-        ->route('ibu.konsultasi.index')
-        ->with('success', 'Pesan berhasil dikirim.');
+return redirect()->route('ibu.konsultasi.index');
 }
-
 
     /**
      * Menampilkan daftar sesi konsultasi yang sudah selesai.

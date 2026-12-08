@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Bidan;
 
+use App\Notifications\SikiaNotification;
 use App\Http\Controllers\Controller;
 use App\Models\Konsultasi;
 use App\Models\PesanKonsultasi;
@@ -336,23 +337,20 @@ public function balas(Request $request, Konsultasi $konsultasi)
         'isi.required' => 'Pesan balasan tidak boleh kosong.',
     ]);
 
-    DB::transaction(function () use ($konsultasi, $validated) {
+    $konsultasi = DB::transaction(function () use ($konsultasi, $validated) {
         $this->arsipkanSesiLewatTengahMalam($konsultasi->id);
 
-        // Gunakan sesi aktif jika masih ada.
         $sesi = $konsultasi->sesi()
             ->where('status', 'aktif')
             ->latest('id')
             ->first();
 
-        // Jika tidak ada sesi aktif, buat sesi baru.
         if (! $sesi) {
             $sesi = $konsultasi->sesi()->create([
                 'status' => 'aktif',
             ]);
         }
 
-        // Simpan balasan manual Bidan.
         $konsultasi->pesan()->create([
             'id_sesi' => $sesi->id,
             'pengirim' => 'bidan',
@@ -360,19 +358,34 @@ public function balas(Request $request, Konsultasi $konsultasi)
             'jenis' => 'manual',
         ]);
 
-        // Tanggal sesi adalah tanggal balasan manual pertama.
         $sesi->tanggal_sesi ??= today();
-
         $sesi->dibalas_at = now();
         $sesi->status = 'aktif';
         $sesi->selesai_at = null;
         $sesi->save();
 
-        // Perbarui waktu konsultasi agar daftar ikut terurut.
         $konsultasi->touch();
+
+        return $konsultasi;
     });
 
-    // Respons untuk pengiriman melalui AJAX.
+    // Kirim notifikasi kepada Ibu pemilik konsultasi.
+    $konsultasi->loadMissing('ibu.user');
+
+    $userIbu = $konsultasi->ibu?->user;
+
+    if ($userIbu) {
+        $userIbu->notify(new SikiaNotification(
+            'pesan_konsultasi',
+            'Balasan Konsultasi dari Bidan',
+            'Bidan mengirim balasan baru pada konsultasi Anda.',
+            [
+                'id_konsultasi' => $konsultasi->id,
+                'url' => route('ibu.konsultasi.index'),
+            ]
+        ));
+    }
+
     if ($request->expectsJson()) {
         return response()->json([
             'success' => true,
@@ -380,7 +393,6 @@ public function balas(Request $request, Konsultasi $konsultasi)
         ]);
     }
 
-    // Tetap mendukung pengiriman biasa tanpa popup sukses.
     return redirect()
         ->route('bidan.konsultasi.show', $konsultasi->id);
 }

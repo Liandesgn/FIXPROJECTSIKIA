@@ -71,15 +71,16 @@
         $sistol  = $ambil($p, ['sistol', 'sistolik']);
         $diastol = $ambil($p, ['diastol', 'diastolik']);
 
-        return [
-            'tanggal' => $p->tgl_pemeriksaan,
-            'usia'    => $ambil($p, ['usia_kehamilan', 'usia_kehamilan_minggu']),
-            'bb'      => $ambil($p, ['berat_badan', 'bb']),
-            'td'      => $ambil($p, ['tekanan_darah'])
-                         ?? (($sistol !== null && $diastol !== null) ? $sistol.'/'.$diastol : null),
-            'status'  => $p->status_kesehatan,
-        ];
-    })->sortByDesc('tanggal')->values();
+    return [
+        'tanggal' => $p->tgl_pemeriksaan,
+        'waktu'   => $p->created_at,
+        'usia'    => $ambil($p, ['usia_kehamilan', 'usia_kehamilan_minggu']),
+        'bb'      => $ambil($p, ['berat_badan', 'bb']),
+        'td'      => $ambil($p, ['tekanan_darah'])
+                    ?? (($sistol !== null && $diastol !== null) ? $sistol.'/'.$diastol : null),
+        'status'  => $p->status_kesehatan,
+    ];
+        })->sortByDesc('tanggal')->values();
 
     $perHalaman = 10;
 
@@ -122,14 +123,15 @@
             $y = $r['status'] === 'normal' ? 150 : 60;
         }
 
-        $titik[] = [
-            'x'       => round($x, 1),
-            'y'       => round($y, 1),
-            'bb'      => $r['bb'],
-            'usia'    => $r['usia'],
-            'tanggal' => $r['tanggal'],
-            'status'  => $r['status'],
-        ];
+    $titik[] = [
+        'x'       => round($x, 1),
+        'y'       => round($y, 1),
+        'bb'      => $r['bb'],
+        'usia'    => $r['usia'],
+        'tanggal' => $r['tanggal'],
+        'waktu'   => $r['waktu'],
+        'status'  => $r['status'],
+    ];
     }
 
     // Gaya bersama
@@ -376,7 +378,7 @@
             <div class="p-5">
                 @if ($jumlahGrafik > 0)
                     <div class="w-full overflow-x-auto">
-                        <svg viewBox="0 0 600 222" class="w-full min-w-[480px]" role="img"
+                        <svg viewBox="0 0 600 250" class="w-full min-w-[480px]" role="img"
                              aria-label="Grafik perkembangan kehamilan">
 
                             @if ($adaBB)
@@ -406,24 +408,40 @@
 
                             {{-- Titik, nilai, dan usia kehamilan --}}
                             @foreach ($titik as $i => $p)
-                                <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="6"
-                                        fill="{{ $warnaStatus($p['status']) }}" stroke="white" stroke-width="2">
-                                    <title>{{ $formatTanggal($p['tanggal']) }}{{ $p['bb'] !== null ? ' · '.$p['bb'].' kg' : '' }} · {{ $labelStatus($p['status']) }}</title>
-                                </circle>
+                            <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="6"
+                                    fill="{{ $warnaStatus($p['status']) }}"
+                                    stroke="white" stroke-width="2">
+                                <title>
+                                    {{ $p['tanggal'] ? \Carbon\Carbon::parse($p['tanggal'])->format('d/m/Y') : '-' }}
+                                    {{ $p['waktu'] ? \Carbon\Carbon::parse($p['waktu'])->format('H:i') : '-' }}
+                                    | {{ $p['bb'] !== null ? $p['bb'].' kg' : '-' }}
+                                    | {{ $labelStatus($p['status']) }}
+                                </title>
+                            </circle>
 
                                 @if ($adaBB && $jumlahGrafik <= 8)
                                     <text x="{{ $p['x'] }}" y="{{ $p['y'] - 12 }}" font-size="11" font-weight="700"
                                           text-anchor="middle" fill="#542D3D">{{ $p['bb'] }}</text>
                                 @endif
 
-                                @if ($jumlahGrafik <= 8 || $i % 2 === 0)
-                                    <text x="{{ $p['x'] }}" y="192" font-size="10" text-anchor="middle" fill="#64748B">
-                                        {{ $p['usia'] !== null ? $p['usia'].' mgg' : ($p['tanggal'] ? \Carbon\Carbon::parse($p['tanggal'])->format('d/m') : '') }}
-                                    </text>
-                                @endif
-                            @endforeach
+                            @if ($jumlahGrafik <= 8 || $i % 2 === 0)
+                                {{-- Tanggal pencatatan --}}
+                                <text x="{{ $p['x'] }}" y="190"
+                                    text-anchor="middle"
+                                    font-size="9"
+                                    fill="#64748b">
+                                    {{ $p['tanggal'] ? \Carbon\Carbon::parse($p['tanggal'])->format('d/m/Y') : '-' }}
+                                </text>
 
-                            <text x="{{ ($xKiri + $xKanan) / 2 }}" y="214" font-size="11" text-anchor="middle" fill="#64748B">usia kehamilan (minggu)</text>
+                                {{-- Usia kehamilan --}}
+                                <text x="{{ $p['x'] }}" y="214"
+                                    text-anchor="middle"
+                                    font-size="9"
+                                    fill="#542D3D">
+                                    {{ $p['usia'] !== null ? $p['usia'].' mgg' : '' }}
+                                </text>
+                            @endif
+                            @endforeach
                         </svg>
                     </div>
 
