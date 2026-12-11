@@ -184,15 +184,42 @@ class AdminController extends Controller
             ->with('success', 'Admin Puskesmas berhasil diperbarui.');
     }
 
-    public function destroy(AdminProfile $admin): RedirectResponse
-    {
-        DB::transaction(function () use ($admin) {
-            $admin->user->tokens()->delete();
-            $admin->user->delete();
-        });
+    
+public function destroy(AdminProfile $admin): RedirectResponse
+{
+    $puskesmas = $admin->puskesmas;
 
+    // Periksa apakah Admin masih memiliki keterkaitan data wilayah.
+    $masihDigunakan =
+        $admin->wilayahKerja()->exists()
+        || (
+            $puskesmas && (
+                $puskesmas->kelurahanDesa()->exists()
+                || $puskesmas->wilayahKerja()->exists()
+            )
+        );
+
+    if ($masihDigunakan) {
         return redirect()
             ->route('superadmin.admins.index')
-            ->with('success', 'Admin Puskesmas berhasil dihapus.');
+            ->with(
+                'error',
+                'Admin tidak dapat dihapus karena Puskesmas yang dikelolanya masih memiliki keterkaitan data wilayah.'
+            );
     }
+
+    DB::transaction(function () use ($admin) {
+        $user = $admin->user;
+
+        if ($user) {
+            $user->tokens()->delete();
+            $user->delete();
+        }
+    });
+
+    return redirect()
+        ->route('superadmin.admins.index')
+        ->with('success', 'Admin Puskesmas berhasil dihapus.');
+}
+
 }

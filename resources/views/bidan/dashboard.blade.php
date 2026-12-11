@@ -7,13 +7,21 @@
     $user = auth()->user();
     $wk = $user->bidan?->wilayahKerja;
 
-    $wilayahLabel = $wk
-        ? (trim(
-            ($wk->kelurahan ? 'Desa ' . $wk->kelurahan : '') .
-            ($wk->kecamatan ? '. ' . $wk->kecamatan : ''),
-            ', '
-        ) ?: $wk->nama_wilayah)
-        : null;
+   $namaKelurahan = trim((string) ($wk?->kelurahan ?? ''));
+$namaKelurahan = preg_replace('/^(Desa\s*)+/i', '', $namaKelurahan);
+
+$namaWilayah = trim((string) ($wk?->nama_wilayah ?? ''));
+$namaWilayah = preg_replace('/^(Desa\s*)+/i', '', $namaWilayah);
+
+$wilayahLabel = $wk
+    ? collect([
+        $wk->kelurahanDesa?->nama_kelurahan_desa,
+        $wk->rw?->nomor_rw
+            ? 'RW ' . $wk->rw->nomor_rw
+            : null,
+        $wk->masterKecamatan?->nama_kecamatan,
+    ])->filter()->implode(' ')
+    : null;
 
     $cards = [
         [

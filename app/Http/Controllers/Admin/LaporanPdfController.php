@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Models\Rw;
+
 use App\Http\Controllers\Controller;
 use App\Enums\StatusKehamilanEnum;
 use App\Models\Anak;
@@ -11,6 +11,7 @@ use App\Models\KegiatanPosyandu;
 use App\Models\PemeriksaanIbu;
 use App\Models\PemeriksaanPosyandu;
 use App\Models\Puskesmas;
+use App\Models\Rw;
 use App\Models\WilayahKerja;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -20,7 +21,7 @@ class LaporanPdfController extends Controller
 {
     public function download(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'tab' => [
                 'required',
                 'in:rekap-kesehatan,kegiatan-posyandu,data-risiko,rekap-pemeriksaan',
@@ -30,108 +31,184 @@ class LaporanPdfController extends Controller
             'rw_id' => ['nullable', 'integer'],
         ]);
 
+        $tab = $validated['tab'];
+        $periode = $validated['periode'] ?? null;
+
+        if ($periode) {
+            $mulai = Carbon::createFromFormat('!Y-m', $periode)
+                ->startOfMonth();
+
+            $akhir = $mulai->copy()->endOfMonth();
+        } else {
+            $mulai = Carbon::parse('1900-01-01')->startOfDay();
+            $akhir = Carbon::parse('9999-12-31')->endOfDay();
+        }
+
         $user = $request->user();
         $isBidan = $user->hasRole('bidan');
 
+        $puskesmasId = null;
+
         /*
         |--------------------------------------------------------------------------
-        | Menentukan cakupan data berdasarkan role
+        | MENENTUKAN CAKUPAN DATA BERDASARKAN ROLE
         |--------------------------------------------------------------------------
         | Admin : seluruh wilayah kerja di Puskesmas miliknya.
-        | Bidan : hanya wilayah kerja miliknya.
+        | Bidan : hanya wilayah kerja dan RW di desa wilayah kerjanya.
         */
 
-if ($isBidan) {
-    $user->loadMissing('bidan.wilayahKerja.kelurahanDesa');
+        if ($isBidan) {
+            $user->loadMissing('bidan.wilayahKerja.kelurahanDesa');
 
-    $bidan = $user->bidan;
-    $wilayahKerjaBidan = $bidan?->wilayahKerja;
+            $bidan = $user->bidan;
+            $wilayahKerjaBidan = $bidan?->wilayahKerja;
 
-    abort_unless(
-        $wilayahKerjaBidan && $wilayahKerjaBidan->kelurahan_desa_id,
-        403,
-        'Akun Bidan belum memiliki wilayah kerja yang lengkap.'
-    );
+            abort_unless(
+                $wilayahKerjaBidan && $wilayahKerjaBidan->kelurahan_desa_id,
+                403,
+                'Akun Bidan belum memiliki wilayah kerja yang lengkap.'
+            );
 
-    $wilayahIdBidan = $bidan->wilayah_kerja_id;
-    $kelurahanDesaId = $wilayahKerjaBidan->kelurahan_desa_id;
+            $wilayahIdBidan = $bidan->wilayah_kerja_id;
+            $kelurahanDesaId = $wilayahKerjaBidan->kelurahan_desa_id;
 
-    $daftarRw = Rw::query()
-        ->where('kelurahan_desa_id', $kelurahanDesaId)
-        ->orderBy('nomor_rw')
-        ->get();
+            $daftarRw = Rw::query()
+                ->where('kelurahan_desa_id', $kelurahanDesaId)
+                ->orderBy('nomor_rw')
+                ->get();
 
-    $rwTerpilih = $request->filled('rw_id')
-        ? (int) $request->input('rw_id')
-        : null;
+            $rwTerpilih = $request->filled('rw_id')
+                ? (int) $request->input('rw_id')
+                : null;
 
-    if ($rwTerpilih !== null) {
-        abort_unless(
-            $daftarRw->contains('id', $rwTerpilih),
-            404,
-            'Posyandu yang dipilih bukan bagian dari desa Anda.'
-        );
-    }
+            if ($rwTerpilih !== null) {
+                abort_unless(
+                    $daftarRw->contains('id', $rwTerpilih),
+                    404,
+                    'Posyandu yang dipilih bukan bagian dari desa Anda.'
+                );
+            }
 
-    $rwIds = $rwTerpilih !== null
-        ? [$rwTerpilih]
-        : $daftarRw->pluck('id')->all();
+            $rwIds = $rwTerpilih !== null
+                ? [$rwTerpilih]
+                : $daftarRw->pluck('id')->all();
 
-    $wilayahIds = collect([$wilayahIdBidan]);
-    $wilayahTerpilih = $wilayahIdBidan;
+            $wilayahIds = collect([$wilayahIdBidan]);
+            $wilayahTerpilih = $wilayahIdBidan;
 
-    $namaDesa = $wilayahKerjaBidan->kelurahanDesa?->nama_kelurahan_desa
-        ?? $wilayahKerjaBidan->nama_wilayah;
+            $namaDesa = $wilayahKerjaBidan->kelurahanDesa?->nama_kelurahan_desa
+                ?? $wilayahKerjaBidan->nama_wilayah;
 
-    $namaWilayah = ($rwTerpilih !== null
-        ? 'Posyandu RW ' . $daftarRw->firstWhere('id', $rwTerpilih)->nomor_rw
-        : 'Semua Posyandu') . ' — ' . $namaDesa;
+            $namaWilayah = ($rwTerpilih !== null
+                ? 'Posyandu RW ' . $daftarRw->firstWhere('id', $rwTerpilih)->nomor_rw
+                : 'Semua Posyandu') . ' — ' . $namaDesa;
 
-} else {
-    $user->loadMissing('admin');
+        } else {
+            $user->loadMissing('admin');
 
-    $puskesmasId = $user->admin?->puskesmas_id;
+            $puskesmasId = $user->admin?->puskesmas_id;
 
-    abort_unless(
-        $puskesmasId,
-        403,
-        'Akun Admin belum terhubung dengan Puskesmas.'
-    );
+            abort_unless(
+                $puskesmasId,
+                403,
+                'Akun Admin belum terhubung dengan Puskesmas.'
+            );
 
-    $wilayahIds = WilayahKerja::query()
-        ->where('puskesmas_id', $puskesmasId)
-        ->pluck('id');
+            $wilayahIds = WilayahKerja::query()
+                ->where('puskesmas_id', $puskesmasId)
+                ->pluck('id');
 
-    abort_if(
-        $wilayahIds->isEmpty(),
-        403,
-        'Puskesmas ini belum memiliki data wilayah kerja.'
-    );
+            abort_if(
+                $wilayahIds->isEmpty(),
+                403,
+                'Puskesmas ini belum memiliki data wilayah kerja.'
+            );
 
-    $wilayahTerpilih = $request->input('wilayah_id');
+            $wilayahTerpilih = $request->input('wilayah_id');
 
-    if ($wilayahTerpilih) {
-        abort_unless(
-            $wilayahIds->contains((int) $wilayahTerpilih),
-            403,
-            'Wilayah yang dipilih bukan bagian dari Puskesmas Anda.'
-        );
+            if ($wilayahTerpilih) {
+                abort_unless(
+                    $wilayahIds->contains((int) $wilayahTerpilih),
+                    403,
+                    'Wilayah yang dipilih bukan bagian dari Puskesmas Anda.'
+                );
 
-        $wilayahIds = collect([(int) $wilayahTerpilih]);
-    }
+                $wilayahIds = collect([(int) $wilayahTerpilih]);
+            }
 
-    $rwIds = [];
+            $rwIds = [];
+            $rwTerpilih = null;
 
-    if ($wilayahTerpilih) {
-        $namaWilayah = WilayahKerja::whereIn('id', $wilayahIds)
-            ->value('nama_wilayah') ?? 'Wilayah Kerja';
+            if ($wilayahTerpilih) {
+                $namaWilayah = WilayahKerja::whereIn('id', $wilayahIds)
+                    ->value('nama_wilayah') ?? 'Wilayah Kerja';
+            } else {
+                $namaWilayah = Puskesmas::where('id', $puskesmasId)
+                    ->value('nama_puskesmas') ?? 'Puskesmas';
+            }
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | FILTER IBU DAN KEGIATAN
+        |--------------------------------------------------------------------------
+        | Diletakkan di luar kondisi tab agar dapat digunakan oleh
+        | TAB Data Risiko dan TAB Rekap Pemeriksaan.
+        */
+
+        $filterIbu = function ($query) use (
+            $isBidan,
+            $wilayahIds,
+            $rwIds
+        ) {
+            if ($isBidan) {
+                $query->whereHas('rt', function ($rtQuery) use ($rwIds) {
+                    $rtQuery->whereIn('rw_id', $rwIds);
+                });
+            } else {
+                $query->whereIn('wilayah_kerja_id', $wilayahIds);
+            }
+        };
+
+      $filterKegiatan = function ($query) use (
+    $isBidan,
+    $wilayahIds,
+    $rwIds,
+    $mulai,
+    $akhir,
+    $puskesmasId
+) {
+    if ($isBidan) {
+        $query->whereIn('rw_id', $rwIds);
     } else {
-        $namaWilayah = Puskesmas::where(
-            'id',
-            $puskesmasId
-        )->value('nama_puskesmas') ?? 'Puskesmas';
+        $query->where(function ($scope) use ($wilayahIds, $puskesmasId) {
+            $scope->whereIn('id_wilayah', $wilayahIds);
+
+            if ($puskesmasId) {
+                $scope->orWhereHas(
+                    'rw.kelurahanDesa',
+                    function ($kelurahan) use ($puskesmasId) {
+                        $kelurahan->where(
+                            'puskesmas_id',
+                            $puskesmasId
+                        );
+                    }
+                );
+            }
+        });
     }
-}
+
+    $query->whereBetween('tanggal', [
+        $mulai->toDateString(),
+        $akhir->toDateString(),
+    ]);
+};
+
+        /*
+        |--------------------------------------------------------------------------
+        | JUDUL DAN DATA AWAL
+        |--------------------------------------------------------------------------
+        */
 
         $judul = match ($tab) {
             'rekap-kesehatan' => 'Rekap Kesehatan',
@@ -154,7 +231,7 @@ if ($isBidan) {
                 ->whereIn('id', $wilayahIds)
                 ->orderBy('nama_wilayah')
                 ->get()
-                ->map(function ($wilayah) use ($mulai, $akhir) {
+                ->map(function ($wilayah) use ($mulai, $akhir, $isBidan, $rwIds) {
                     $ibuHamil = Ibu::query()
                         ->where('wilayah_kerja_id', $wilayah->id)
                         ->where(
@@ -177,22 +254,33 @@ if ($isBidan) {
                             $mulai->toDateString(),
                             $akhir->toDateString(),
                         ])
-                        ->whereHas('ibu', function ($query) use ($wilayah) {
+                        ->whereHas('ibu', function ($query) use ($wilayah, $isBidan, $rwIds) {
                             $query->where(
                                 'wilayah_kerja_id',
                                 $wilayah->id
                             );
+
+                            if ($isBidan) {
+                                $query->whereHas('rt', function ($rtQuery) use ($rwIds) {
+                                    $rtQuery->whereIn('rw_id', $rwIds);
+                                });
+                            }
                         })
                         ->distinct()
                         ->count('ibu_id');
 
                     $anakDiperiksa = PemeriksaanPosyandu::query()
-                        ->whereHas('kegiatan', function ($query) use ($mulai, $akhir, $wilayah) {
-                            $query->where('id_wilayah', $wilayah->id)
-                                ->whereBetween('tanggal', [
-                                    $mulai->toDateString(),
-                                    $akhir->toDateString(),
-                                ]);
+                        ->whereHas('kegiatan', function ($query) use ($mulai, $akhir, $wilayah, $isBidan, $rwIds) {
+                            if ($isBidan) {
+                                $query->whereIn('rw_id', $rwIds);
+                            } else {
+                                $query->where('id_wilayah', $wilayah->id);
+                            }
+
+                            $query->whereBetween('tanggal', [
+                                $mulai->toDateString(),
+                                $akhir->toDateString(),
+                            ]);
                         })
                         ->distinct()
                         ->count('anak_id');
@@ -206,11 +294,17 @@ if ($isBidan) {
                             'status_kesehatan',
                             PemeriksaanIbu::PERLU_PERHATIAN
                         )
-                        ->whereHas('ibu', function ($query) use ($wilayah) {
+                        ->whereHas('ibu', function ($query) use ($wilayah, $isBidan, $rwIds) {
                             $query->where(
                                 'wilayah_kerja_id',
                                 $wilayah->id
                             );
+
+                            if ($isBidan) {
+                                $query->whereHas('rt', function ($rtQuery) use ($rwIds) {
+                                    $rtQuery->whereIn('rw_id', $rwIds);
+                                });
+                            }
                         })
                         ->distinct()
                         ->count('ibu_id');
@@ -220,12 +314,17 @@ if ($isBidan) {
                             'tingkat_risiko',
                             PemeriksaanPosyandu::RISIKO_TINGGI
                         )
-                        ->whereHas('kegiatan', function ($query) use ($mulai, $akhir, $wilayah) {
-                            $query->where('id_wilayah', $wilayah->id)
-                                ->whereBetween('tanggal', [
-                                    $mulai->toDateString(),
-                                    $akhir->toDateString(),
-                                ]);
+                        ->whereHas('kegiatan', function ($query) use ($mulai, $akhir, $wilayah, $isBidan, $rwIds) {
+                            if ($isBidan) {
+                                $query->whereIn('rw_id', $rwIds);
+                            } else {
+                                $query->where('id_wilayah', $wilayah->id);
+                            }
+
+                            $query->whereBetween('tanggal', [
+                                $mulai->toDateString(),
+                                $akhir->toDateString(),
+                            ]);
                         })
                         ->distinct()
                         ->count('anak_id');
@@ -270,14 +369,13 @@ if ($isBidan) {
         */
 
         if ($tab === 'kegiatan-posyandu') {
-            $data = KegiatanPosyandu::query()
-                ->with('wilayah')
-                ->withCount('pemeriksaan')
-                ->whereIn('id_wilayah', $wilayahIds)
-                ->whereBetween('tanggal', [
-                    $mulai->toDateString(),
-                    $akhir->toDateString(),
-                ])
+            $query = KegiatanPosyandu::query()
+                ->with(['wilayah', 'rw.kelurahanDesa'])
+                ->withCount('pemeriksaan');
+
+            $query->where($filterKegiatan);
+
+            $data = $query
                 ->orderBy('tanggal')
                 ->get();
         }
@@ -301,7 +399,7 @@ if ($isBidan) {
                     $mulai->toDateString(),
                     $akhir->toDateString(),
                 ])
-->whereHas('ibu', $filterIbu)
+                ->whereHas('ibu', $filterIbu)
                 ->get();
 
             foreach ($ibu as $item) {
@@ -319,8 +417,8 @@ if ($isBidan) {
             $anak = PemeriksaanPosyandu::query()
                 ->with(['anak.ibu.wilayahKerja', 'kegiatan'])
                 ->terakhirPerAnak()
-->whereHas('kegiatan', $filterKegiatan)
-->whereHas('anak.ibu', $filterIbu)
+                ->whereHas('kegiatan', $filterKegiatan)
+                ->whereHas('anak.ibu', $filterIbu)
                 ->where(function ($query) {
                     $query->where(
                         'tingkat_risiko',
@@ -370,28 +468,23 @@ if ($isBidan) {
         */
 
         if ($tab === 'rekap-pemeriksaan') {
+            // Jumlah pemeriksaan ibu.
             $ibu = PemeriksaanIbu::query()
                 ->whereBetween('tgl_pemeriksaan', [
                     $mulai->toDateString(),
                     $akhir->toDateString(),
                 ])
-                ->whereHas('ibu', function ($query) use ($wilayahIds) {
-                    $query->whereIn('wilayah_kerja_id', $wilayahIds);
-                })
+                ->whereHas('ibu', $filterIbu)
                 ->count();
 
+            // Jumlah pemeriksaan anak.
             $anak = PemeriksaanPosyandu::query()
-                ->whereHas('kegiatan', function ($query) use ($mulai, $akhir, $wilayahIds) {
-                    $query->whereIn('id_wilayah', $wilayahIds)
-                        ->whereBetween('tanggal', [
-                            $mulai->toDateString(),
-                            $akhir->toDateString(),
-                        ]);
-                })
+                ->whereHas('kegiatan', $filterKegiatan)
                 ->count();
 
+            // Jumlah kegiatan Posyandu.
             $kegiatan = KegiatanPosyandu::query()
-->where($filterKegiatan)
+                ->where($filterKegiatan)
                 ->count();
 
             $data->push((object) [
@@ -405,7 +498,7 @@ if ($isBidan) {
 
         /*
         |--------------------------------------------------------------------------
-        | Periksa apakah laporan memiliki data
+        | PERIKSA APAKAH LAPORAN MEMILIKI DATA
         |--------------------------------------------------------------------------
         */
 
@@ -435,12 +528,10 @@ if ($isBidan) {
 
             return redirect()
                 ->route($routePrefix . '.laporan.index', [
-[
-    'tab' => $tab,
-    'periode' => $periode,
-    'wilayah_id' => $wilayahTerpilih,
-    'rw_id' => $isBidan ? $rwTerpilih : null,
-]
+                    'tab' => $tab,
+                    'periode' => $periode,
+                    'wilayah_id' => $wilayahTerpilih,
+                    'rw_id' => $isBidan ? $rwTerpilih : null,
                 ])
                 ->with(
                     'error',
@@ -450,7 +541,7 @@ if ($isBidan) {
 
         /*
         |--------------------------------------------------------------------------
-        | Generate PDF
+        | GENERATE PDF
         |--------------------------------------------------------------------------
         */
 

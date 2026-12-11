@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\OrangTua;
 
-use App\Notifications\SikiaNotification;
 use App\Http\Controllers\Controller;
 use App\Models\Bidan;
 use App\Models\Ibu;
@@ -197,10 +196,6 @@ public function index()
 /**
  * Mengambil pesan baru milik Ibu yang sedang login.
  */
-
-/**
- * Mengambil pesan baru hanya dari sesi aktif milik Ibu yang sedang login.
- */
 public function pesanTerbaru(Request $request)
 {
     $ibu = $this->ibuLogin();
@@ -208,9 +203,6 @@ public function pesanTerbaru(Request $request)
     $validated = $request->validate([
         'after_id' => ['nullable', 'integer', 'min:0'],
     ]);
-
-    // Arsipkan sesi sebelumnya jika sudah melewati tengah malam.
-    $this->arsipkanSesiLewatTengahMalam($ibu);
 
     $konsultasi = Konsultasi::query()
         ->where('id_ibu', $ibu->id)
@@ -222,20 +214,7 @@ public function pesanTerbaru(Request $request)
         ]);
     }
 
-    // Ambil hanya sesi yang masih aktif.
-    $sesiAktif = $konsultasi->sesi()
-        ->where('status', 'aktif')
-        ->latest('id')
-        ->first();
-
-    if (! $sesiAktif) {
-        return response()->json([
-            'pesan' => [],
-        ]);
-    }
-
-    // Ambil pesan baru dari sesi aktif saja.
-    $pesan = $sesiAktif->pesan()
+    $pesan = $konsultasi->pesan()
         ->where('id', '>', $validated['after_id'] ?? 0)
         ->orderBy('id')
         ->get()
@@ -253,7 +232,6 @@ public function pesanTerbaru(Request $request)
         'pesan' => $pesan,
     ]);
 }
-
 
 
     /**
@@ -275,14 +253,16 @@ public function kirim(Request $request)
 
     $ibu = $this->ibuLogin();
 
-    $konsultasi = DB::transaction(function () use ($ibu, $validated) {
+    DB::transaction(function () use ($ibu, $validated) {
         $this->arsipkanSesiLewatTengahMalam($ibu);
 
+        // Cari konsultasi milik Ibu.
         $konsultasi = Konsultasi::query()
             ->where('id_ibu', $ibu->id)
             ->lockForUpdate()
             ->first();
 
+        // Jika belum ada, tentukan Bidan dan buat konsultasi.
         if (! $konsultasi) {
             $bidan = $this->bidanWilayahIbu($ibu);
 
@@ -292,17 +272,20 @@ public function kirim(Request $request)
             ]);
         }
 
+        // Gunakan sesi aktif jika tersedia.
         $sesi = $konsultasi->sesi()
             ->where('status', 'aktif')
             ->latest('id')
             ->first();
 
+        // Jika belum ada sesi aktif, buat sesi baru.
         if (! $sesi) {
             $sesi = $konsultasi->sesi()->create([
                 'status' => 'aktif',
             ]);
         }
 
+        // Simpan pesan manual dari Ibu.
         $konsultasi->pesan()->create([
             'id_sesi' => $sesi->id,
             'pengirim' => 'ibu',
@@ -310,33 +293,13 @@ public function kirim(Request $request)
             'jenis' => 'manual',
         ]);
 
-        // Pesan otomatis tetap berjalan seperti sebelumnya.
-        // Pesan otomatis tidak mengirim notifikasi konsultasi.
+        // Kirim pesan informasi jika di luar jam layanan.
         $this->kirimPesanOtomatis($konsultasi, $sesi);
 
         $konsultasi->touch();
-
-        return $konsultasi;
     });
 
-    // Kirim notifikasi hanya kepada Bidan yang ditugaskan
-    // pada konsultasi tersebut.
-    $konsultasi->loadMissing('bidan.user');
-
-    $userBidan = $konsultasi->bidan?->user;
-
-    if ($userBidan) {
-        $userBidan->notify(new SikiaNotification(
-            'pesan_konsultasi',
-            'Pesan Konsultasi Baru',
-            'Ibu mengirim pesan konsultasi baru.',
-            [
-                'id_konsultasi' => $konsultasi->id,
-                'url' => route('bidan.konsultasi.show', $konsultasi->id),
-            ]
-        ));
-    }
-
+    // Jika permintaan berasal dari AJAX, kembalikan JSON.
     if ($request->expectsJson()) {
         return response()->json([
             'success' => true,
@@ -344,81 +307,79 @@ public function kirim(Request $request)
         ]);
     }
 
-return redirect()->route('ibu.konsultasi.index');
+    // Tetap mendukung pengiriman biasa tanpa AJAX.
+    return redirect()
+        ->route('ibu.konsultasi.index')
+        ->with('success', 'Pesan berhasil dikirim.');
 }
+
 
     /**
      * Menampilkan daftar sesi konsultasi yang sudah selesai.
      */
-   
-public function riwayat(Konsultasi $konsultasi)
-{
-    $ibu = $this->ibuLogin();
+    public function riwayat()
+    {
+        $ibu = $this->ibuLogin();
 
-    $this->arsipkanSesiLewatTengahMalam($ibu);
+        $this->arsipkanSesiLewatTengahMalam($ibu);
 
-    // Pastikan konsultasi tersebut milik Ibu yang sedang login.
-    abort_if($konsultasi->id_ibu != $ibu->id, 404);
+        $konsultasi = Konsultasi::query()
+            ->where('id_ibu', $ibu->id)
+            ->with('bidan.user')
+            ->first();
 
-    $konsultasi->load('bidan.user');
+        $riwayat = $konsultasi
+            ? $konsultasi->sesi()
+                ->where('status', 'selesai')
+                ->with([
+                    'pesan' => function ($query) {
+                        $query->latest('id')->limit(1);
+                    },
+                ])
+                ->orderByDesc('tanggal_sesi')
+                ->get()
+            : collect();
 
-    $riwayat = $konsultasi->sesi()
-        ->where('status', 'selesai')
-        ->with([
-            'pesan' => function ($query) {
-                $query->latest('id')->limit(1);
-            },
-        ])
-        ->orderByDesc('tanggal_sesi')
-        ->get();
+        $bidan = $konsultasi?->bidan;
 
-    $bidan = $konsultasi->bidan;
-
-    return view('orang-tua.konsultasi.riwayat', compact(
-        'ibu',
-        'bidan',
-        'konsultasi',
-        'riwayat'
-    ));
-}
-
+        return view('orang-tua.konsultasi.riwayat', compact(
+            'ibu',
+            'bidan',
+            'riwayat'
+        ));
+    }
 
     /**
      * Membuka satu sesi riwayat milik Ibu.
      * Halaman ini hanya untuk membaca pesan.
      */
-  
-public function showRiwayat(Konsultasi $konsultasi, SesiKonsultasi $sesi)
-{
-    $ibu = $this->ibuLogin();
+    public function showRiwayat(SesiKonsultasi $sesi)
+    {
+        $ibu = $this->ibuLogin();
 
-    $this->arsipkanSesiLewatTengahMalam($ibu);
+        $this->arsipkanSesiLewatTengahMalam($ibu);
 
-    // Pastikan konsultasi milik Ibu yang sedang login.
-    abort_if($konsultasi->id_ibu != $ibu->id, 404);
+        $sesi = SesiKonsultasi::query()
+            ->whereKey($sesi->id)
+            ->where('status', 'selesai')
+            ->whereHas('konsultasi', function ($query) use ($ibu) {
+                $query->where('id_ibu', $ibu->id);
+            })
+            ->with([
+                'konsultasi.bidan.user',
+                'pesan' => function ($query) {
+                    $query->orderBy('id');
+                },
+            ])
+            ->firstOrFail();
 
-    // Pastikan sesi termasuk konsultasi tersebut dan sudah selesai.
-    $sesi = SesiKonsultasi::query()
-        ->whereKey($sesi->id)
-        ->where('id_konsultasi', $konsultasi->id)
-        ->where('status', 'selesai')
-        ->with([
-            'konsultasi.bidan.user',
-            'pesan' => function ($query) {
-                $query->orderBy('id');
-            },
-        ])
-        ->firstOrFail();
+        $bidan = $sesi->konsultasi->bidan;
 
-    $bidan = $sesi->konsultasi->bidan;
-
-    return view('orang-tua.konsultasi.show-riwayat', compact(
-        'ibu',
-        'bidan',
-        'konsultasi',
-        'sesi'
-    ));
-}
-
+        return view('orang-tua.konsultasi.show-riwayat', compact(
+            'ibu',
+            'bidan',
+            'sesi'
+        ));
+    }
 }
 

@@ -64,22 +64,6 @@
         && $pemeriksaan->z_score_tbu !== null
         && $pemeriksaan->status_stunting !== null;
 
-    $median  = $pemeriksaan?->median_tbu;
-    $sdMinus = $pemeriksaan?->sd_minus_1_tbu;
-    $sdPlus  = $pemeriksaan?->sd_plus_1_tbu;
-    $zScore  = $pemeriksaan?->z_score_tbu;
-
-    $rumus = null;
-
-    if ($statusTersedia && $tinggi !== null && $median !== null) {
-        if ((float) $tinggi < (float) $median && $sdMinus !== null) {
-            $rumus = '(' . $formatAngka($tinggi) . ' - ' . $formatAngka($median) . ') / ('
-                . $formatAngka($median) . ' - ' . $formatAngka($sdMinus) . ') = ' . $formatAngka($zScore, 2);
-        } elseif ((float) $tinggi >= (float) $median && $sdPlus !== null) {
-            $rumus = '(' . $formatAngka($tinggi) . ' - ' . $formatAngka($median) . ') / ('
-                . $formatAngka($sdPlus) . ' - ' . $formatAngka($median) . ') = ' . $formatAngka($zScore, 2);
-        }
-    }
 
     $saran = match ($pemeriksaan?->status_stunting) {
         'sangat_pendek' => 'Segera konsultasikan hasil pertumbuhan anak dengan bidan atau tenaga kesehatan untuk mendapatkan pemeriksaan dan tindak lanjut.',
@@ -91,8 +75,6 @@
     $baris = [
         'Pemeriksaan terakhir' => $formatTanggal($tanggal),
         'Umur / TB' => ($pemeriksaan?->umur_bulan ?? '-') . ' bulan / ' . $formatAngka($tinggi) . ' cm',
-        'Median / -1 SD (tabel standar)' => $formatAngka($median) . ' / ' . $formatAngka($sdMinus) . ' cm',
-        'Rumus Z-score' => $rumus ?? 'Data rumus belum lengkap.',
         'Saran' => $saran,
     ];
 

@@ -715,34 +715,22 @@ Route::put(
             ->name('riwayat.show');
     });
 
-// Modul 5 - Kelola Edukasi
+
+// Modul 5 - Edukasi Kesehatan Ibu
 Route::prefix('edukasi')
     ->name('edukasi.')
+    ->controller(OrangTuaEdukasiController::class)
     ->group(function () {
 
-        Route::get('/', [EdukasiController::class, 'index'])
-            ->middleware('can:edukasi.view')
+        Route::get('/', 'index')
             ->name('index');
 
-        Route::get('/create', [EdukasiController::class, 'create'])
-            ->middleware('can:edukasi.create')
-            ->name('create');
+        Route::get('/{id}/download', 'download')
+            ->name('download');
 
-        Route::post('/', [EdukasiController::class, 'store'])
-            ->middleware('can:edukasi.create')
-            ->name('store');
-
-        Route::get('/{edukasi}/edit', [EdukasiController::class, 'edit'])
-            ->middleware('can:edukasi.update')
-            ->name('edit');
-
-        Route::put('/{edukasi}', [EdukasiController::class, 'update'])
-            ->middleware('can:edukasi.update')
-            ->name('update');
-
-        Route::delete('/{edukasi}', [EdukasiController::class, 'destroy'])
-            ->middleware('can:edukasi.delete')
-            ->name('destroy');
+        Route::get('/{id}', 'show')
+            ->name('show');
     });
+
         });
 });
