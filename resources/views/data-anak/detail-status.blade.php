@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Detail Status Gizi')
@@ -98,6 +97,13 @@
 
     $kembaliDiAtas = ($base ?? 'admin') !== 'ibu';
 
+    // Konteks asal (khusus Bidan): dari fitur Posyandu atau dari Data Anak
+    $dariPosyandu = ($base ?? 'admin') === 'bidan' && request('dari') === 'posyandu';
+
+    $remahRoti = $dariPosyandu ? 'Posyandu Anak' : 'Data Anak';
+
+    $urlKembali = route($base . '.data-anak.show', $anak) . ($dariPosyandu ? '?dari=posyandu' : '');
+
     $btnKembali = 'inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30';
 @endphp
 
@@ -110,19 +116,19 @@
                 Detail Status Gizi
             </h1>
             <p class="mt-1 text-sm font-medium text-slate-600">
-                Data Anak / Detail / Detail Status
+                {{ $remahRoti }} / Detail / Detail Status
             </p>
         </div>
 
         @if ($kembaliDiAtas)
-            <a href="{{ route($base . '.data-anak.show', $anak) }}" class="{{ $btnKembali }}">
+            <a href="{{ $urlKembali }}" class="{{ $btnKembali }}">
                 Kembali
             </a>
         @endif
     </div>
 
     {{-- Satu form detail status anak --}}
-    <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none">
 
         {{-- Header form --}}
         <div class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-4">
@@ -206,7 +212,7 @@
     {{-- Tombol kembali untuk Ibu --}}
     @unless ($kembaliDiAtas)
         <div class="flex justify-end pb-3">
-            <a href="{{ route($base . '.data-anak.show', $anak) }}" class="{{ $btnKembali }}">
+            <a href="{{ $urlKembali }}" class="{{ $btnKembali }}">
                 Kembali
             </a>
         </div>

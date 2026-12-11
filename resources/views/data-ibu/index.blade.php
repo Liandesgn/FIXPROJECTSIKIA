@@ -92,7 +92,8 @@
     // Tombol Detail: kader hanya tampil bila routenya tersedia
     $linkDetail = function ($ibu) use ($base) {
         if ($base === 'bidan') {
-            return route('bidan.pemeriksaan-ibu.show', $ibu->id);
+            // ?dari=data-ibu: halaman detail tetap berada di konteks Data Ibu
+            return route('bidan.pemeriksaan-ibu.show', $ibu->id) . '?dari=data-ibu';
         }
 
         return Route::has($base . '.data-ibu.show')

@@ -319,23 +319,25 @@ public function kirim(Request $request)
         return $konsultasi;
     });
 
-    // Kirim notifikasi hanya kepada Bidan yang ditugaskan
-    // pada konsultasi tersebut.
-    $konsultasi->loadMissing('bidan.user');
+   // Kirim notifikasi hanya kepada Bidan yang ditugaskan
+// pada konsultasi tersebut.
+$konsultasi->loadMissing('ibu.user', 'bidan.user');
 
-    $userBidan = $konsultasi->bidan?->user;
+$userBidan = $konsultasi->bidan?->user;
 
-    if ($userBidan) {
-        $userBidan->notify(new SikiaNotification(
-            'pesan_konsultasi',
-            'Pesan Konsultasi Baru',
-            'Ibu mengirim pesan konsultasi baru.',
-            [
-                'id_konsultasi' => $konsultasi->id,
-                'url' => route('bidan.konsultasi.show', $konsultasi->id),
-            ]
-        ));
-    }
+$namaIbu = $konsultasi->ibu?->user?->name ?? 'Ibu';
+
+if ($userBidan) {
+    $userBidan->notify(new SikiaNotification(
+        'pesan_konsultasi',
+        'Pesan Konsultasi Baru',
+        $namaIbu . ' mengirim pesan konsultasi baru.',
+        [
+            'id_konsultasi' => $konsultasi->id,
+            'url' => route('bidan.konsultasi.show', $konsultasi->id),
+        ]
+    ));
+}
 
     if ($request->expectsJson()) {
         return response()->json([
@@ -421,4 +423,3 @@ public function showRiwayat(Konsultasi $konsultasi, SesiKonsultasi $sesi)
 }
 
 }
-

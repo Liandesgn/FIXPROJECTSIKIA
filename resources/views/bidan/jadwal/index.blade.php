@@ -4,549 +4,269 @@
 
 @section('content')
 @php
-    $kartu = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none';
+    // Jadwal terbaru di atas, yang lama di bawah
+    $urutkan = fn ($daftar) => collect($daftar ?? [])
+        ->sortByDesc(fn ($j) => ($j->tanggal ? \Carbon\Carbon::parse($j->tanggal)->format('Y-m-d') : '') . ' ' . ($j->waktu ?? ''))
+        ->values();
 
-    $band = 'rounded-2xl border border-[#F1D5E0] bg-[#FCE7F0] p-3 sm:p-4';
+    $jadwalPemeriksaan = $urutkan($jadwalPemeriksaan ?? []);
+    $jadwalPosyandu    = $urutkan($jadwalPosyandu ?? []);
 
-    $cariClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+    // Daftar RW untuk filter: dari controller, atau dari data jadwal bila kosong
+    $opsiRw = collect($daftarRw ?? [])->pluck('nomor_rw')->filter()->unique()->sort()->values();
 
-    $pilihClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+    if ($opsiRw->isEmpty()) {
+        $opsiRw = $jadwalPosyandu
+            ->map(fn ($j) => $j->jadwalPosyandu?->kegiatan?->rw?->nomor_rw)
+            ->filter()->unique()->sort()->values();
+    }
+
+    $formatTanggal = fn ($t) => $t ? \Carbon\Carbon::parse($t)->locale('id')->translatedFormat('l, d/m/Y') : '-';
+    $formatWaktu   = fn ($w) => $w ? \Carbon\Carbon::parse($w)->format('H.i') : '-';
+
+    // Gaya bersama
+    $kartu  = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
+    $kepala = 'border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-4 py-3 sm:px-5 sm:py-3.5';
+    $band   = 'rounded-2xl border border-[#F1D5E0] bg-[#FCE7F0] p-3 sm:p-4';
+    $kontrol = 'min-h-11 w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
 
     $ikonCari = '<svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>';
-
     $ikonKosong = '<svg class="mx-auto mb-3 h-10 w-10 text-[#E99AB7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/></svg>';
 @endphp
 
-<div class="mx-auto w-full max-w-7xl space-y-5">
+<div class="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5">
 
-    {{-- JUDUL --}}
+    {{-- Judul --}}
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
-            Jadwal
-        </h1>
-
-        <p class="mt-1 text-sm font-medium text-slate-700">
+        <h1 class="text-xl font-bold tracking-tight text-[#542D3D] sm:text-2xl lg:text-3xl">Jadwal</h1>
+        <p class="mt-1 text-xs font-medium text-slate-700 sm:text-sm">
             Informasi jadwal pemeriksaan ibu hamil dan kegiatan Posyandu di wilayah kerja Anda.
         </p>
     </div>
 
-    {{-- TAB --}}
-    <div
-        class="flex w-full gap-2 rounded-2xl border border-[#F1D5E0] bg-white p-1.5 shadow-sm sm:w-fit"
-        role="tablist"
-        aria-label="Jenis jadwal"
-    >
-        <button
-            type="button"
-            id="tab-pemeriksaan"
-            role="tab"
-            aria-selected="true"
-            aria-controls="konten-pemeriksaan"
-            onclick="gantiTab('pemeriksaan')"
-            class="flex-1 whitespace-nowrap rounded-xl bg-[#C9517E] px-4 py-2 text-sm font-semibold text-white shadow-sm transition sm:flex-none"
-        >
+    {{-- Tab --}}
+    <div class="flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-[#F1D5E0] bg-white p-1.5 shadow-sm sm:w-fit"
+         role="tablist" aria-label="Jenis jadwal">
+
+        <button type="button" id="tab-pemeriksaan" role="tab" aria-selected="true" data-tab="pemeriksaan"
+                class="min-h-10 flex-1 whitespace-nowrap rounded-xl bg-[#C9517E] px-4 py-2 text-xs font-semibold text-white shadow-sm transition sm:flex-none sm:text-sm">
             Pemeriksaan Ibu Hamil
         </button>
 
-        <button
-            type="button"
-            id="tab-posyandu"
-            role="tab"
-            aria-selected="false"
-            aria-controls="konten-posyandu"
-            onclick="gantiTab('posyandu')"
-            class="flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0] sm:flex-none"
-        >
+        <button type="button" id="tab-posyandu" role="tab" aria-selected="false" data-tab="posyandu"
+                class="min-h-10 flex-1 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0] sm:flex-none sm:text-sm">
             Posyandu
         </button>
     </div>
 
-    {{-- ===================================================== --}}
-    {{-- TAB PEMERIKSAAN IBU HAMIL --}}
-    {{-- ===================================================== --}}
+    {{-- ===================== TAB PEMERIKSAAN IBU HAMIL ===================== --}}
+    <div data-panel="pemeriksaan" role="tabpanel" aria-labelledby="tab-pemeriksaan" class="space-y-4">
 
-    <div
-        id="konten-pemeriksaan"
-        role="tabpanel"
-        aria-labelledby="tab-pemeriksaan"
-        class="space-y-4"
-    >
-
-        {{-- PENCARIAN DAN KALENDER TANGGAL --}}
         <div class="{{ $band }}">
-            <div class="flex flex-col gap-3 sm:flex-row">
-
-                <div class="relative flex-1">
-                    <label for="cari-pemeriksaan" class="sr-only">
-                        Cari pemeriksaan
-                    </label>
-
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div class="relative min-w-0 flex-1">
+                    <label for="cari-pemeriksaan" class="sr-only">Cari pemeriksaan</label>
                     {!! $ikonCari !!}
-
-                    <input
-                        type="text"
-                        id="cari-pemeriksaan"
-                        oninput="filterPemeriksaan()"
-                        autocomplete="off"
-                        placeholder="Cari Pemeriksaan"
-                        class="{{ $cariClass }}"
-                    >
+                    <input type="search" id="cari-pemeriksaan" data-f-cari autocomplete="off"
+                           placeholder="Cari Pemeriksaan" class="{{ $kontrol }} pl-11 font-medium placeholder:text-slate-500">
                 </div>
 
-                <div class="sm:w-48">
-                    <label for="tanggal-pemeriksaan" class="sr-only">
-                        Pilih tanggal pemeriksaan
-                    </label>
-
-                    <input
-                        type="date"
-                        id="tanggal-pemeriksaan"
-                        onchange="filterPemeriksaan()"
-                        class="{{ $pilihClass }}"
-                        title="Pilih tanggal pemeriksaan"
-                    >
+                <div class="sm:w-1/3 lg:w-1/4">
+                    <label for="tanggal-pemeriksaan" class="sr-only">Pilih tanggal pemeriksaan</label>
+                    <input type="date" id="tanggal-pemeriksaan" data-f-tanggal title="Pilih tanggal pemeriksaan" class="{{ $kontrol }}">
                 </div>
-
             </div>
         </div>
 
-        {{-- DAFTAR PEMERIKSAAN --}}
-        <div id="daftar-pemeriksaan" class="space-y-4">
-
-            @foreach ($jadwalPemeriksaan ?? [] as $jadwal)
-
+        <div class="space-y-3 sm:space-y-4">
+            @foreach ($jadwalPemeriksaan as $jadwal)
                 @php
-                    $detail = $jadwal->jadwalPemeriksaan;
-
+                    $detail    = $jadwal->jadwalPemeriksaan;
                     $namaBidan = $detail?->bidan?->user?->name ?? '-';
-
-                    $tanggal = $jadwal->tanggal
-                        ? \Carbon\Carbon::parse($jadwal->tanggal)
-                        : null;
-
-                    $tanggalFormat = $tanggal?->format('Y-m-d') ?? '';
+                    $catatan   = $detail?->catatan ?: '-';
 
                     $baris = [
-                        'Tanggal' => $tanggal
-                            ? $tanggal->translatedFormat('d F Y')
-                            : '-',
-
-                        'Waktu' => $jadwal->waktu
-                            ? \Carbon\Carbon::parse($jadwal->waktu)->format('H:i')
-                            : '-',
-
-                        'Lokasi' => $jadwal->lokasi ?? '-',
-
+                        'Tanggal'         => $formatTanggal($jadwal->tanggal),
+                        'Waktu'           => $formatWaktu($jadwal->waktu),
+                        'Lokasi'          => $jadwal->lokasi ?? '-',
                         'Bidan Pemeriksa' => $namaBidan,
-
-                        'Catatan' => $detail?->catatan ?: '-',
+                        'Catatan'         => $catatan,
                     ];
 
                     $teksCari = strtolower(
-                        ($jadwal->jenis_kegiatan ?? '') . ' '
-                        . ($jadwal->lokasi ?? '') . ' '
-                        . $namaBidan . ' '
-                        . ($detail?->catatan ?? '')
+                        ($jadwal->jenis_kegiatan ?? '') . ' ' . ($jadwal->lokasi ?? '') . ' ' . $namaBidan . ' ' . ($detail?->catatan ?? '')
                     );
                 @endphp
 
-                <div
-                    class="item-jadwal-pemeriksaan {{ $kartu }}"
-                    data-cari="{{ $teksCari }}"
-                    data-tanggal="{{ $tanggalFormat }}"
-                >
-
-                    <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-3.5">
-                        <h3 class="text-base font-bold text-[#542D3D]">
+                <article data-item
+                         data-cari="{{ $teksCari }}"
+                         data-tanggal="{{ $jadwal->tanggal ? \Carbon\Carbon::parse($jadwal->tanggal)->format('Y-m-d') : '' }}"
+                         class="{{ $kartu }}">
+                    <header class="{{ $kepala }}">
+                        <h3 class="text-sm font-bold text-[#542D3D] sm:text-base">
                             {{ $jadwal->jenis_kegiatan ?? 'Pemeriksaan Ibu Hamil' }}
                         </h3>
-                    </div>
+                    </header>
 
-                    <dl class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
-
+                    <dl class="divide-y divide-[#F7E6ED] px-4 sm:px-5">
                         @foreach ($baris as $label => $nilai)
-
-                            <div class="min-w-0 {{ $label === 'Catatan' ? 'sm:col-span-2' : '' }}">
-
-                                <dt class="text-xs font-semibold text-slate-600">
-                                    {{ $label }}
-                                </dt>
-
-                                <dd class="mt-1 break-words text-sm font-bold text-[#542D3D]">
-                                    {{ $nilai }}
-                                </dd>
-
+                            <div class="flex flex-col gap-0.5 py-2.5 text-sm sm:flex-row sm:gap-4 sm:py-3">
+                                <dt class="shrink-0 font-semibold text-slate-600 sm:w-2/5">{{ $label }}</dt>
+                                <dd class="min-w-0 break-words font-semibold text-[#542D3D] sm:w-3/5">{{ $nilai }}</dd>
                             </div>
-
                         @endforeach
-
                     </dl>
-                </div>
-
+                </article>
             @endforeach
 
-            {{-- KOSONG PEMERIKSAAN --}}
-            <div
-                id="kosong-pemeriksaan"
-                class="{{ $kartu }} px-4 py-12 text-center"
-                style="{{ ($jadwalPemeriksaan ?? collect())->isEmpty() ? '' : 'display: none;' }}"
-            >
+            <div data-kosong class="{{ $kartu }} px-4 py-10 text-center sm:py-12 {{ $jadwalPemeriksaan->isEmpty() ? '' : 'hidden' }}">
                 {!! $ikonKosong !!}
-
-                <p class="font-bold text-[#542D3D]">
-                    Belum ada jadwal pemeriksaan ibu hamil atau jadwal tidak ditemukan.
-                </p>
+                <p class="font-bold text-[#542D3D]">Belum ada jadwal pemeriksaan ibu hamil atau jadwal tidak ditemukan.</p>
             </div>
-
         </div>
     </div>
 
-    {{-- ===================================================== --}}
-    {{-- TAB POSYANDU --}}
-    {{-- ===================================================== --}}
+    {{-- ===================== TAB POSYANDU ===================== --}}
+    <div data-panel="posyandu" role="tabpanel" aria-labelledby="tab-posyandu" class="hidden space-y-4">
 
-    <div
-        id="konten-posyandu"
-        role="tabpanel"
-        aria-labelledby="tab-posyandu"
-        class="hidden space-y-4"
-    >
-
-        {{-- PENCARIAN, FILTER RW, DAN KALENDER TANGGAL --}}
         <div class="{{ $band }}">
-            <div class="flex flex-col gap-3 sm:flex-row">
-
-                {{-- PENCARIAN --}}
-                <div class="relative flex-1">
-                    <label for="cari-posyandu" class="sr-only">
-                        Cari Posyandu
-                    </label>
-
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div class="relative min-w-0 flex-1">
+                    <label for="cari-posyandu" class="sr-only">Cari Posyandu</label>
                     {!! $ikonCari !!}
-
-                    <input
-                        type="text"
-                        id="cari-posyandu"
-                        oninput="filterPosyandu()"
-                        autocomplete="off"
-                        placeholder="Cari Posyandu"
-                        class="{{ $cariClass }}"
-                    >
+                    <input type="search" id="cari-posyandu" data-f-cari autocomplete="off"
+                           placeholder="Cari Posyandu" class="{{ $kontrol }} pl-11 font-medium placeholder:text-slate-500">
                 </div>
 
-                {{-- FILTER RW --}}
-                <div class="sm:w-40">
-                    <label for="rw-posyandu" class="sr-only">
-                        Filter RW
-                    </label>
-
-                    <select
-                        id="rw-posyandu"
-                        onchange="filterPosyandu()"
-                        class="{{ $pilihClass }}"
-                    >
+                <div class="sm:w-1/4 lg:w-1/6">
+                    <label for="rw-posyandu" class="sr-only">Filter RW</label>
+                    <select id="rw-posyandu" data-f-rw class="{{ $kontrol }}">
                         <option value="">RW</option>
-
-                        @foreach ($daftarRw ?? collect() as $rw)
-                            <option value="{{ $rw->nomor_rw }}">
-                                RW {{ $rw->nomor_rw }}
-                            </option>
+                        @foreach ($opsiRw as $nomorRw)
+                            <option value="{{ $nomorRw }}">RW {{ $nomorRw }}</option>
                         @endforeach
                     </select>
                 </div>
 
-                {{-- KALENDER TANGGAL POSYANDU --}}
-                <div class="sm:w-48">
-                    <label for="tanggal-posyandu" class="sr-only">
-                        Pilih tanggal Posyandu
-                    </label>
-
-                    <input
-                        type="date"
-                        id="tanggal-posyandu"
-                        onchange="filterPosyandu()"
-                        class="{{ $pilihClass }}"
-                        title="Pilih tanggal Posyandu"
-                    >
+                <div class="sm:w-1/3 lg:w-1/4">
+                    <label for="tanggal-posyandu" class="sr-only">Pilih tanggal Posyandu</label>
+                    <input type="date" id="tanggal-posyandu" data-f-tanggal title="Pilih tanggal Posyandu" class="{{ $kontrol }}">
                 </div>
-
             </div>
         </div>
 
-        {{-- DAFTAR JADWAL POSYANDU --}}
-        <div id="daftar-posyandu" class="space-y-4">
-
-            @foreach ($jadwalPosyandu ?? [] as $jadwal)
-
+        <div class="space-y-3 sm:space-y-4">
+            @foreach ($jadwalPosyandu as $jadwal)
                 @php
-                    $detail = $jadwal->jadwalPosyandu;
-
-                    $kegiatan = $detail?->kegiatan;
-
-                    $rw = $kegiatan?->rw;
-
+                    $detail    = $jadwal->jadwalPosyandu;
+                    $rw        = $detail?->kegiatan?->rw;
                     $namaKader = $detail?->kader?->user?->name ?? '-';
-
                     $namaBidan = $detail?->bidan?->user?->name ?? '-';
 
-                    $tanggal = $jadwal->tanggal
-                        ? \Carbon\Carbon::parse($jadwal->tanggal)
-                        : null;
-
-                    $tanggalFormat = $tanggal?->format('Y-m-d') ?? '';
-
                     $baris = [
-                        'Tanggal' => $tanggal
-                            ? $tanggal->translatedFormat('d F Y')
-                            : '-',
-
-                        'Waktu' => $jadwal->waktu
-                            ? \Carbon\Carbon::parse($jadwal->waktu)->format('H:i')
-                            : '-',
-
-                        'Lokasi' => $jadwal->lokasi ?? '-',
-
-                        'Kader' => $namaKader,
-
-                        'Bidan' => $namaBidan,
-
-                        'RW' => $rw?->nomor_rw
-                            ? 'RW ' . $rw->nomor_rw
-                            : '-',
+                        'Tanggal'         => $formatTanggal($jadwal->tanggal),
+                        'Waktu'           => $formatWaktu($jadwal->waktu),
+                        'Lokasi'          => $jadwal->lokasi ?? '-',
+                        'Kader'           => $namaKader,
+                        'Bidan Pemeriksa' => $namaBidan,
+                        'RW'              => $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : '-',
                     ];
 
                     $teksCari = strtolower(
-                        ($jadwal->jenis_kegiatan ?? '') . ' '
-                        . ($jadwal->lokasi ?? '') . ' '
-                        . $namaKader . ' '
-                        . $namaBidan . ' '
-                        . ($rw?->nomor_rw ?? '')
+                        ($jadwal->jenis_kegiatan ?? '') . ' ' . ($jadwal->lokasi ?? '') . ' ' . $namaKader . ' ' . $namaBidan . ' ' . ($rw?->nomor_rw ?? '')
                     );
                 @endphp
 
-                <div
-                    class="item-jadwal-posyandu {{ $kartu }}"
-                    data-cari="{{ $teksCari }}"
-                    data-rw="{{ $rw?->nomor_rw ?? '' }}"
-                    data-tanggal="{{ $tanggalFormat }}"
-                >
-
-                    {{-- JUDUL KEGIATAN --}}
-                    <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-3.5">
-                        <h3 class="text-base font-bold text-[#542D3D]">
+                <article data-item
+                         data-cari="{{ $teksCari }}"
+                         data-rw="{{ $rw?->nomor_rw ?? '' }}"
+                         data-tanggal="{{ $jadwal->tanggal ? \Carbon\Carbon::parse($jadwal->tanggal)->format('Y-m-d') : '' }}"
+                         class="{{ $kartu }}">
+                    <header class="{{ $kepala }}">
+                        <h3 class="text-sm font-bold text-[#542D3D] sm:text-base">
                             {{ $jadwal->jenis_kegiatan ?? 'Kegiatan Posyandu' }}
                         </h3>
-                    </div>
+                    </header>
 
-                    {{-- DETAIL KEGIATAN --}}
-                    <dl class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
-
+                    <dl class="divide-y divide-[#F7E6ED] px-4 sm:px-5">
                         @foreach ($baris as $label => $nilai)
-
-                            <div class="min-w-0">
-
-                                <dt class="text-xs font-semibold text-slate-600">
-                                    {{ $label }}
-                                </dt>
-
-                                <dd class="mt-1 break-words text-sm font-bold text-[#542D3D]">
-                                    {{ $nilai }}
-                                </dd>
-
+                            <div class="flex flex-col gap-0.5 py-2.5 text-sm sm:flex-row sm:gap-4 sm:py-3">
+                                <dt class="shrink-0 font-semibold text-slate-600 sm:w-2/5">{{ $label }}</dt>
+                                <dd class="min-w-0 break-words font-semibold text-[#542D3D] sm:w-3/5">{{ $nilai }}</dd>
                             </div>
-
                         @endforeach
-
                     </dl>
-                </div>
-
+                </article>
             @endforeach
 
-            {{-- KOSONG POSYANDU --}}
-            <div
-                id="kosong-posyandu"
-                class="{{ $kartu }} px-4 py-12 text-center"
-                style="{{ ($jadwalPosyandu ?? collect())->isEmpty() ? '' : 'display: none;' }}"
-            >
+            <div data-kosong class="{{ $kartu }} px-4 py-10 text-center sm:py-12 {{ $jadwalPosyandu->isEmpty() ? '' : 'hidden' }}">
                 {!! $ikonKosong !!}
-
-                <p class="font-bold text-[#542D3D]">
-                    Belum ada jadwal Posyandu atau jadwal tidak ditemukan.
-                </p>
+                <p class="font-bold text-[#542D3D]">Belum ada jadwal Posyandu atau jadwal tidak ditemukan.</p>
             </div>
-
         </div>
     </div>
 
 </div>
-
-{{-- ========================================================= --}}
-{{-- JAVASCRIPT --}}
-{{-- ========================================================= --}}
-
-<script>
-    /*
-    |--------------------------------------------------------------------------
-    | TAB PEMERIKSAAN DAN POSYANDU
-    |--------------------------------------------------------------------------
-    */
-
-    const kelasTabAktif = [
-        'bg-[#C9517E]',
-        'text-white',
-        'shadow-sm'
-    ];
-
-    const kelasTabNonaktif = [
-        'text-[#542D3D]',
-        'hover:bg-[#FCE7F0]'
-    ];
-
-    function aturTabJadwal(tombol, aktif) {
-        kelasTabAktif.forEach(function (kelas) {
-            tombol.classList.toggle(kelas, aktif);
-        });
-
-        kelasTabNonaktif.forEach(function (kelas) {
-            tombol.classList.toggle(kelas, !aktif);
-        });
-
-        tombol.setAttribute('aria-selected', String(aktif));
-    }
-
-    function gantiTab(tab) {
-        document.getElementById('konten-pemeriksaan')
-            .classList.toggle('hidden', tab !== 'pemeriksaan');
-
-        document.getElementById('konten-posyandu')
-            .classList.toggle('hidden', tab !== 'posyandu');
-
-        aturTabJadwal(
-            document.getElementById('tab-pemeriksaan'),
-            tab === 'pemeriksaan'
-        );
-
-        aturTabJadwal(
-            document.getElementById('tab-posyandu'),
-            tab === 'posyandu'
-        );
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | FILTER PEMERIKSAAN IBU HAMIL
-    |--------------------------------------------------------------------------
-    */
-
-    function filterPemeriksaan() {
-        const input = document.getElementById('cari-pemeriksaan');
-
-        const filterTanggal = document.getElementById('tanggal-pemeriksaan');
-
-        const kataKunci = input.value.toLowerCase().trim();
-
-        const tanggalDipilih = filterTanggal.value;
-
-        const daftar = document.querySelectorAll(
-            '.item-jadwal-pemeriksaan'
-        );
-
-        let jumlahTampil = 0;
-
-        daftar.forEach(item => {
-            const teks = item.dataset.cari || '';
-
-            const tanggal = item.dataset.tanggal || '';
-
-            const cocokCari = teks.includes(kataKunci);
-
-            const cocokTanggal =
-                !tanggalDipilih || tanggal === tanggalDipilih;
-
-            const tampil = cocokCari && cocokTanggal;
-
-            item.classList.toggle('hidden', !tampil);
-
-            if (tampil) {
-                jumlahTampil++;
-            }
-        });
-
-        const kosong = document.getElementById('kosong-pemeriksaan');
-
-        if (kosong) {
-            kosong.style.display = jumlahTampil === 0 ? '' : 'none';
-        }
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | FILTER POSYANDU
-    |--------------------------------------------------------------------------
-    */
-
-    function filterPosyandu() {
-        const input = document.getElementById('cari-posyandu');
-
-        const filterRw = document.getElementById('rw-posyandu');
-
-        const filterTanggal = document.getElementById('tanggal-posyandu');
-
-        const kataKunci = input.value.toLowerCase().trim();
-
-        const rwDipilih = filterRw.value;
-
-        const tanggalDipilih = filterTanggal.value;
-
-        const daftar = document.querySelectorAll(
-            '.item-jadwal-posyandu'
-        );
-
-        let jumlahTampil = 0;
-
-        daftar.forEach(item => {
-            const teks = item.dataset.cari || '';
-
-            const rw = item.dataset.rw || '';
-
-            const tanggal = item.dataset.tanggal || '';
-
-            const cocokCari = teks.includes(kataKunci);
-
-            const cocokRw = !rwDipilih || rw === rwDipilih;
-
-            const cocokTanggal =
-                !tanggalDipilih || tanggal === tanggalDipilih;
-
-            const tampil = cocokCari && cocokRw && cocokTanggal;
-
-            item.classList.toggle('hidden', !tampil);
-
-            if (tampil) {
-                jumlahTampil++;
-            }
-        });
-
-        const kosong = document.getElementById('kosong-posyandu');
-
-        if (kosong) {
-            kosong.style.display = jumlahTampil === 0 ? '' : 'none';
-        }
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | INISIALISASI HALAMAN
-    |--------------------------------------------------------------------------
-    */
-
-    document.addEventListener('DOMContentLoaded', function () {
-        gantiTab('pemeriksaan');
-
-        filterPemeriksaan();
-
-        filterPosyandu();
-    });
-</script>
-
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    var tabs = document.querySelectorAll('[data-tab]');
+    var panels = document.querySelectorAll('[data-panel]');
+
+    function gantiTab(nama) {
+        tabs.forEach(function (t) {
+            var aktif = t.dataset.tab === nama;
+
+            t.classList.toggle('bg-[#C9517E]', aktif);
+            t.classList.toggle('text-white', aktif);
+            t.classList.toggle('shadow-sm', aktif);
+            t.classList.toggle('text-[#542D3D]', !aktif);
+            t.classList.toggle('hover:bg-[#FCE7F0]', !aktif);
+            t.setAttribute('aria-selected', String(aktif));
+        });
+
+        panels.forEach(function (p) {
+            p.classList.toggle('hidden', p.dataset.panel !== nama);
+        });
+    }
+
+    function terapkan(panel) {
+        var cari = panel.querySelector('[data-f-cari]');
+        var rwEl = panel.querySelector('[data-f-rw]');
+        var tglEl = panel.querySelector('[data-f-tanggal]');
+
+        var kata = cari ? cari.value.toLowerCase().trim() : '';
+        var rw = rwEl ? rwEl.value : '';
+        var tgl = tglEl ? tglEl.value : '';
+        var tampil = 0;
+
+        panel.querySelectorAll('[data-item]').forEach(function (el) {
+            var cocok = (el.dataset.cari || '').indexOf(kata) !== -1
+                && (!rw || el.dataset.rw === rw)
+                && (!tgl || el.dataset.tanggal === tgl);
+
+            el.classList.toggle('hidden', !cocok);
+            if (cocok) tampil++;
+        });
+
+        var kosong = panel.querySelector('[data-kosong]');
+        if (kosong) kosong.classList.toggle('hidden', tampil > 0);
+    }
+
+    tabs.forEach(function (t) {
+        t.addEventListener('click', function () { gantiTab(t.dataset.tab); });
+    });
+
+    panels.forEach(function (panel) {
+        panel.addEventListener('input', function () { terapkan(panel); });
+        panel.addEventListener('change', function () { terapkan(panel); });
+        terapkan(panel);
+    });
+
+    gantiTab('pemeriksaan');
+});
+</script>
+@endpush

@@ -80,23 +80,37 @@ class DashboardController extends Controller
                 ->distinct()
                 ->count('ibu_id');
 
-            // Jumlah seluruh kegiatan Posyandu di wilayah Bidan.
-            $stats['kegiatan_posyandu'] = KegiatanPosyandu::query()
-                ->where('id_wilayah', $wilayahId)
-                ->count();
+        // Jumlah seluruh kegiatan Posyandu di semua RW desa tempat Bidan bertugas.
+        $stats['kegiatan_posyandu'] = KegiatanPosyandu::query()
+            ->whereHas('rw', function ($query) use ($wilayah) {
+                $query->where(
+                    'kelurahan_desa_id',
+                    $wilayah->kelurahan_desa_id
+                );
+            })
+            ->whereBetween('tanggal', [
+                now()->startOfMonth()->toDateString(),
+                now()->endOfMonth()->toDateString(),
+            ])
+            ->count();
 
-            // Sementara 0 karena fitur konsultasi belum tersedia.
-            $stats['konsultasi_menunggu'] = 0;
+        // Sementara 0 karena fitur konsultasi belum tersedia.
+        $stats['konsultasi_menunggu'] = 0;
 
-            // Jadwal Posyandu terdekat.
-            $jadwalTerdekat = KegiatanPosyandu::query()
-                ->with('wilayah')
-                ->where('id_wilayah', $wilayahId)
-                ->whereDate('tanggal', '>=', today())
-                ->orderBy('tanggal')
-                ->orderBy('waktu')
-                ->limit(5)
-                ->get();
+        // Jadwal Posyandu terdekat di semua RW desa tempat Bidan bertugas.
+        $jadwalTerdekat = KegiatanPosyandu::query()
+            ->with(['wilayah', 'rw.kelurahanDesa'])
+            ->whereHas('rw', function ($query) use ($wilayah) {
+                $query->where(
+                    'kelurahan_desa_id',
+                    $wilayah->kelurahan_desa_id
+                );
+            })
+            ->whereDate('tanggal', '>=', today())
+            ->orderBy('tanggal')
+            ->orderBy('waktu')
+            ->limit(5)
+            ->get();
 
             // Notifikasi hanya untuk ibu dengan risiko tinggi.
             // Mengambil pemeriksaan terakhir setiap ibu agar tidak

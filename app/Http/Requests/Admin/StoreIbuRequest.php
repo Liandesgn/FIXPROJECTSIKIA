@@ -41,10 +41,10 @@ class StoreIbuRequest extends FormRequest
             ],
 
             'password' => [
-                'nullable',
-                'string',
-                'min:8',
-                'max:8',
+            'required',
+            'string',
+            'min:8',
+            'max:8',
             ],
 
             'phone' => [
@@ -106,6 +106,7 @@ class StoreIbuRequest extends FormRequest
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
             'email.unique' => 'Email sudah digunakan akun lain.',
+            'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password harus tepat 8 karakter.',
             'password.max' => 'Password harus tepat 8 karakter.',
             'phone.digits_between' => 'Nomor HP harus terdiri dari 10 sampai 13 digit.',

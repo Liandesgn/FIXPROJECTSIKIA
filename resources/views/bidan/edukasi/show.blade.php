@@ -1,58 +1,52 @@
-
 @extends('layouts.app')
 
 @section('title', 'Edukasi Kesehatan')
 
 @section('content')
-<div class="min-h-screen bg-[#FFF7FA] px-6 py-7 sm:px-8">
+<div class="mx-auto w-full max-w-4xl space-y-5">
 
     {{-- Judul halaman --}}
-    <div class="mb-7">
-        <h1 class="text-2xl font-bold text-[#542D3D]">
-            Edukasi Kesehatan
-        </h1>
-
-        <p class="mt-1 text-xs text-[#946477]">
-            Edukasi Kesehatan
-        </p>
+    <div>
+        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Edukasi Kesehatan</h1>
+        <p class="mt-1 text-sm font-medium text-slate-700">Edukasi Kesehatan</p>
     </div>
 
     {{-- Detail materi --}}
-    <div class="rounded-xl border border-[#F1D5E0] bg-white px-5 py-5 shadow-sm sm:px-6">
+    <article class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
-        {{-- Kategori --}}
-        <div class="mb-4">
-            <span class="inline-block rounded-full border border-[#F1D5E0] bg-[#FCE7F0] px-4 py-1 text-[10px] font-semibold text-[#9D4568]">
-                {{ $edukasi->kategori }}
+        {{-- Kepala: kategori dan judul --}}
+        <header class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-4 sm:px-6">
+            <span class="inline-flex max-w-full rounded-full bg-white px-3 py-1 text-xs font-bold text-[#C9517E] ring-1 ring-[#E99AB7]">
+                <span class="truncate">{{ $edukasi->kategori }}</span>
             </span>
-        </div>
 
-        {{-- Judul materi --}}
-        <h2 class="mb-3 text-base font-bold text-[#542D3D]">
-            {{ $edukasi->judul }}
-        </h2>
+            <h2 class="mt-3 break-words text-lg font-bold leading-snug text-[#542D3D] sm:text-xl">
+                {{ $edukasi->judul }}
+            </h2>
+        </header>
 
         {{-- Isi materi --}}
-        <div class="whitespace-pre-line text-sm leading-relaxed text-[#6F5261]">
+        <div class="whitespace-pre-line break-words px-5 py-5 text-sm leading-relaxed text-slate-700 sm:px-6 sm:text-base sm:leading-7">
             {{ $edukasi->isi }}
         </div>
 
         {{-- Tombol --}}
-        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#F7E6ED] pt-5">
+        <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
 
             <a href="{{ route('bidan.edukasi.index') }}"
-               class="rounded-lg border border-[#E99AB7] bg-white px-4 py-2 text-xs font-semibold text-[#9D4568] transition hover:bg-[#FCE7F0]">
+               class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 sm:w-auto">
                 Kembali
             </a>
 
             @if ($edukasi->file_materi)
                 <a href="{{ route('bidan.edukasi.download', $edukasi->id_materi) }}"
-                   class="rounded-lg bg-[#C9517E] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-2 focus:ring-[#E99AB7] focus:ring-offset-1">
+                   class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
                     Unduh Materi PDF
                 </a>
             @endif
 
         </div>
-    </div>
+    </article>
+
 </div>
 @endsection

@@ -1,155 +1,215 @@
 @php
     $riwayatPemeriksaanIbu = $riwayatPemeriksaanIbu ?? collect();
     $filterPeriode = $filterPeriode ?? false;
+    $base = $base ?? 'bidan';
+
+    // Konteks asal halaman (dipakai agar tombol Detail Status tetap membawa konteks Data Ibu)
+    $dariDataIbu = $dariDataIbu ?? (request('dari') === 'data-ibu');
 
     $formatTanggal = fn ($t) => $t ? \Carbon\Carbon::parse($t)->format('d/m/Y') : '-';
     $angka = fn ($v) => ($v === null || $v === '') ? '-' : number_format((float) $v, 1, ',', '.');
 
-    // Ambil nilai kolom secara aman: kalau kolom tidak ada, hasilnya null (tampil "-")
+    // Mengambil nilai kolom secara aman.
     $ambil = function ($model, array $kolom) {
         $atribut = $model->getAttributes();
+
         foreach ($kolom as $k) {
             if (array_key_exists($k, $atribut) && $atribut[$k] !== null && $atribut[$k] !== '') {
                 return $atribut[$k];
             }
         }
+
         return null;
     };
 
-    // Susun alamat: Kec. A, Desa B, RT 001/RW 01 (memakai kolom lama bila relasi belum ada)
-    $alamatDari = function ($w) {
-        if (! $w) return '-';
-
-        $relasi = function (string $nama) use ($w) {
-            if ($w->relationLoaded($nama)) return $w->getRelation($nama);
-            return method_exists($w, $nama) ? $w->{$nama}()->first() : null;
-        };
-
-        // Satu awalan saja: "Desa X" atau "Kelurahan X"
-        $bersih = fn ($n) => preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim((string) $n));
-
-        $kec  = $relasi('kecamatan');
-        $desa = $relasi('kelurahanDesa');
-        $rw   = $relasi('rw');
-        $rt   = $relasi('rt');
-
-        $kolomKec  = $w->getAttribute('kecamatan');
-        $kolomDesa = $w->getAttribute('kelurahan');
-        $namaKec   = $kec?->nama_kecamatan ?? (is_string($kolomKec) && $kolomKec !== '' ? $kolomKec : null);
-
-        $bagian = [];
-        if ($namaKec) $bagian[] = 'Kec. ' . $namaKec;
-
-        if ($desa?->nama_kelurahan_desa) {
-            $bagian[] = (strtolower((string) $desa->jenis) === 'kelurahan' ? 'Kelurahan ' : 'Desa ') . $bersih($desa->nama_kelurahan_desa);
-        } elseif (is_string($kolomDesa) && $kolomDesa !== '') {
-            $bagian[] = 'Desa ' . $bersih($kolomDesa);
-        }
-
-        $nomor = array_filter([
-            $rt?->nomor_rt ? 'RT ' . $rt->nomor_rt : null,
-            $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : null,
-        ]);
-        if ($nomor) $bagian[] = implode('/', $nomor);
-
-        return $bagian ? implode(', ', $bagian) : ($w->getAttribute('nama_wilayah') ?: '-');
+    $relasi = function ($model, string $nama) {
+        if (! $model) return null;
+        if ($model->relationLoaded($nama)) return $model->getRelation($nama);
+        return method_exists($model, $nama) ? $model->{$nama}()->first() : null;
     };
 
     $warnaStatus = fn ($s) => $s === 'normal' ? '#16a34a' : '#dc2626';
     $labelStatus = fn ($s) => $s === 'normal' ? 'Normal' : 'Perlu Perhatian';
 
+    // Identitas sesuai wireframe
+    $wk   = $ibu->wilayahKerja;
+    $desa = $relasi($wk, 'kelurahanDesa');
+    $rw   = $relasi($wk, 'rw');
+    $rt   = $relasi($wk, 'rt');
+
+    // Satu awalan saja: "Desa X" atau "Kelurahan X"
+    $bersihDesa = fn ($n) => preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim((string) $n));
+
+    $labelDesa = $desa?->nama_kelurahan_desa
+        ? (strtolower((string) $desa->jenis) === 'kelurahan' ? 'Kelurahan ' : 'Desa ') . $bersihDesa($desa->nama_kelurahan_desa)
+        : null;
+
+    $rtRw = collect([
+        $rt?->nomor_rt ? 'RT ' . $rt->nomor_rt : null,
+        $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : null,
+    ])->filter()->implode('/');
+
     $dataIbu = [
-        'NIK'           => $ibu->nik,
-        'Nama'          => $ibu->user?->name,
-        'Tanggal Lahir' => $formatTanggal($ibu->tgl_lahir),
-        'Nomor HP'      => $ibu->user?->phone,
-        'Alamat'        => $alamatDari($ibu->wilayahKerja),
+        'Nama Ibu'       => $ibu->user?->name,
+        'NIK'            => $ibu->nik,
+        'Alamat'         => collect([$ibu->alamat_lengkap ?? null, $rtRw])->filter()->implode(', '),
+        'Kelurahan/Desa' => $labelDesa,
+        'Posyandu'       => $rw?->nomor_rw
+            ? trim('Posyandu RW ' . $rw->nomor_rw . ($labelDesa ? ', ' . $labelDesa : ''))
+            : null,
     ];
 
-    // Riwayat pemeriksaan (terbaru di atas)
+    // Tingkat risiko dan penyebab dari pemeriksaan terakhir.
+    $risikoTerakhir = data_get($pemeriksaanTerakhir ?? null, 'tingkat_risiko');
+
+    $penyebabRisiko = collect(explode(';', (string) data_get($pemeriksaanTerakhir ?? null, 'faktor_risiko', '')))
+        ->map(fn ($f) => trim($f))
+        ->filter()
+        ->implode(', ');
+
+    $warnaRisikoTerakhir = match (strtolower((string) $risikoTerakhir)) {
+        'tinggi' => 'bg-red-100 text-red-700',
+        'sedang' => 'bg-amber-100 text-amber-700',
+        'rendah' => 'bg-green-100 text-green-700',
+        default  => 'bg-slate-100 text-slate-600',
+    };
+
+    // Riwayat pemeriksaan terbaru di atas.
     $riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
-        $sistol  = $ambil($p, ['sistol', 'sistolik']);
-        $diastol = $ambil($p, ['diastol', 'diastolik']);
+        $sistol  = $ambil($p, ['tekanan_sistolik', 'sistol', 'sistolik']);
+        $diastol = $ambil($p, ['tekanan_diastolik', 'diastol', 'diastolik']);
 
-    return [
-        'tanggal' => $p->tgl_pemeriksaan,
-        'waktu'   => $p->created_at,
-        'usia'    => $ambil($p, ['usia_kehamilan', 'usia_kehamilan_minggu']),
-        'bb'      => $ambil($p, ['berat_badan', 'bb']),
-        'td'      => $ambil($p, ['tekanan_darah'])
-                    ?? (($sistol !== null && $diastol !== null) ? $sistol.'/'.$diastol : null),
-        'status'  => $p->status_kesehatan,
-    ];
-        })->sortByDesc('tanggal')->values();
+        $tekananDarah = $ambil($p, ['tekanan_darah']);
+
+        if (! $tekananDarah && $sistol !== null && $diastol !== null) {
+            $tekananDarah = $sistol . '/' . $diastol;
+        }
+
+        $statusPemeriksaan = strtolower(trim((string) $ambil($p, [
+            'status',
+            'status_pemeriksaan',
+        ])));
+
+        $tingkatRisiko = $ambil($p, [
+            'tingkat_risiko',
+            'status_risiko',
+            'risiko_kehamilan',
+        ]);
+
+        // Status untuk kebutuhan grafik.
+        if (in_array($statusPemeriksaan, ['normal', 'perlu_perhatian'], true)) {
+            $statusGrafik = $statusPemeriksaan;
+        } else {
+            $risikoNormal = ['normal', 'rendah', 'risiko rendah'];
+            $statusGrafik = $tingkatRisiko !== null
+                ? (in_array(strtolower(trim((string) $tingkatRisiko)), $risikoNormal, true)
+                    ? 'normal'
+                    : 'perlu_perhatian')
+                : null;
+        }
+
+        return [
+            'tanggal'       => $p->tgl_pemeriksaan,
+            'usia'          => $ambil($p, ['usia_kehamilan', 'usia_kehamilan_minggu']),
+            'bb'            => $ambil($p, ['berat_badan', 'berat_badan_ibu', 'bb']),
+            'tekanan_darah' => $tekananDarah,
+            'proteinuria'   => $ambil($p, ['proteinuria']),
+            'hb'            => $ambil($p, ['hb', 'hemoglobin']),
+            'risiko'        => $tingkatRisiko,
+            'status'        => $statusGrafik,
+        ];
+    })->sortByDesc('tanggal')->values();
 
     $perHalaman = 10;
 
-    // Daftar bulan untuk dropdown "Semua Periode"
+    // Daftar bulan untuk dropdown filter periode.
     $daftarPeriode = $riwayat
         ->map(fn ($r) => $r['tanggal'] ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m') : null)
         ->filter()
         ->unique()
         ->values();
 
-    // ===== Grafik riwayat perkembangan kehamilan =====
+    // Grafik perkembangan kehamilan tetap ditampilkan,
+    // termasuk untuk ibu yang sudah melahirkan.
     $tampilGrafik = true;
-    $adaBB        = $riwayat->contains(fn ($r) => $r['bb'] !== null);
 
-    $dataGrafik = $riwayat->sortBy('tanggal')->values()
+    $dataGrafik = $riwayat
         ->filter(fn ($r) => in_array($r['status'], ['normal', 'perlu_perhatian'], true))
-        ->when($adaBB, fn ($c) => $c->filter(fn ($r) => $r['bb'] !== null))
+        ->when(
+            $riwayat->contains(fn ($r) => $r['bb'] !== null),
+            fn ($c) => $c->filter(fn ($r) => $r['bb'] !== null)
+        )
+        ->sortBy('tanggal')
         ->values()
         ->take(-12)
         ->values();
 
-    $jumlahGrafik = $dataGrafik->count();
-    $xKiri = $adaBB ? 70 : 130;
-    $xKanan = 570; $yAtas = 40; $yBawah = 170;
+    $adaBB = $dataGrafik->isNotEmpty()
+    && $dataGrafik->contains(fn ($r) => $r['bb'] !== null);
 
-    $bbMin = $adaBB && $jumlahGrafik > 0 ? (float) $dataGrafik->min(fn ($r) => (float) $r['bb']) : 0;
-    $bbMax = $adaBB && $jumlahGrafik > 0 ? (float) $dataGrafik->max(fn ($r) => (float) $r['bb']) : 0;
+    $jumlahGrafik = $dataGrafik->count();
+
+    $xKiri = $adaBB ? 70 : 130;
+    $xKanan = 570;
+    $yAtas = 40;
+    $yBawah = 170;
+
+    $bbMin = $adaBB && $jumlahGrafik > 0
+        ? (float) $dataGrafik->min(fn ($r) => (float) $r['bb'])
+        : 0;
+
+    $bbMax = $adaBB && $jumlahGrafik > 0
+        ? (float) $dataGrafik->max(fn ($r) => (float) $r['bb'])
+        : 0;
 
     $titik = [];
+
     foreach ($dataGrafik as $i => $r) {
         $x = $jumlahGrafik > 1
             ? $xKiri + ($i * (($xKanan - $xKiri) / ($jumlahGrafik - 1)))
             : ($xKiri + $xKanan) / 2;
 
-        if ($adaBB) {
+        if ($adaBB && $r['bb'] !== null) {
             $y = $bbMax === $bbMin
                 ? ($yAtas + $yBawah) / 2
-                : $yBawah - ((((float) $r['bb']) - $bbMin) / ($bbMax - $bbMin)) * ($yBawah - $yAtas);
+                : $yBawah - ((((float) $r['bb'] - $bbMin) / ($bbMax - $bbMin)) * ($yBawah - $yAtas));
         } else {
             $y = $r['status'] === 'normal' ? 150 : 60;
         }
 
-    $titik[] = [
-        'x'       => round($x, 1),
-        'y'       => round($y, 1),
-        'bb'      => $r['bb'],
-        'usia'    => $r['usia'],
-        'tanggal' => $r['tanggal'],
-        'waktu'   => $r['waktu'],
-        'status'  => $r['status'],
-    ];
+        $titik[] = [
+            'x'       => round($x, 1),
+            'y'       => round($y, 1),
+            'bb'      => $r['bb'],
+            'usia'    => $r['usia'],
+            'tanggal' => $r['tanggal'],
+            'status'  => $r['status'],
+        ];
     }
 
-    // Gaya bersama
-    $kartu  = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
+    // Gaya komponen (sama dengan halaman detail lain).
+    $kartu = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
+
     $kepala = 'flex flex-wrap items-center justify-between gap-3 border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-3.5';
-    $ikon   = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#C9517E] shadow-sm';
+
+    $ikon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#C9517E] shadow-sm';
 @endphp
 
 <div class="space-y-6">
 
-    {{-- Data Ibu (kiri) dan Status Kehamilan (kanan) --}}
+    {{-- Identitas dan Status Kehamilan --}}
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
 
+        {{-- Identitas --}}
         <div class="{{ $kartu }} lg:col-span-2">
             <div class="{{ $kepala }}">
                 <div class="flex items-center gap-3">
-                    <span class="{{ $ikon }}"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0"/></svg></span>
-                    <h2 class="text-base font-bold text-[#542D3D]">Data Ibu</h2>
+                    <span class="{{ $ikon }}">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0"/>
+                        </svg>
+                    </span>
+                    <h2 class="text-base font-bold text-[#542D3D]">Identitas</h2>
                 </div>
             </div>
 
@@ -163,205 +223,167 @@
             </dl>
         </div>
 
+        {{-- Status Kehamilan --}}
         <div class="{{ $kartu }}">
             <div class="{{ $kepala }}">
                 <div class="flex items-center gap-3">
                     <span class="{{ $ikon }}">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24"
-                             fill="none" stroke="currentColor"
-                             stroke-width="1.8" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                  d="M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11Z"/>
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11Z"/>
                         </svg>
                     </span>
-
-                    <h2 class="text-base font-bold text-[#542D3D]">
-                       {{ $base === 'ibu' ? 'Status Kehamilan & Risiko' : 'Status Kehamilan' }}
-                    </h2>
+                    <h2 class="text-base font-bold text-[#542D3D]">Status Kehamilan</h2>
                 </div>
             </div>
 
-            <div class="p-5">
+            <div class="space-y-4 p-5 text-sm">
+                @if ($ibu->sedangHamil())
+                    <div class="space-y-2.5 text-slate-700">
+                        <p class="flex justify-between gap-3">
+                            <span>Usia kehamilan</span>
+                            <span class="font-semibold text-[#542D3D]">
+                                {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang . ' minggu' : '0 minggu' }}
+                            </span>
+                        </p>
 
-               
-@if ($base === 'ibu')
-    {{-- Status kehamilan untuk role Ibu --}}
-    <div class="mb-4">
-        @include('data-ibu.partials.badge', [
-            'status' => $ibu->status_kehamilan
-        ])
+                        <p class="flex justify-between gap-3">
+                            <span>HPL</span>
+                            <span class="font-semibold text-[#542D3D]">{{ $formatTanggal($ibu->hpl) }}</span>
+                        </p>
+
+                        @if ($risikoTerakhir)
+                            <p class="flex items-center justify-between gap-3">
+                                <span>Tingkat risiko</span>
+                                <span class="inline-flex rounded-full px-3 py-0.5 text-xs font-bold {{ $warnaRisikoTerakhir }}">
+                                    {{ ucfirst($risikoTerakhir) }}
+                                </span>
+                            </p>
+
+                            <p class="flex justify-between gap-3">
+                                <span>Penyebab</span>
+                                <span class="text-right font-semibold text-[#542D3D]">
+                                    {{ $penyebabRisiko !== '' ? $penyebabRisiko : '-' }}
+                                </span>
+                            </p>
+                        @endif
+                    </div>
+
+                    {{-- Tombol di bawah isi kartu: ukuran, warna, dan posisi sama dengan "Lihat Detail Status" pada Data Anak --}}
+                    @if ($base === 'bidan')
+                        <a href="{{ route('bidan.pemeriksaan-ibu.status', $ibu->id) }}{{ $dariDataIbu ? '?dari=data-ibu' : '' }}"
+                           class="inline-flex w-full items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-4 py-2 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
+                            Lihat Detail Status
+                        </a>
+                    @endif
+                @else
+                    <p class="text-sm text-slate-600">
+                        Ibu saat ini sudah melahirkan.
+                    </p>
+                @endif
+            </div>
+        </div>
+
     </div>
 
-    @if ($ibu->sedangHamil())
-        <div class="mb-4 space-y-1 text-sm text-slate-700">
-            <p>
-                Usia kehamilan:
-                <span class="font-semibold text-[#542D3D]">
-                    {{ $ibu->usia_kehamilan_sekarang !== null
-                        ? $ibu->usia_kehamilan_sekarang . ' minggu'
-                        : '0 minggu' }}
-                </span>
-            </p>
 
-            <p>
-                HPL:
-                <span class="font-semibold text-[#542D3D]">
-                    {{ $formatTanggal($ibu->hpl) }}
-                </span>
-            </p>
-        </div>
-    @else
-        <p class="mb-4 text-sm text-slate-600">
-            Ibu saat ini sudah melahirkan.
-        </p>
-    @endif
-
-    <div class="my-4 border-t border-[#F1D5E0]"></div>
-
-    {{-- Status risiko kehamilan --}}
+    {{-- Data Anak: ditampilkan jika ibu sudah memiliki anak --}}
     @php
-        $tingkatRisiko = $pemeriksaanIbuTerakhir?->tingkat_risiko;
-
-        $warnaRisiko = match (strtolower((string) $tingkatRisiko)) {
-            'rendah' => 'bg-green-100 text-green-700',
-            'sedang' => 'bg-yellow-100 text-yellow-700',
-            'tinggi' => 'bg-red-100 text-red-700',
-            default => 'bg-slate-100 text-slate-600',
-        };
+        $daftarAnak = $ibu->anak ?? collect();
     @endphp
 
-    <h3 class="mb-3 text-sm font-bold text-[#542D3D]">
-        Status Risiko Kehamilan
-    </h3>
-
-    <div class="mb-4">
-        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $warnaRisiko }}">
-            {{ $tingkatRisiko ? ucfirst($tingkatRisiko) : 'Belum diperiksa' }}
-        </span>
-    </div>
-
-    <div class="space-y-2 text-sm text-slate-700">
-        <div class="flex justify-between gap-3">
-            <span>Skor risiko</span>
-            <span class="font-semibold text-[#542D3D]">
-                {{ $pemeriksaanIbuTerakhir?->skor_risiko ?? '-' }}
-            </span>
-        </div>
-
-        <div class="flex justify-between gap-3">
-            <span>Faktor risiko</span>
-            <span class="text-right font-semibold text-[#542D3D]">
-                {{ $pemeriksaanIbuTerakhir?->faktor_risiko ?: '-' }}
-            </span>
-        </div>
-
-        <div class="flex justify-between gap-3">
-            <span>Pemeriksaan Terakhir</span>
-            <span class="font-semibold text-[#542D3D]">
-                {{ $pemeriksaanIbuTerakhir?->tgl_pemeriksaan
-                    ? $formatTanggal($pemeriksaanIbuTerakhir->tgl_pemeriksaan)
-                    : '-' }}
-            </span>
-        </div>
-    </div>
-
-@else
-    <div class="mb-3">
-        @include('data-ibu.partials.badge', [
-            'status' => $ibu->status_kehamilan
-        ])
-    </div>
-
-    @if ($ibu->sedangHamil())
-        <p class="text-sm text-slate-700">
-            Usia kehamilan:
-            <span class="font-semibold text-[#542D3D]">
-                {{ $ibu->usia_kehamilan_sekarang !== null
-                    ? $ibu->usia_kehamilan_sekarang . ' minggu'
-                    : '0 minggu' }}
-            </span>
-        </p>
-
-        <p class="mt-1 text-sm text-slate-700">
-            HPL:
-            <span class="font-semibold text-[#542D3D]">
-                {{ $formatTanggal($ibu->hpl) }}
-            </span>
-        </p>
-    @else
-        <p class="text-sm text-slate-600">
-            Ibu saat ini sudah melahirkan.
-        </p>
-    @endif
-@endif
-
-
-            </div>
-        </div>
-
-    </div>
-
-    {{-- Data Anak --}}
-    <div class="{{ $kartu }}">
-        <div class="{{ $kepala }}">
-            <div class="flex items-center gap-3">
-                <span class="{{ $ikon }}"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4 14v-6l-2-4h12l-2 4v6"/></svg></span>
-                <h2 class="text-base font-bold text-[#542D3D]">Data Anak</h2>
-            </div>
-
-            @if ($base === 'admin')
-                @if ($ibu->status_kehamilan === \App\Enums\StatusKehamilanEnum::Melahirkan)
-                    @can('anak.create')
-                        <a href="{{ route('admin.data-anak.create', ['ibu_id' => $ibu->id]) }}"
-                           class="inline-flex items-center gap-2 rounded-xl bg-[#C9517E] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
-                            <span class="text-lg leading-none">+</span>
-                            Tambah Data Anak
-                        </a>
-                    @endcan
-                @else
-                    <span class="rounded-xl bg-slate-100 px-4 py-2 text-xs font-medium text-slate-500">
-                        Menunggu ibu melahirkan
+    @if ($daftarAnak->isNotEmpty())
+        <div class="{{ $kartu }}">
+            <div class="{{ $kepala }}">
+                <div class="flex items-center gap-3">
+                    <span class="{{ $ikon }}">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                  d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0"/>
+                        </svg>
                     </span>
-                @endif
-            @endif
-        </div>
+                    <h2 class="text-base font-bold text-[#542D3D]">
+                        Data Anak
+                    </h2>
+                </div>
 
-        @if ($ibu->anak->isNotEmpty())
+                <span class="rounded-full bg-[#FCE7F0] px-3 py-1 text-xs font-bold text-[#C9517E]">
+                    {{ $daftarAnak->count() }} Anak
+                </span>
+            </div>
+
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[600px] text-left text-sm">
+                <table class="w-full min-w-[720px] text-left text-sm">
                     <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
                         <tr>
-                            <th class="px-5 py-3">No</th>
-                            <th class="px-5 py-3">NIK Anak</th>
                             <th class="px-5 py-3">Nama Anak</th>
-                            <th class="px-5 py-3">Tanggal Lahir</th>
-                            <th class="px-5 py-3">Jenis Kelamin</th>
+                            <th class="px-5 py-3">Usia</th>
+                            <th class="px-5 py-3">Nama Ibu</th>
+                            <th class="px-5 py-3">Alamat</th>
+                            <th class="px-5 py-3">Posyandu</th>
                         </tr>
                     </thead>
 
                     <tbody class="divide-y divide-[#F7E6ED]">
-                        @foreach ($ibu->anak as $anak)
-                            <tr class="transition-colors hover:bg-[#FCE7F0]/40">
-                                <td class="px-5 py-3 font-semibold text-slate-700">{{ $loop->iteration }}</td>
-                                <td class="px-5 py-3">{{ $anak->nik_anak ?: '-' }}</td>
-                                <td class="px-5 py-3 font-semibold text-[#542D3D]">{{ $anak->nama_anak ?: '-' }}</td>
-                                <td class="px-5 py-3">{{ $formatTanggal($anak->tgl_lahir) }}</td>
-                                <td class="px-5 py-3">{{ $anak->jenis_kelamin === 'L' ? 'Laki-laki' : ($anak->jenis_kelamin === 'P' ? 'Perempuan' : '-') }}</td>
+                        @foreach ($daftarAnak as $anak)
+                            @php
+                                $usiaAnak = '-';
+
+                                if ($anak->tanggal_lahir) {
+                                    $tanggalLahirAnak = \Carbon\Carbon::parse($anak->tanggal_lahir);
+                                    $selisihUsia = $tanggalLahirAnak->diff(now());
+
+                                    if ($selisihUsia->y > 0) {
+                                        $usiaAnak = $selisihUsia->y . ' tahun';
+
+                                        if ($selisihUsia->m > 0) {
+                                            $usiaAnak .= ' ' . $selisihUsia->m . ' bulan';
+                                        }
+                                    } elseif ($selisihUsia->m > 0) {
+                                        $usiaAnak = $selisihUsia->m . ' bulan';
+                                    } else {
+                                        $usiaAnak = $selisihUsia->d . ' hari';
+                                    }
+                                }
+
+                                $alamatAnak = collect([
+                                    $ibu->alamat_lengkap ?? null,
+                                    $rtRw ?: null,
+                                    $labelDesa,
+                                ])->filter()->implode(', ');
+
+                                $posyanduAnak = $rw?->nomor_rw
+                                    ? 'Posyandu RW ' . $rw->nomor_rw
+                                    : '-';
+                            @endphp
+
+                            <tr class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
+                                <td class="px-5 py-3 font-semibold text-[#542D3D]">
+                                    {{ $anak->nama_anak ?: '-' }}
+                                </td>
+
+                                <td class="whitespace-nowrap px-5 py-3">
+                                    {{ $usiaAnak }}
+                                </td>
+
+                                <td class="px-5 py-3">
+                                    {{ $ibu->user?->name ?? '-' }}
+                                </td>
+
+                                <td class="px-5 py-3">
+                                    {{ $alamatAnak ?: '-' }}
+                                </td>
+
+                                <td class="px-5 py-3">
+                                    {{ $posyanduAnak }}
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
-        @else
-            <div class="flex flex-col items-center justify-center px-5 py-8 text-center">
-                <p class="text-sm font-medium text-slate-600">Belum ada data anak.</p>
-
-                @if ($base === 'admin' && auth()->user()->can('anak.create'))
-                    <p class="mt-1 text-xs text-slate-500">Klik tombol Tambah Data Anak untuk memasukkan data anak ibu ini.</p>
-                @endif
-            </div>
-        @endif
-    </div>
+        </div>
+    @endif
 
     {{-- Grafik Perkembangan Kehamilan --}}
     @if ($tampilGrafik)
@@ -369,22 +391,22 @@
             <div class="{{ $kepala }}">
                 <div>
                     <h2 class="text-base font-bold text-[#542D3D]">
-                        Grafik Perkembangan Kehamilan ({{ $adaBB ? 'Berat Badan' : 'Status Pemeriksaan' }})
+                        Grafik Perkembangan Kehamilan - Berat Badan (kg)
                     </h2>
-                    <p class="mt-0.5 text-sm text-slate-600">Hijau berarti normal, merah berarti perlu perhatian.</p>
+                    <p class="mt-0.5 text-sm text-slate-600">
+                        Hijau berarti normal, merah berarti perlu perhatian.
+                    </p>
                 </div>
             </div>
 
             <div class="p-5">
                 @if ($jumlahGrafik > 0)
                     <div class="w-full overflow-x-auto">
-                        <svg viewBox="0 0 600 250" class="w-full min-w-[480px]" role="img"
-                             aria-label="Grafik perkembangan kehamilan">
+                        <svg viewBox="0 0 600 222" class="w-full min-w-[480px]" role="img" aria-label="Grafik perkembangan kehamilan">
 
                             @if ($adaBB)
                                 @foreach ([40, 82, 126, 170] as $gy)
-                                    <line x1="{{ $xKiri - 10 }}" y1="{{ $gy }}" x2="{{ $xKanan + 10 }}" y2="{{ $gy }}"
-                                          stroke="#F1D5E0" stroke-dasharray="4 4"/>
+                                    <line x1="{{ $xKiri - 10 }}" y1="{{ $gy }}" x2="{{ $xKanan + 10 }}" y2="{{ $gy }}" stroke="#F1D5E0" stroke-dasharray="4 4"/>
                                 @endforeach
 
                                 <text x="4" y="20" font-size="11" font-weight="700" fill="#64748B">BB (kg)</text>
@@ -397,7 +419,6 @@
                                 <text x="8" y="154" font-size="11" font-weight="700" fill="#16a34a">Normal</text>
                             @endif
 
-                            {{-- Garis: warna mengikuti status di titik tujuan --}}
                             @foreach ($titik as $i => $p)
                                 @if ($i > 0)
                                     <line x1="{{ $titik[$i - 1]['x'] }}" y1="{{ $titik[$i - 1]['y'] }}"
@@ -406,70 +427,63 @@
                                 @endif
                             @endforeach
 
-                            {{-- Titik, nilai, dan usia kehamilan --}}
                             @foreach ($titik as $i => $p)
-                            <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="6"
-                                    fill="{{ $warnaStatus($p['status']) }}"
-                                    stroke="white" stroke-width="2">
-                                <title>
-                                    {{ $p['tanggal'] ? \Carbon\Carbon::parse($p['tanggal'])->format('d/m/Y') : '-' }}
-                                    {{ $p['waktu'] ? \Carbon\Carbon::parse($p['waktu'])->format('H:i') : '-' }}
-                                    | {{ $p['bb'] !== null ? $p['bb'].' kg' : '-' }}
-                                    | {{ $labelStatus($p['status']) }}
-                                </title>
-                            </circle>
+                                <circle cx="{{ $p['x'] }}" cy="{{ $p['y'] }}" r="6"
+                                        fill="{{ $warnaStatus($p['status']) }}" stroke="white" stroke-width="2">
+                                    <title>{{ $formatTanggal($p['tanggal']) }}{{ $p['bb'] !== null ? ' · ' . $p['bb'] . ' kg' : '' }} · {{ $labelStatus($p['status']) }}</title>
+                                </circle>
 
                                 @if ($adaBB && $jumlahGrafik <= 8)
                                     <text x="{{ $p['x'] }}" y="{{ $p['y'] - 12 }}" font-size="11" font-weight="700"
                                           text-anchor="middle" fill="#542D3D">{{ $p['bb'] }}</text>
                                 @endif
 
-                            @if ($jumlahGrafik <= 8 || $i % 2 === 0)
-                                {{-- Tanggal pencatatan --}}
-                                <text x="{{ $p['x'] }}" y="190"
-                                    text-anchor="middle"
-                                    font-size="9"
-                                    fill="#64748b">
-                                    {{ $p['tanggal'] ? \Carbon\Carbon::parse($p['tanggal'])->format('d/m/Y') : '-' }}
-                                </text>
-
-                                {{-- Usia kehamilan --}}
-                                <text x="{{ $p['x'] }}" y="214"
-                                    text-anchor="middle"
-                                    font-size="9"
-                                    fill="#542D3D">
-                                    {{ $p['usia'] !== null ? $p['usia'].' mgg' : '' }}
-                                </text>
-                            @endif
+                                @if ($jumlahGrafik <= 8 || $i % 2 === 0)
+                                    <text x="{{ $p['x'] }}" y="192" font-size="10" text-anchor="middle" fill="#64748B">
+                                        {{ $p['usia'] !== null ? $p['usia'] . ' mgg' : ($p['tanggal'] ? \Carbon\Carbon::parse($p['tanggal'])->format('d/m') : '') }}
+                                    </text>
+                                @endif
                             @endforeach
+
+                            <text x="{{ ($xKiri + $xKanan) / 2 }}" y="214" font-size="11" text-anchor="middle" fill="#64748B">
+                                Usia kehamilan (minggu)
+                            </text>
                         </svg>
                     </div>
 
                     <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-slate-700">
-                        <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-green-600"></span> Normal</span>
-                        <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-red-600"></span> Perlu Perhatian</span>
+                        <span class="inline-flex items-center gap-2">
+                            <span class="h-3 w-3 rounded-full bg-green-600"></span>
+                            Normal
+                        </span>
+                        <span class="inline-flex items-center gap-2">
+                            <span class="h-3 w-3 rounded-full bg-red-600"></span>
+                            Perlu Perhatian
+                        </span>
                     </div>
                 @else
                     <div class="flex min-h-48 flex-col items-center justify-center rounded-xl bg-[#FFF5F8]">
-                        <p class="text-sm font-semibold text-slate-600">Belum ada data pemeriksaan</p>
-                        <p class="mt-1 text-sm text-slate-500">Grafik akan tampil setelah ada hasil pemeriksaan.</p>
+                        <p class="text-sm font-semibold text-slate-600">Belum ada data pemeriksaan untuk grafik.</p>
+                        <p class="mt-1 text-sm text-slate-500">
+                            Grafik akan tampil jika data pemeriksaan memiliki status yang dapat dipetakan.
+                        </p>
                     </div>
                 @endif
             </div>
         </div>
     @endif
 
-    {{-- Riwayat Pemeriksaan Kehamilan (paginasi 10 baris) --}}
+    {{-- Riwayat Pemeriksaan (paginasi 10 baris) --}}
     <div data-pager data-per-page="{{ $perHalaman }}" class="{{ $kartu }}">
         <div class="{{ $kepala }}">
-            <h2 class="text-base font-bold text-[#542D3D]">Riwayat Pemeriksaan Kehamilan</h2>
+            <h2 class="text-base font-bold text-[#542D3D]">Riwayat Pemeriksaan</h2>
 
             @if ($filterPeriode && $daftarPeriode->isNotEmpty())
                 <select data-periode-filter aria-label="Filter periode"
                         class="rounded-xl border-2 border-[#E99AB7] bg-white px-3 py-2 text-sm font-semibold text-[#542D3D] outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                     <option value="">Semua Periode</option>
                     @foreach ($daftarPeriode as $periode)
-                        <option value="{{ $periode }}">{{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode.'-01')->translatedFormat('F Y') }}</option>
+                        <option value="{{ $periode }}">{{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode . '-01')->translatedFormat('F Y') }}</option>
                     @endforeach
                 </select>
             @endif
@@ -477,31 +491,44 @@
 
         @if ($riwayat->isNotEmpty())
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[640px] text-left text-sm">
+                <table class="w-full min-w-[720px] text-left text-sm">
                     <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
                         <tr>
                             <th class="px-5 py-3">Tanggal</th>
-                            <th class="px-5 py-3">Usia Kehamilan</th>
-                            <th class="px-5 py-3 text-center">BB (kg)</th>
+                            <th class="px-5 py-3">Usia</th>
                             <th class="px-5 py-3 text-center">Tekanan Darah</th>
-                            <th class="px-5 py-3 text-center">Status</th>
+                            <th class="px-5 py-3 text-center">Proteinuria</th>
+                            <th class="px-5 py-3 text-center">Hb</th>
+                            <th class="px-5 py-3 text-center">Status Risiko</th>
                         </tr>
                     </thead>
 
                     <tbody class="divide-y divide-[#F7E6ED]">
                         @foreach ($riwayat as $r)
+                            @php
+                                $risiko = $r['risiko'];
+                                $risikoLower = strtolower(trim((string) $risiko));
+                            @endphp
+
                             <tr data-row
                                 data-periode="{{ $r['tanggal'] ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m') : '' }}"
                                 class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
                                 <td class="whitespace-nowrap px-5 py-3">{{ $formatTanggal($r['tanggal']) }}</td>
-                                <td class="whitespace-nowrap px-5 py-3">{{ $r['usia'] !== null ? $r['usia'].' mgg' : '-' }}</td>
-                                <td class="px-5 py-3 text-center">{{ $angka($r['bb']) }}</td>
-                                <td class="px-5 py-3 text-center">{{ $r['td'] ?? '-' }}</td>
+                                <td class="whitespace-nowrap px-5 py-3">{{ $r['usia'] !== null ? $r['usia'] . ' mgg' : '-' }}</td>
+                                <td class="px-5 py-3 text-center">{{ $r['tekanan_darah'] ?: '-' }}</td>
+                                <td class="px-5 py-3 text-center">{{ $r['proteinuria'] ?: '-' }}</td>
+                                <td class="px-5 py-3 text-center">{{ $r['hb'] !== null && $r['hb'] !== '' ? $r['hb'] : '-' }}</td>
                                 <td class="px-5 py-3 text-center">
-                                    @if ($r['status'] === 'normal')
-                                        <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">Normal</span>
-                                    @elseif ($r['status'] === 'perlu_perhatian')
-                                        <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">Perlu Perhatian</span>
+                                    @if ($risiko !== null && $risiko !== '')
+                                        @if (in_array($risikoLower, ['normal', 'rendah', 'risiko rendah'], true))
+                                            <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">{{ $risiko }}</span>
+                                        @elseif (in_array($risikoLower, ['sedang', 'risiko sedang'], true))
+                                            <span class="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">{{ $risiko }}</span>
+                                        @elseif (in_array($risikoLower, ['tinggi', 'risiko tinggi'], true))
+                                            <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">{{ $risiko }}</span>
+                                        @else
+                                            <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{{ $risiko }}</span>
+                                        @endif
                                     @else
                                         <span class="text-slate-500">-</span>
                                     @endif
@@ -510,7 +537,7 @@
                         @endforeach
 
                         <tr data-pager-empty class="hidden">
-                            <td colspan="5" class="px-5 py-10 text-center text-sm font-medium text-slate-600">Data tidak ditemukan.</td>
+                            <td colspan="6" class="px-5 py-10 text-center text-sm font-medium text-slate-600">Data tidak ditemukan.</td>
                         </tr>
                     </tbody>
                 </table>

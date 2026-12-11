@@ -445,7 +445,23 @@
     $btnKembali  = 'inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 active:scale-[0.98]';
     $btnEdit     = 'inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-[#E99AB7] px-5 py-2.5 text-sm font-semibold text-[#542D3D] shadow-sm transition hover:border-[#DD87A8] hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]';
 
-    $remahRoti = $isAdmin ? 'Data Master / Data Anak' : ($isBidan ? 'Posyandu Anak' : 'Pendataan Posyandu');
+    // Konteks asal halaman (khusus Bidan):
+    // - dari fitur Posyandu  (?dari=posyandu) -> "Posyandu Anak / Detail", Kembali ke Posyandu
+    // - dari fitur Data Anak (tanpa parameter) -> "Data Anak / Detail", Kembali ke Data Anak
+    $dariPosyandu = $isBidan && request('dari') === 'posyandu';
+
+    $remahRoti = $isAdmin
+        ? 'Data Master / Data Anak'
+        : ($isBidan ? ($dariPosyandu ? 'Posyandu Anak' : 'Data Anak') : 'Pendataan Posyandu');
+
+    $urlKembali = $isIbu
+        ? null
+        : ($dariPosyandu
+            ? route('bidan.data-posyandu.index')
+            : route($base.'.data-anak.index'));
+
+    $urlDetailStatus = route($base . '.data-anak.detail-status', $anak)
+        . ($dariPosyandu ? '?dari=posyandu' : '');
 @endphp
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
@@ -460,7 +476,7 @@
 
             @unless ($isIbu)
                 <div class="flex gap-2">
-                    <a href="{{ route($base.'.data-anak.index') }}" class="{{ $btnKembali }}">Kembali</a>
+                    <a href="{{ $urlKembali }}" class="{{ $btnKembali }}">Kembali</a>
 
                     @if ($isAdmin)
                         @can('anak.update')
@@ -558,7 +574,7 @@
                     </dl>
                 @endif
 
-                <a href="{{ route($base . '.data-anak.detail-status', $anak) }}"
+                <a href="{{ $urlDetailStatus }}"
                    class="inline-flex w-full items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-4 py-2 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
                     Lihat Detail Status
                 </a>
