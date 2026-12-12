@@ -134,6 +134,31 @@
     ];
     }
 
+    // Data untuk grafik baru: sumbu X = usia kehamilan (minggu), sumbu Y = berat badan (kg)
+    $titikIbu = $dataGrafik
+        ->filter(fn ($r) => $r['bb'] !== null && is_numeric($r['usia']) && is_numeric($r['bb']))
+        ->map(fn ($r) => [
+            'x'       => (float) $r['usia'],
+            'y'       => (float) $r['bb'],
+            'warna'   => $warnaStatus($r['status']),
+            'tooltip' => $formatTanggal($r['tanggal']) . ' · minggu ke-' . (int) $r['usia']
+                . ' · ' . number_format((float) $r['bb'], 1, ',', '.') . ' kg · ' . $labelStatus($r['status']),
+        ])
+        ->sortBy('x')
+        ->values();
+
+    $grafikBaru = $titikIbu->isNotEmpty();
+
+    if ($grafikBaru) {
+        $xMinIbu  = (int) min(4, floor($titikIbu->min('x') / 4) * 4);
+        $xMaxIbu  = (int) max(40, ceil($titikIbu->max('x') / 4) * 4);
+        $xTicksIbu = range(max($xMinIbu, 0), $xMaxIbu, 4);
+
+        $awalIbu  = $titikIbu->first();
+        $akhirIbu = $titikIbu->last();
+        $selisihBB = $akhirIbu['y'] - $awalIbu['y'];
+    }
+
     // Gaya bersama
     $kartu  = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
     $kepala = 'flex flex-wrap items-center justify-between gap-3 border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-3.5';
@@ -377,6 +402,69 @@
 
             <div class="p-5">
                 @if ($jumlahGrafik > 0)
+                    @if ($grafikBaru)
+                        {{-- Angka utama --}}
+                        <div class="mb-4 flex flex-wrap items-end gap-x-3 gap-y-1">
+                            <p class="text-3xl font-extrabold leading-none text-[#542D3D] sm:text-4xl">
+                                {{ number_format($akhirIbu['y'], 1, ',', '.') }} kg
+                            </p>
+                            <p class="pb-0.5 text-sm font-medium text-slate-600">
+                                berat badan terakhir · usia kehamilan {{ (int) $akhirIbu['x'] }} minggu
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                            <div class="rounded-xl border border-[#F1D5E0] bg-[#FFFBFC] p-3 sm:p-4 lg:col-span-2">
+                                <h3 class="mb-2 text-sm font-bold text-[#542D3D] sm:text-base">Perubahan Berat Badan Ibu</h3>
+
+                                <x-grafik-garis
+                                    :titik="$titikIbu->all()"
+                                    :x-ticks="$xTicksIbu"
+                                    :x-min="$xMinIbu"
+                                    :x-max="$xMaxIbu"
+                                    x-title="Usia kehamilan (minggu)"
+                                    y-title="Berat badan (kg)"
+                                    satuan="kg"
+                                    warna="#8B6BB5"
+                                    label-hasil="Berat badan ibu"
+                                    :legenda-titik="[
+                                        ['warna' => '#16a34a', 'teks' => 'Pemeriksaan normal'],
+                                        ['warna' => '#dc2626', 'teks' => 'Perlu perhatian'],
+                                    ]"
+                                    aria="Grafik berat badan ibu menurut usia kehamilan dalam minggu"
+                                />
+                            </div>
+
+                            <aside class="rounded-xl border border-[#F1D5E0] bg-[#FFF5F8] p-4">
+                                <h3 class="text-sm font-bold text-[#542D3D] sm:text-base">Keterangan</h3>
+
+                                <p class="mt-3 text-sm leading-relaxed text-slate-700">
+                                    @if ($titikIbu->count() > 1)
+                                        Sejak minggu ke-{{ (int) $awalIbu['x'] }} sampai minggu ke-{{ (int) $akhirIbu['x'] }},
+                                        berat badan ibu
+                                        {{ abs($selisihBB) < 0.05 ? 'tetap' : ($selisihBB > 0 ? 'naik' : 'turun') }}
+                                        @if (abs($selisihBB) >= 0.05)
+                                            <strong class="text-[#542D3D]">{{ number_format(abs($selisihBB), 1, ',', '.') }} kg</strong>.
+                                        @else
+                                            .
+                                        @endif
+                                    @else
+                                        Baru ada satu hasil penimbangan. Grafik akan membentuk garis setelah ada pemeriksaan berikutnya.
+                                    @endif
+                                </p>
+
+                                <ul class="mt-3 space-y-1.5 text-sm text-slate-700">
+                                    <li>Garis naik berarti berat badan bertambah.</li>
+                                    <li><span class="font-bold text-green-700">Titik hijau</span>: pemeriksaan normal.</li>
+                                    <li><span class="font-bold text-red-700">Titik merah</span>: perlu perhatian.</li>
+                                </ul>
+
+                                <p class="mt-3 text-xs leading-relaxed text-slate-500">
+                                    Kenaikan berat badan yang ideal berbeda untuk setiap ibu. Tanyakan pada bidan untuk penilaian yang sesuai.
+                                </p>
+                            </aside>
+                        </div>
+                    @else
                     <div class="w-full overflow-x-auto">
                         <svg viewBox="0 0 600 250" class="w-full min-w-[480px]" role="img"
                              aria-label="Grafik perkembangan kehamilan">
@@ -482,6 +570,7 @@
                             Cara membaca: garis tegak (kiri) menunjukkan status pemeriksaan, garis mendatar (bawah) menunjukkan tanggal pemeriksaan dan usia kehamilan dalam minggu.
                         @endif
                     </p>
+                    @endif
                 @else
                     <div class="flex min-h-48 flex-col items-center justify-center rounded-xl bg-[#FFF5F8]">
                         <p class="text-sm font-semibold text-slate-600">Belum ada data pemeriksaan</p>
