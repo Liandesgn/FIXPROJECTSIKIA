@@ -38,12 +38,13 @@
                     </p>
                 </div>
             </div>
-<a href="{{ route('bidan.konsultasi.riwayat', [
-        'konsultasi' => $konsultasi->id,
-    ]) }}"
-   class="shrink-0 rounded-md border border-[#E99AB7] bg-[#FCE7F0] px-2.5 py-1.5 text-[9px] font-semibold text-[#C9517E] transition hover:bg-[#F1D5E0]">
-    Riwayat Konsultasi
-</a>           
+
+            <a href="{{ route('bidan.konsultasi.riwayat', [
+                    'konsultasi' => $konsultasi->id,
+                ]) }}"
+               class="shrink-0 rounded-md border border-[#E99AB7] bg-[#FCE7F0] px-2.5 py-1.5 text-[9px] font-semibold text-[#C9517E] transition hover:bg-[#F1D5E0]">
+                Riwayat Konsultasi
+            </a>
         </div>
 
         {{-- Informasi tanggal --}}
@@ -66,53 +67,53 @@
                     <div class="flex justify-center">
                         <div class="w-full max-w-[90%] rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] px-3 py-2.5">
 
-                            <p class="mb-1 text-center text-[9px] font-semibold text-[#C9517E]">
+                            <p class="mb-1 text-center text-xs font-semibold text-[#C9517E]">
                                 Informasi Otomatis
                             </p>
 
-                            <p class="whitespace-pre-line text-center text-[10px] leading-relaxed text-gray-600">
+                            <p class="whitespace-pre-line text-center text-sm leading-relaxed text-gray-600">
                                 {{ $pesan->isi }}
                             </p>
 
-                            <p class="mt-2 text-center text-[8px] text-gray-400">
+                            <p class="mt-2 text-center text-[11px] text-gray-400">
                                 {{ $pesan->created_at?->format('H:i') }}
                             </p>
 
                         </div>
                     </div>
 
-                {{-- Pesan dari Ibu --}}
+                {{-- Pesan dari Ibu (kiri) --}}
                 @elseif ($pesan->pengirim === 'ibu')
 
-                    <div class="flex justify-end">
+                    <div class="flex justify-start">
                         <div class="max-w-[85%]">
 
-                            <div class="rounded-xl rounded-tr-sm bg-[#FCE7F0] px-3 py-2.5">
-                                <p class="whitespace-pre-line text-[10px] leading-relaxed text-gray-800">
+                            <div class="rounded-xl rounded-tl-sm bg-[#FCE7F0] px-3 py-2.5">
+                                <p class="whitespace-pre-line text-sm leading-relaxed text-gray-800">
                                     {{ $pesan->isi }}
                                 </p>
                             </div>
 
-                            <p class="mt-1 text-right text-[8px] text-gray-400">
+                            <p class="mt-1 text-[11px] text-gray-400">
                                 Ibu · {{ $pesan->created_at?->format('H:i') }}
                             </p>
 
                         </div>
                     </div>
 
-                {{-- Pesan dari Bidan --}}
+                {{-- Pesan dari Bidan (kanan) --}}
                 @else
 
-                    <div class="flex justify-start">
+                    <div class="flex justify-end">
                         <div class="max-w-[85%]">
 
-                            <div class="rounded-xl rounded-tl-sm border border-gray-200 bg-gray-50 px-3 py-2.5">
-                                <p class="whitespace-pre-line text-[10px] leading-relaxed text-gray-700">
+                            <div class="rounded-xl rounded-tr-sm border border-gray-200 bg-gray-50 px-3 py-2.5">
+                                <p class="whitespace-pre-line text-sm leading-relaxed text-gray-700">
                                     {{ $pesan->isi }}
                                 </p>
                             </div>
 
-                            <p class="mt-1 text-[8px] text-gray-400">
+                            <p class="mt-1 text-right text-[11px] text-gray-400">
                                 Bidan · {{ $pesan->created_at?->format('H:i') }}
                             </p>
 
@@ -140,11 +141,11 @@
                 <input type="text"
                        disabled
                        placeholder="Riwayat konsultasi hanya dapat dibaca."
-                       class="h-9 min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 text-[10px] text-gray-400">
+                       class="h-11 min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-400">
 
                 <button type="button"
                         disabled
-                        class="h-9 w-[78px] shrink-0 rounded-lg bg-gray-300 text-xs font-semibold text-gray-500">
+                        class="h-11 w-[88px] shrink-0 rounded-lg bg-gray-300 text-sm font-semibold text-gray-500">
                     Kirim
                 </button>
 

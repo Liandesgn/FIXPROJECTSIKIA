@@ -1,4 +1,4 @@
- @extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Konsultasi Bidan')
 
@@ -26,34 +26,61 @@
                     {{ strtoupper(substr($bidan->user->name ?? 'B', 0, 1)) }}
                 </div>
 
-                <div class="min-w-0">
-                    <h2 class="truncate text-[15px] font-semibold leading-tight text-gray-800">
-                        {{ $bidan->user->name ?? 'Bidan' }}
-                    </h2>
-                    <p class="mt-0.5 text-[9px] text-gray-400">
-                        Bidan wilayah tempat tinggal Ibu
-                    </p>
-                </div>
+               <div class="min-w-0">
+    <h2 class="truncate text-[15px] font-semibold leading-tight text-gray-800">
+        {{ $bidan->user->name ?? 'Bidan' }}
+    </h2>
+
+    <p class="mt-0.5 text-xs text-gray-500">
+        Bidan wilayah tempat tinggal Ibu
+    </p>
+
+    @php
+        $terakhirAktifBidan = $bidan->user?->last_activity_at;
+
+        $bidanOnline = $terakhirAktifBidan &&
+            $terakhirAktifBidan->greaterThan(now()->subMinute());
+    @endphp
+
+    <div id="status-bidan" class="mt-1 flex items-center gap-1.5">
+        <span
+            id="status-bidan-dot"
+            class="h-2 w-2 rounded-full {{ $bidanOnline ? 'bg-green-500' : 'bg-gray-400' }}">
+        </span>
+
+        <span
+            id="status-bidan-text"
+            class="text-xs {{ $bidanOnline ? 'font-medium text-green-600' : 'text-gray-500' }}">
+            @if ($bidanOnline)
+                Online
+            @elseif ($terakhirAktifBidan)
+                Terakhir dilihat {{ $terakhirAktifBidan->format('d/m/Y H:i') }}
+            @else
+                Belum Online
+            @endif
+        </span>
+    </div>
+</div>
             </div>
 
-        @if ($konsultasi)
-            <a href="{{ route('ibu.konsultasi.riwayat', $konsultasi->id) }}"
-            class="ml-3 shrink-0 rounded-md bg-gray-200 px-4 py-1.5 text-[11px] font-semibold text-gray-700 transition hover:bg-gray-300">
-                Riwayat
-            </a>
-        @endif
+            @if ($konsultasi)
+                <a href="{{ route('ibu.konsultasi.riwayat', $konsultasi->id) }}"
+                   class="ml-3 shrink-0 rounded-md bg-gray-200 px-4 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-300">
+                    Riwayat
+                </a>
+            @endif
         </div>
 
         {{-- Area percakapan --}}
-    <div id="area-pesan"
-     data-url-pesan-baru="{{ route('ibu.konsultasi.pesan-terbaru') }}"
-     data-last-id="{{ $pesan->last()?->id ?? 0 }}"
-     class="flex h-[480px] flex-col gap-5 overflow-y-auto bg-white px-5 py-4">
+        <div id="area-pesan"
+             data-url-pesan-baru="{{ route('ibu.konsultasi.pesan-terbaru') }}"
+             data-last-id="{{ $pesan->last()?->id ?? 0 }}"
+             class="flex h-[480px] flex-col gap-3 overflow-y-auto bg-white px-5 py-4">
 
             {{-- Penanda sesi --}}
             @if ($sesiAktif)
                 <div class="flex justify-center py-1">
-                    <span class="rounded-full bg-gray-200 px-4 py-1 text-[9px] font-medium text-gray-600">
+                    <span class="rounded-full bg-gray-200 px-4 py-1 text-[11px] font-medium text-gray-600">
                         Sesi aktif - {{ $sesiAktif->created_at->translatedFormat('l, d/m/Y') }}
                     </span>
                 </div>
@@ -65,13 +92,10 @@
                 @if ($item->pengirim === 'ibu')
 
                     <div class="flex justify-end">
-                        <div class="max-w-[80%]">
-                            <div class="rounded-xl rounded-br-sm bg-[#F3F3F3] px-3 py-2.5 text-[11px] leading-relaxed text-gray-800">
-                                <p class="whitespace-pre-line break-words">{{ $item->isi }}</p>
-
-                                <p class="mt-1 text-right text-[9px] text-gray-500">
-                                    {{ $item->created_at->format('H:i') }}
-                                </p>
+                        <div class="max-w-[85%] rounded-xl rounded-br-sm bg-[#F3F3F3] px-3 py-1.5 sm:max-w-[75%]">
+                            <div class="flex items-end gap-2">
+                                <p class="min-w-0 whitespace-pre-line break-words text-sm leading-snug text-gray-800">{{ $item->isi }}</p>
+                                <span class="shrink-0 text-[11px] leading-none text-gray-500">{{ $item->created_at->format('H:i') }}</span>
                             </div>
                         </div>
                     </div>
@@ -80,68 +104,66 @@
                 @elseif ($item->jenis === 'otomatis')
 
                     <div class="flex justify-start">
-                        <div class="w-full max-w-[285px] rounded-lg border border-gray-300 bg-[#F5F5F5] p-3 text-gray-800">
+                        <div class="w-full max-w-[340px] rounded-lg border border-gray-300 bg-[#F5F5F5] p-3 text-gray-800">
 
-                            <h3 class="mb-1 text-[11px] font-bold leading-tight">
+                            <h3 class="mb-1 text-sm font-bold leading-tight">
                                 Layanan Konsultasi Sedang Tutup
                             </h3>
 
-                            <p class="mb-2 text-[10px] leading-relaxed">
+                            <p class="mb-2 text-[13px] leading-relaxed">
                                 Terima kasih sudah menghubungi {{ $bidan->user->name ?? 'Bidan' }}.
                                 Pesan Ibu sudah kami terima dan akan dibalas pada jam layanan berikutnya.
                             </p>
 
                             <div class="rounded-md border border-gray-300 bg-white p-2">
-                                <p class="mb-1 text-[9px] font-bold">
+                                <p class="mb-1 text-[13px] font-bold">
                                     Jam layanan
                                 </p>
 
-                                <div class="flex justify-between gap-2 text-[9px]">
+                                <div class="flex justify-between gap-2 text-[13px]">
                                     <span>Senin - Sabtu</span>
                                     <span>08.00-11.00</span>
                                 </div>
 
-                                <div class="mt-1 flex justify-between gap-2 text-[9px]">
+                                <div class="mt-1 flex justify-between gap-2 text-[13px]">
                                     <span>Minggu</span>
                                     <span>Libur</span>
                                 </div>
                             </div>
 
-                            <p class="mt-2 text-[9px] leading-relaxed text-gray-600">
+                            <p class="mt-2 whitespace-pre-line break-words text-[13px] leading-relaxed text-gray-600">
                                 {{ $item->isi }}
                             </p>
 
-                            <p class="mt-2 text-[9px] leading-relaxed text-gray-600">
+                            <p class="mt-2 text-[13px] leading-relaxed text-gray-600">
                                 Keadaan darurat seperti perdarahan, kontraksi, atau gerakan janin berkurang?
                                 Segera ke Puskesmas atau fasilitas kesehatan terdekat.
                             </p>
 
-                            <p class="mt-1 text-right text-[9px] text-gray-500">
+                            <p class="mt-1 text-right text-[11px] text-gray-500">
                                 {{ $item->created_at->format('H:i') }}
                             </p>
                         </div>
                     </div>
 
-                {{-- Balasan manual Bidan --}}
+                {{-- Balasan manual Bidan (warna sama dengan pesan Ibu) --}}
                 @else
 
                     <div class="flex justify-start">
-                        <div class="max-w-[80%]">
-                            <div class="rounded-xl rounded-bl-sm border border-gray-200 bg-white px-3 py-2.5 text-[11px] leading-relaxed text-gray-800">
-                                <p class="whitespace-pre-line break-words">{{ $item->isi }}</p>
-
-                                <p class="mt-1 text-right text-[9px] text-gray-400">
-                                    {{ $item->created_at->format('H:i') }}
-                                </p>
+                        <div class="max-w-[85%] rounded-xl rounded-bl-sm bg-[#F3F3F3] px-3 py-1.5 sm:max-w-[75%]">
+                            <div class="flex items-end gap-2">
+                                <p class="min-w-0 whitespace-pre-line break-words text-sm leading-snug text-gray-800">{{ $item->isi }}</p>
+                                <span class="shrink-0 text-[11px] leading-none text-gray-500">{{ $item->created_at->format('H:i') }}</span>
                             </div>
                         </div>
                     </div>
 
                 @endif
 
-            @empty
+           @empty
 
-                <div class="flex flex-1 flex-col items-center justify-center text-center">
+    <div id="pesan-kosong"
+         class="flex flex-1 flex-col items-center justify-center text-center">
                     <div class="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-[#FCE7F0] text-[#C9517E]">
                         <svg xmlns="http://www.w3.org/2000/svg"
                              class="h-6 w-6"
@@ -155,11 +177,11 @@
                         </svg>
                     </div>
 
-                    <p class="text-xs font-semibold text-gray-700">
+                    <p class="text-sm font-semibold text-gray-700">
                         Belum ada percakapan
                     </p>
 
-                    <p class="mt-1 text-[10px] text-gray-400">
+                    <p class="mt-1 text-xs text-gray-500">
                         Kirim pesan untuk memulai konsultasi dengan Bidan.
                     </p>
                 </div>
@@ -179,16 +201,16 @@
                           rows="1"
                           required
                           placeholder="Tulis pesan untuk Bidan..."
-                          class="h-[38px] min-w-0 flex-1 resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 text-[11px] text-gray-700 outline-none placeholder:text-gray-400 focus:border-[#C9517E] focus:ring-1 focus:ring-[#E99AB7]">{{ old('isi') }}</textarea>
+                          class="h-10 min-w-0 flex-1 resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 outline-none placeholder:text-gray-400 focus:border-[#C9517E] focus:ring-1 focus:ring-[#E99AB7]">{{ old('isi') }}</textarea>
 
                 <button type="submit"
-                        class="h-[38px] shrink-0 rounded-lg bg-[#D5D5D5] px-5 text-[11px] font-semibold text-gray-700 transition hover:bg-[#C5C5C5]">
+                        class="h-10 w-20 shrink-0 rounded-lg bg-[#D5D5D5] text-sm font-semibold text-gray-700 transition hover:bg-[#C5C5C5]">
                     Kirim
                 </button>
             </form>
 
             @error('isi')
-                <p class="mt-1 text-[10px] text-red-500">
+                <p class="mt-1 text-xs text-red-500">
                     {{ $message }}
                 </p>
             @enderror
@@ -217,6 +239,24 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // Isi gelembung: teks dan jam dalam satu baris.
+    function buatIsiGelembung(pesan) {
+        const baris = document.createElement('div');
+        baris.className = 'flex items-end gap-2';
+
+        const teks = document.createElement('p');
+        teks.className = 'min-w-0 whitespace-pre-line break-words text-sm leading-snug text-gray-800';
+        teks.textContent = pesan.isi;
+
+        const waktu = document.createElement('span');
+        waktu.className = 'shrink-0 text-[11px] leading-none text-gray-500';
+        waktu.textContent = formatWaktu(pesan.created_at);
+
+        baris.append(teks, waktu);
+
+        return baris;
+    }
+
     // Membuat elemen pesan secara aman.
     function buatPesan(pesan) {
         const pembungkus = document.createElement('div');
@@ -225,23 +265,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (pesan.pengirim === 'ibu') {
             pembungkus.className = 'flex justify-end';
 
-            const isiKotak = document.createElement('div');
-            isiKotak.className = 'max-w-[80%]';
-
             const gelembung = document.createElement('div');
-            gelembung.className = 'rounded-xl rounded-br-sm bg-[#F3F3F3] px-3 py-2.5 text-[11px] leading-relaxed text-gray-800';
+            gelembung.className = 'max-w-[85%] rounded-xl rounded-br-sm bg-[#F3F3F3] px-3 py-1.5 sm:max-w-[75%]';
 
-            const teks = document.createElement('p');
-            teks.className = 'whitespace-pre-line break-words';
-            teks.textContent = pesan.isi;
-
-            const waktu = document.createElement('p');
-            waktu.className = 'mt-1 text-right text-[9px] text-gray-500';
-            waktu.textContent = formatWaktu(pesan.created_at);
-
-            gelembung.append(teks, waktu);
-            isiKotak.appendChild(gelembung);
-            pembungkus.appendChild(isiKotak);
+            gelembung.appendChild(buatIsiGelembung(pesan));
+            pembungkus.appendChild(gelembung);
 
             return pembungkus;
         }
@@ -251,43 +279,43 @@ document.addEventListener('DOMContentLoaded', function () {
             pembungkus.className = 'flex justify-start';
 
             const kartu = document.createElement('div');
-            kartu.className = 'w-full max-w-[285px] rounded-lg border border-gray-300 bg-[#F5F5F5] p-3 text-gray-800';
+            kartu.className = 'w-full max-w-[340px] rounded-lg border border-gray-300 bg-[#F5F5F5] p-3 text-gray-800';
 
             const judul = document.createElement('h3');
-            judul.className = 'mb-1 text-[11px] font-bold leading-tight';
+            judul.className = 'mb-1 text-sm font-bold leading-tight';
             judul.textContent = 'Layanan Konsultasi Sedang Tutup';
 
             const keterangan = document.createElement('p');
-            keterangan.className = 'mb-2 text-[10px] leading-relaxed';
+            keterangan.className = 'mb-2 text-[13px] leading-relaxed';
             keterangan.textContent = 'Terima kasih sudah menghubungi Bidan. Pesan Ibu sudah kami terima dan akan dibalas pada jam layanan berikutnya.';
 
             const jamLayanan = document.createElement('div');
             jamLayanan.className = 'rounded-md border border-gray-300 bg-white p-2';
 
             const judulJam = document.createElement('p');
-            judulJam.className = 'mb-1 text-[9px] font-bold';
+            judulJam.className = 'mb-1 text-[13px] font-bold';
             judulJam.textContent = 'Jam layanan';
 
             const senin = document.createElement('div');
-            senin.className = 'flex justify-between gap-2 text-[9px]';
+            senin.className = 'flex justify-between gap-2 text-[13px]';
             senin.innerHTML = '<span>Senin - Sabtu</span><span>08.00-11.00</span>';
 
             const minggu = document.createElement('div');
-            minggu.className = 'mt-1 flex justify-between gap-2 text-[9px]';
+            minggu.className = 'mt-1 flex justify-between gap-2 text-[13px]';
             minggu.innerHTML = '<span>Minggu</span><span>Libur</span>';
 
             jamLayanan.append(judulJam, senin, minggu);
 
             const isiOtomatis = document.createElement('p');
-            isiOtomatis.className = 'mt-2 text-[9px] leading-relaxed text-gray-600';
+            isiOtomatis.className = 'mt-2 whitespace-pre-line break-words text-[13px] leading-relaxed text-gray-600';
             isiOtomatis.textContent = pesan.isi;
 
             const darurat = document.createElement('p');
-            darurat.className = 'mt-2 text-[9px] leading-relaxed text-gray-600';
+            darurat.className = 'mt-2 text-[13px] leading-relaxed text-gray-600';
             darurat.textContent = 'Keadaan darurat seperti perdarahan, kontraksi, atau gerakan janin berkurang? Segera ke Puskesmas atau fasilitas kesehatan terdekat.';
 
             const waktu = document.createElement('p');
-            waktu.className = 'mt-1 text-right text-[9px] text-gray-500';
+            waktu.className = 'mt-1 text-right text-[11px] text-gray-500';
             waktu.textContent = formatWaktu(pesan.created_at);
 
             kartu.append(
@@ -303,26 +331,14 @@ document.addEventListener('DOMContentLoaded', function () {
             return pembungkus;
         }
 
-        // Balasan manual Bidan.
+        // Balasan manual Bidan (warna sama dengan pesan Ibu).
         pembungkus.className = 'flex justify-start';
 
-        const isiKotak = document.createElement('div');
-        isiKotak.className = 'max-w-[80%]';
-
         const gelembung = document.createElement('div');
-        gelembung.className = 'rounded-xl rounded-bl-sm border border-gray-200 bg-white px-3 py-2.5 text-[11px] leading-relaxed text-gray-800';
+        gelembung.className = 'max-w-[85%] rounded-xl rounded-bl-sm bg-[#F3F3F3] px-3 py-1.5 sm:max-w-[75%]';
 
-        const teks = document.createElement('p');
-        teks.className = 'whitespace-pre-line break-words';
-        teks.textContent = pesan.isi;
-
-        const waktu = document.createElement('p');
-        waktu.className = 'mt-1 text-right text-[9px] text-gray-400';
-        waktu.textContent = formatWaktu(pesan.created_at);
-
-        gelembung.append(teks, waktu);
-        isiKotak.appendChild(gelembung);
-        pembungkus.appendChild(isiKotak);
+        gelembung.appendChild(buatIsiGelembung(pesan));
+        pembungkus.appendChild(gelembung);
 
         return pembungkus;
     }
@@ -350,9 +366,32 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const data = await response.json();
 
-            if (!Array.isArray(data.pesan) || data.pesan.length === 0) {
-                return;
-            }
+// Perbarui status Online / Terakhir dilihat Bidan.
+const statusText = document.getElementById('status-bidan-text');
+const statusDot = document.getElementById('status-bidan-dot');
+
+if (statusText && statusDot) {
+    if (data.bidan_online) {
+        statusText.textContent = 'Online';
+        statusText.className = 'text-xs font-medium text-green-600';
+        statusDot.className = 'h-2 w-2 rounded-full bg-green-500';
+    } else if (data.bidan_terakhir_dilihat) {
+        statusText.textContent =
+            'Terakhir dilihat ' + data.bidan_terakhir_dilihat;
+
+        statusText.className = 'text-xs text-gray-500';
+        statusDot.className = 'h-2 w-2 rounded-full bg-gray-400';
+    } else {
+        statusText.textContent = 'Belum Online';
+        statusText.className = 'text-xs text-gray-500';
+        statusDot.className = 'h-2 w-2 rounded-full bg-gray-400';
+    }
+}
+
+// Tetap hentikan proses jika tidak ada pesan baru.
+if (!Array.isArray(data.pesan) || data.pesan.length === 0) {
+    return;
+}
 
             const posisiBawah =
                 areaPesan.scrollHeight - areaPesan.scrollTop - areaPesan.clientHeight;
@@ -360,7 +399,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const sudahDiBawah = posisiBawah < 100;
 
             data.pesan.forEach(function (pesan) {
-                areaPesan.appendChild(buatPesan(pesan));
+
+            // Hilangkan tulisan jika pesan pertama sudah masuk.
+            document.getElementById('pesan-kosong')?.remove();
+
+            areaPesan.appendChild(buatPesan(pesan));
                 lastId = Math.max(lastId, Number(pesan.id));
             });
 
@@ -382,6 +425,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const textarea = form.querySelector('[name="isi"]');
         const tombol = form.querySelector('button[type="submit"]');
         const isi = textarea.value.trim();
+
+        // Cegah pesan terkirim dua kali saat masih proses mengirim.
+        if (tombol.disabled) return;
 
         if (!isi) {
             textarea.focus();
@@ -421,6 +467,14 @@ document.addEventListener('DOMContentLoaded', function () {
         } finally {
             tombol.disabled = false;
             tombol.textContent = 'Kirim';
+        }
+    });
+
+    // Tekan Enter untuk mengirim, Shift + Enter untuk baris baru.
+    form.querySelector('[name="isi"]').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            form.requestSubmit();
         }
     });
 

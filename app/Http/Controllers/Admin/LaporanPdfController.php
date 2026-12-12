@@ -210,12 +210,12 @@ class LaporanPdfController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $judul = match ($tab) {
-            'rekap-kesehatan' => 'Rekap Kesehatan',
-            'kegiatan-posyandu' => 'Kegiatan Posyandu',
-            'data-risiko' => 'Data Risiko',
-            'rekap-pemeriksaan' => 'Rekap Pemeriksaan',
-        };
+       $judul = match ($tab) {
+    'rekap-kesehatan' => 'Rekap Kesehatan',
+    'kegiatan-posyandu' => 'Laporan Kegiatan Posyandu',
+    'data-risiko' => 'Data Risiko',
+    'rekap-pemeriksaan' => 'Rekap Kegiatan',
+};
 
         $data = collect();
         $grafikStatus = null;
@@ -386,80 +386,89 @@ class LaporanPdfController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        if ($tab === 'data-risiko') {
-            // Risiko ibu: pemeriksaan terakhir dengan status perlu perhatian.
-            $ibu = PemeriksaanIbu::query()
-                ->with(['ibu.user', 'ibu.wilayahKerja'])
-                ->terakhirPerIbu()
-                ->where(
-                    'status_kesehatan',
-                    PemeriksaanIbu::PERLU_PERHATIAN
-                )
-                ->whereBetween('tgl_pemeriksaan', [
-                    $mulai->toDateString(),
-                    $akhir->toDateString(),
-                ])
-                ->whereHas('ibu', $filterIbu)
-                ->get();
+   
+/*
+|--------------------------------------------------------------------------
+| TAB 3: DATA RISIKO
+|--------------------------------------------------------------------------
+*/
 
-            foreach ($ibu as $item) {
-                $data->push((object) [
-                    'nama' => $item->ibu?->user?->name ?? '-',
-                    'jenis' => 'Ibu',
-                    'wilayah' => $item->ibu?->wilayahKerja?->nama_wilayah ?? '-',
-                    'tanggal' => $item->tgl_pemeriksaan,
-                    'indikator' => 'Status pemeriksaan: Perlu Perhatian',
-                    'penanda' => ['Perlu Perhatian'],
-                ]);
-            }
+if ($tab === 'data-risiko') {
 
-            // Anak: pemeriksaan terakhir dengan risiko tinggi atau stunting.
-            $anak = PemeriksaanPosyandu::query()
-                ->with(['anak.ibu.wilayahKerja', 'kegiatan'])
-                ->terakhirPerAnak()
-                ->whereHas('kegiatan', $filterKegiatan)
-                ->whereHas('anak.ibu', $filterIbu)
-                ->where(function ($query) {
-                    $query->where(
-                        'tingkat_risiko',
-                        PemeriksaanPosyandu::RISIKO_TINGGI
-                    )->orWhereIn('status_stunting', [
-                        PemeriksaanPosyandu::STUNTING_PENDEK,
-                        PemeriksaanPosyandu::STUNTING_SANGAT_PENDEK,
-                    ]);
-                })
-                ->get();
+    // Risiko ibu: pemeriksaan terakhir dengan status perlu perhatian.
+    $ibu = PemeriksaanIbu::query()
+        ->with(['ibu.user', 'ibu.wilayahKerja'])
+        ->terakhirPerIbu()
+        ->where(
+            'status_kesehatan',
+            PemeriksaanIbu::PERLU_PERHATIAN
+        )
+        ->whereBetween('tgl_pemeriksaan', [
+            $mulai->toDateString(),
+            $akhir->toDateString(),
+        ])
+        ->whereHas('ibu', $filterIbu)
+        ->get();
 
-            foreach ($anak as $item) {
-                $penanda = [];
+    foreach ($ibu as $item) {
+        $data->push((object) [
+            'nama' => $item->ibu?->user?->name ?? '-',
+            'jenis' => 'Ibu',
+            'wilayah' => $item->ibu?->wilayahKerja?->nama_wilayah ?? '-',
+            'tanggal' => $item->tgl_pemeriksaan,
+            'indikator' => 'Skor risiko: '
+                . ($item->skor_risiko ?? '-'),
+            'penanda' => ['Perlu Perhatian'],
+        ]);
+    }
 
-                if ($item->tingkat_risiko === PemeriksaanPosyandu::RISIKO_TINGGI) {
-                    $penanda[] = 'Risiko Tinggi';
-                }
+    // Anak: pemeriksaan terakhir dengan risiko tinggi atau stunting.
+    $anak = PemeriksaanPosyandu::query()
+        ->with(['anak.ibu.wilayahKerja', 'anak.ibu.user', 'kegiatan'])
+        ->terakhirPerAnak()
+        ->whereHas('kegiatan', $filterKegiatan)
+        ->whereHas('anak.ibu', $filterIbu)
+        ->where(function ($query) {
+            $query->where(
+                'tingkat_risiko',
+                PemeriksaanPosyandu::RISIKO_TINGGI
+            )->orWhereIn('status_stunting', [
+                PemeriksaanPosyandu::STUNTING_PENDEK,
+                PemeriksaanPosyandu::STUNTING_SANGAT_PENDEK,
+            ]);
+        })
+        ->get();
 
-                if ($item->status_stunting === PemeriksaanPosyandu::STUNTING_PENDEK) {
-                    $penanda[] = 'Pendek';
-                }
+    foreach ($anak as $item) {
+        $penanda = [];
 
-                if ($item->status_stunting === PemeriksaanPosyandu::STUNTING_SANGAT_PENDEK) {
-                    $penanda[] = 'Sangat Pendek';
-                }
-
-                $data->push((object) [
-                    'nama' => $item->anak?->nama_anak ?? '-',
-                    'jenis' => 'Anak',
-                    'wilayah' => $item->anak?->ibu?->wilayahKerja?->nama_wilayah ?? '-',
-                    'tanggal' => $item->tgl_pemeriksaan
-                        ?? $item->kegiatan?->tanggal,
-                    'indikator' => 'BB: '
-                        . ($item->berat_badan ?? '-')
-                        . ' kg, TB: '
-                        . ($item->tinggi_badan ?? '-')
-                        . ' cm',
-                    'penanda' => $penanda,
-                ]);
-            }
+        if ($item->tingkat_risiko === PemeriksaanPosyandu::RISIKO_TINGGI) {
+            $penanda[] = 'Risiko Tinggi';
         }
+
+        if ($item->status_stunting === PemeriksaanPosyandu::STUNTING_PENDEK) {
+            $penanda[] = 'Pendek';
+        }
+
+        if ($item->status_stunting === PemeriksaanPosyandu::STUNTING_SANGAT_PENDEK) {
+            $penanda[] = 'Sangat Pendek';
+        }
+
+        $data->push((object) [
+            'nama' => $item->anak?->nama_anak ?? '-',
+            'jenis' => 'Anak',
+            'wilayah' => $item->anak?->ibu?->wilayahKerja?->nama_wilayah ?? '-',
+            'tanggal' => $item->tgl_pemeriksaan
+                ?? $item->kegiatan?->tanggal,
+            'indikator' => 'BB: '
+                . ($item->berat_badan ?? '-')
+                . ' kg, TB: '
+                . ($item->tinggi_badan ?? '-')
+                . ' cm',
+            'penanda' => $penanda,
+        ]);
+    }
+}
 
         /*
         |--------------------------------------------------------------------------

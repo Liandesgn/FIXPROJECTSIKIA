@@ -3,6 +3,9 @@
     $filterPeriode = $filterPeriode ?? false;
     $base = $base ?? 'bidan';
 
+    // Konteks asal halaman (dipakai agar tombol Detail Status tetap membawa konteks Data Ibu)
+    $dariDataIbu = $dariDataIbu ?? (request('dari') === 'data-ibu');
+
     $formatTanggal = fn ($t) => $t ? \Carbon\Carbon::parse($t)->format('d/m/Y') : '-';
     $angka = fn ($v) => ($v === null || $v === '') ? '-' : number_format((float) $v, 1, ',', '.');
 
@@ -231,49 +234,50 @@
                     </span>
                     <h2 class="text-base font-bold text-[#542D3D]">Status Kehamilan</h2>
                 </div>
-                @if ($base === 'bidan' && $ibu->sedangHamil())
-                    <a href="{{ route('bidan.pemeriksaan-ibu.status', $ibu->id) }}"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#C9517E] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
-                        Lihat Detail Status
-                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 18l6-6-6-6"/>
-                        </svg>
-                    </a>
-                @endif
             </div>
 
-            <div class="space-y-2.5 p-5">
+            <div class="space-y-4 p-5 text-sm">
                 @if ($ibu->sedangHamil())
-                    <p class="flex justify-between gap-3 text-sm text-slate-700">
-                        <span>Usia kehamilan</span>
-                        <span class="font-semibold text-[#542D3D]">
-                            {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang . ' minggu' : '0 minggu' }}
-                        </span>
-                    </p>
-
-                    <p class="flex justify-between gap-3 text-sm text-slate-700">
-                        <span>HPL</span>
-                        <span class="font-semibold text-[#542D3D]">{{ $formatTanggal($ibu->hpl) }}</span>
-                    </p>
-
-                    @if ($risikoTerakhir)
-                        <p class="flex items-center justify-between gap-3 text-sm text-slate-700">
-                            <span>Tingkat risiko</span>
-                            <span class="inline-flex rounded-full px-3 py-0.5 text-xs font-bold {{ $warnaRisikoTerakhir }}">
-                                {{ ucfirst($risikoTerakhir) }}
+                    <div class="space-y-2.5 text-slate-700">
+                        <p class="flex justify-between gap-3">
+                            <span>Usia kehamilan</span>
+                            <span class="font-semibold text-[#542D3D]">
+                                {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang . ' minggu' : '0 minggu' }}
                             </span>
                         </p>
 
-                        <p class="flex justify-between gap-3 text-sm text-slate-700">
-                            <span>Penyebab</span>
-                            <span class="text-right font-semibold text-[#542D3D]">
-                                {{ $penyebabRisiko !== '' ? $penyebabRisiko : '-' }}
-                            </span>
+                        <p class="flex justify-between gap-3">
+                            <span>HPL</span>
+                            <span class="font-semibold text-[#542D3D]">{{ $formatTanggal($ibu->hpl) }}</span>
                         </p>
+
+                        @if ($risikoTerakhir)
+                            <p class="flex items-center justify-between gap-3">
+                                <span>Tingkat risiko</span>
+                                <span class="inline-flex rounded-full px-3 py-0.5 text-xs font-bold {{ $warnaRisikoTerakhir }}">
+                                    {{ ucfirst($risikoTerakhir) }}
+                                </span>
+                            </p>
+
+                            <p class="flex justify-between gap-3">
+                                <span>Penyebab</span>
+                                <span class="text-right font-semibold text-[#542D3D]">
+                                    {{ $penyebabRisiko !== '' ? $penyebabRisiko : '-' }}
+                                </span>
+                            </p>
+                        @endif
+                    </div>
+
+                    {{-- Tombol di bawah isi kartu: ukuran, warna, dan posisi sama dengan "Lihat Detail Status" pada Data Anak --}}
+                    @if ($base === 'bidan')
+                        <a href="{{ route('bidan.pemeriksaan-ibu.status', $ibu->id) }}{{ $dariDataIbu ? '?dari=data-ibu' : '' }}"
+                           class="inline-flex w-full items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-4 py-2 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
+                            Lihat Detail Status
+                        </a>
                     @endif
                 @else
                     <p class="text-sm text-slate-600">
-                    Ibu saat ini sudah melahirkan.
+                        Ibu saat ini sudah melahirkan.
                     </p>
                 @endif
             </div>
@@ -400,20 +404,40 @@
                     <div class="w-full overflow-x-auto">
                         <svg viewBox="0 0 600 222" class="w-full min-w-[480px]" role="img" aria-label="Grafik perkembangan kehamilan">
 
+                            {{-- Sumbu Y (tegak) dan sumbu X (mendatar) --}}
+                            <line x1="{{ $xKiri - 10 }}" y1="34" x2="{{ $xKiri - 10 }}" y2="178" stroke="#94A3B8" stroke-width="1.5"/>
+                            <line x1="{{ $xKiri - 10 }}" y1="178" x2="{{ $xKanan + 10 }}" y2="178" stroke="#94A3B8" stroke-width="1.5"/>
+
                             @if ($adaBB)
                                 @foreach ([40, 82, 126, 170] as $gy)
                                     <line x1="{{ $xKiri - 10 }}" y1="{{ $gy }}" x2="{{ $xKanan + 10 }}" y2="{{ $gy }}" stroke="#F1D5E0" stroke-dasharray="4 4"/>
+
+                                    {{-- Angka pada sumbu Y --}}
+                                    @if ($bbMax !== $bbMin)
+                                        <text x="{{ $xKiri - 16 }}" y="{{ $gy + 4 }}" font-size="11" text-anchor="end" fill="#64748B">{{ number_format($bbMin + (($yBawah - $gy) / ($yBawah - $yAtas)) * ($bbMax - $bbMin), 1) }}</text>
+                                    @endif
                                 @endforeach
 
-                                <text x="4" y="20" font-size="11" font-weight="700" fill="#64748B">BB (kg)</text>
-                                <text x="{{ $xKiri - 16 }}" y="44" font-size="11" text-anchor="end" fill="#64748B">{{ number_format($bbMax, 1) }}</text>
-                                <text x="{{ $xKiri - 16 }}" y="174" font-size="11" text-anchor="end" fill="#64748B">{{ number_format($bbMin, 1) }}</text>
+                                @if ($bbMax === $bbMin)
+                                    <text x="{{ $xKiri - 16 }}" y="109" font-size="11" text-anchor="end" fill="#64748B">{{ number_format($bbMax, 1) }}</text>
+                                @endif
+
+                                {{-- Judul sumbu Y --}}
+                                <text transform="rotate(-90 12 105)" x="12" y="105" font-size="11" font-weight="700" text-anchor="middle" fill="#542D3D">Berat badan (kg)</text>
                             @else
-                                <line x1="{{ $xKiri - 20 }}" y1="60" x2="{{ $xKanan + 10 }}" y2="60" stroke="#FECACA" stroke-dasharray="4 4"/>
-                                <line x1="{{ $xKiri - 20 }}" y1="150" x2="{{ $xKanan + 10 }}" y2="150" stroke="#BBF7D0" stroke-dasharray="4 4"/>
-                                <text x="8" y="64" font-size="11" font-weight="700" fill="#dc2626">Perlu Perhatian</text>
-                                <text x="8" y="154" font-size="11" font-weight="700" fill="#16a34a">Normal</text>
+                                <line x1="{{ $xKiri - 10 }}" y1="60" x2="{{ $xKanan + 10 }}" y2="60" stroke="#FECACA" stroke-dasharray="4 4"/>
+                                <line x1="{{ $xKiri - 10 }}" y1="150" x2="{{ $xKanan + 10 }}" y2="150" stroke="#BBF7D0" stroke-dasharray="4 4"/>
+                                <text x="{{ $xKiri - 16 }}" y="64" font-size="11" font-weight="700" text-anchor="end" fill="#dc2626">Perlu Perhatian</text>
+                                <text x="{{ $xKiri - 16 }}" y="154" font-size="11" font-weight="700" text-anchor="end" fill="#16a34a">Normal</text>
+
+                                {{-- Judul sumbu Y --}}
+                                <text transform="rotate(-90 12 105)" x="12" y="105" font-size="11" font-weight="700" text-anchor="middle" fill="#542D3D">Status pemeriksaan</text>
                             @endif
+
+                            {{-- Tanda pada sumbu X untuk tiap pemeriksaan --}}
+                            @foreach ($titik as $p)
+                                <line x1="{{ $p['x'] }}" y1="178" x2="{{ $p['x'] }}" y2="183" stroke="#94A3B8" stroke-width="1.5"/>
+                            @endforeach
 
                             @foreach ($titik as $i => $p)
                                 @if ($i > 0)
@@ -442,7 +466,7 @@
                             @endforeach
 
                             <text x="{{ ($xKiri + $xKanan) / 2 }}" y="214" font-size="11" text-anchor="middle" fill="#64748B">
-                                Usia kehamilan (minggu)
+                                Usia kehamilan saat diperiksa (minggu)
                             </text>
                         </svg>
                     </div>
@@ -457,6 +481,14 @@
                             Perlu Perhatian
                         </span>
                     </div>
+
+                    <p class="mt-2 text-xs text-slate-500">
+                        @if ($adaBB)
+                            Cara membaca: garis tegak (kiri) menunjukkan berat badan ibu dalam kg, garis mendatar (bawah) menunjukkan usia kehamilan saat diperiksa dalam minggu. Titik yang naik berarti berat badan bertambah.
+                        @else
+                            Cara membaca: garis tegak (kiri) menunjukkan status pemeriksaan, garis mendatar (bawah) menunjukkan usia kehamilan saat diperiksa dalam minggu.
+                        @endif
+                    </p>
                 @else
                     <div class="flex min-h-48 flex-col items-center justify-center rounded-xl bg-[#FFF5F8]">
                         <p class="text-sm font-semibold text-slate-600">Belum ada data pemeriksaan untuk grafik.</p>

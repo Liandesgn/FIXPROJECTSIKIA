@@ -222,12 +222,43 @@
         default => '-',
     };
 
-    // Usia anak saat ini
-    $tglLahir  = $tanggalLahirAnak ? \Carbon\Carbon::parse($tanggalLahirAnak) : null;
-    $totalBln  = $tglLahir ? (int) $tglLahir->diffInMonths(now()) : null;
-    $labelUsia = $totalBln === null
-        ? '-'
-        : ((intdiv($totalBln, 12) > 0 ? intdiv($totalBln, 12) . ' th ' : '') . ($totalBln % 12) . ' bln');
+  // Usia anak saat ini
+$tglLahir = $tanggalLahirAnak
+    ? \Carbon\Carbon::parse($tanggalLahirAnak)
+    : null;
+
+$totalBln = $tglLahir
+    ? (int) $tglLahir->diffInMonths(now())
+    : null;
+
+$labelUsia = $totalBln === null
+    ? '-'
+    : (
+        (intdiv($totalBln, 12) > 0
+            ? intdiv($totalBln, 12) . ' th '
+            : ''
+        )
+        . ($totalBln % 12) . ' bln'
+    );
+
+// Umur anak saat pemeriksaan terakhir
+$tanggalAcuanUsia = $tanggalTerakhir
+    ? \Carbon\Carbon::parse($tanggalTerakhir)
+    : null;
+
+$totalBulanTerakhir = ($tglLahir && $tanggalAcuanUsia)
+    ? (int) $tglLahir->diffInMonths($tanggalAcuanUsia)
+    : null;
+
+$labelUsiaTerakhir = $totalBulanTerakhir === null
+    ? '-'
+    : (
+        (intdiv($totalBulanTerakhir, 12) > 0
+            ? intdiv($totalBulanTerakhir, 12) . ' th '
+            : ''
+        )
+        . ($totalBulanTerakhir % 12) . ' bln'
+    );
 
     // Identitas ibu
     $nikIbu          = $ambil($ibu, ['nik']);
@@ -445,7 +476,23 @@
     $btnKembali  = 'inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 active:scale-[0.98]';
     $btnEdit     = 'inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-[#E99AB7] px-5 py-2.5 text-sm font-semibold text-[#542D3D] shadow-sm transition hover:border-[#DD87A8] hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]';
 
-    $remahRoti = $isAdmin ? 'Data Master / Data Anak' : ($isBidan ? 'Posyandu Anak' : 'Pendataan Posyandu');
+    // Konteks asal halaman (khusus Bidan):
+    // - dari fitur Posyandu  (?dari=posyandu) -> "Posyandu Anak / Detail", Kembali ke Posyandu
+    // - dari fitur Data Anak (tanpa parameter) -> "Data Anak / Detail", Kembali ke Data Anak
+    $dariPosyandu = $isBidan && request('dari') === 'posyandu';
+
+    $remahRoti = $isAdmin
+        ? 'Data Master / Data Anak'
+        : ($isBidan ? ($dariPosyandu ? 'Posyandu Anak' : 'Data Anak') : 'Pendataan Posyandu');
+
+    $urlKembali = $isIbu
+        ? null
+        : ($dariPosyandu
+            ? route('bidan.data-posyandu.index')
+            : route($base.'.data-anak.index'));
+
+    $urlDetailStatus = route($base . '.data-anak.detail-status', $anak)
+        . ($dariPosyandu ? '?dari=posyandu' : '');
 @endphp
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
@@ -460,7 +507,7 @@
 
             @unless ($isIbu)
                 <div class="flex gap-2">
-                    <a href="{{ route($base.'.data-anak.index') }}" class="{{ $btnKembali }}">Kembali</a>
+                    <a href="{{ $urlKembali }}" class="{{ $btnKembali }}">Kembali</a>
 
                     @if ($isAdmin)
                         @can('anak.update')
@@ -512,16 +559,28 @@
                         @endif
                     </div>
 
-                    <dl class="space-y-2.5 text-slate-700">
-                        <div class="flex justify-between gap-3">
-                            <dt>Z-score TBU</dt>
-                            <dd class="font-semibold text-[#542D3D]">{{ $zScoreTbu !== null ? number_format((float) $zScoreTbu, 2, '.', '') : '-' }}</dd>
-                        </div>
-                        <div class="flex justify-between gap-3">
-                            <dt>Pemeriksaan terakhir</dt>
-                            <dd class="font-semibold text-[#542D3D]">{{ $formatTanggal($tanggalTerakhir) }}</dd>
-                        </div>
-                    </dl>
+                   <dl class="space-y-2.5 text-slate-700">
+    <div class="flex justify-between gap-3">
+        <dt>Umur</dt>
+        <dd class="font-semibold text-[#542D3D]">
+            {{ $labelUsiaTerakhir }}
+        </dd>
+    </div>
+
+    <div class="flex justify-between gap-3">
+        <dt>Tinggi Badan (TB)</dt>
+        <dd class="font-semibold text-[#542D3D]">
+            {{ $satuan($tinggiTerakhir, 'cm') }}
+        </dd>
+    </div>
+
+    <div class="flex justify-between gap-3">
+        <dt>Pemeriksaan terakhir</dt>
+        <dd class="font-semibold text-[#542D3D]">
+            {{ $formatTanggal($tanggalTerakhir) }}
+        </dd>
+    </div>
+</dl>
                 @else
                     @if ($isAdmin)
                         @if ($statusGiziLabel)
@@ -558,7 +617,7 @@
                     </dl>
                 @endif
 
-                <a href="{{ route($base . '.data-anak.detail-status', $anak) }}"
+                <a href="{{ $urlDetailStatus }}"
                    class="inline-flex w-full items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-4 py-2 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
                     Lihat Detail Status
                 </a>
@@ -642,7 +701,11 @@
                                     role="img"
                                     aria-label="Grafik {{ strtolower($grafik['label']) }} anak"
                                 >
-                                    {{-- Garis bantu grafik --}}
+                                    {{-- Sumbu Y (tegak) dan sumbu X (mendatar) --}}
+                                    <line x1="60" y1="34" x2="60" y2="178" stroke="#94A3B8" stroke-width="1.5"/>
+                                    <line x1="60" y1="178" x2="580" y2="178" stroke="#94A3B8" stroke-width="1.5"/>
+
+                                    {{-- Garis bantu dan angka sumbu Y --}}
                                     @foreach ([40, 82, 126, 170] as $gy)
                                         <line
                                             x1="60"
@@ -651,6 +714,28 @@
                                             y2="{{ $gy }}"
                                             stroke="#F1D5E0"
                                             stroke-dasharray="4 4"
+                                        />
+
+                                        <text
+                                            x="54"
+                                            y="{{ $gy + 4 }}"
+                                            font-size="11"
+                                            text-anchor="end"
+                                            fill="#64748B"
+                                        >
+                                            {{ $angka($grafik['minimum'] + ((170 - $gy) / 130) * ($grafik['maksimum'] - $grafik['minimum'])) }}
+                                        </text>
+                                    @endforeach
+
+                                    {{-- Tanda pada sumbu X untuk tiap pemeriksaan --}}
+                                    @foreach ($grafik['points'] as $titikSumbu)
+                                        <line
+                                            x1="{{ $titikSumbu['x'] }}"
+                                            y1="178"
+                                            x2="{{ $titikSumbu['x'] }}"
+                                            y2="183"
+                                            stroke="#94A3B8"
+                                            stroke-width="1.5"
                                         />
                                     @endforeach
 
@@ -761,35 +846,29 @@
                                         @endif
                                     @endforeach
 
-                                    {{-- Label dan skala --}}
+                                    {{-- Judul sumbu Y --}}
                                     <text
-                                        x="4"
-                                        y="20"
+                                        transform="rotate(-90 12 105)"
+                                        x="12"
+                                        y="105"
                                         font-size="11"
                                         font-weight="700"
-                                        fill="#64748B"
+                                        text-anchor="middle"
+                                        fill="#542D3D"
                                     >
                                         {{ $grafik['label'] }} ({{ $grafik['satuan'] }})
                                     </text>
 
+                                    {{-- Judul sumbu X --}}
                                     <text
-                                        x="54"
-                                        y="44"
+                                        x="320"
+                                        y="214"
                                         font-size="11"
-                                        text-anchor="end"
-                                        fill="#64748B"
+                                        font-weight="700"
+                                        text-anchor="middle"
+                                        fill="#542D3D"
                                     >
-                                        {{ $angka($grafik['maksimum']) }}
-                                    </text>
-
-                                    <text
-                                        x="54"
-                                        y="174"
-                                        font-size="11"
-                                        text-anchor="end"
-                                        fill="#64748B"
-                                    >
-                                        {{ $angka($grafik['minimum']) }}
+                                        Tanggal pemeriksaan
                                     </text>
                                 </svg>
                             </div>
@@ -828,7 +907,7 @@
                             @endif
 
                             <p class="mt-2 text-xs text-slate-500">
-                                Grafik menunjukkan perubahan {{ strtolower($grafik['label']) }} berdasarkan hasil pemeriksaan yang tersimpan. Garis putus-putus menunjukkan median standar WHO sesuai umur dan jenis kelamin anak.
+                                Grafik menunjukkan perubahan {{ strtolower($grafik['label']) }} berdasarkan hasil pemeriksaan yang tersimpan. Garis tegak (kiri) menunjukkan {{ strtolower($grafik['label']) }} dalam {{ $grafik['satuan'] }}, garis mendatar (bawah) menunjukkan tanggal pemeriksaan. Garis putus-putus menunjukkan median standar WHO sesuai umur dan jenis kelamin anak.
                             </p>
                         @endif
 

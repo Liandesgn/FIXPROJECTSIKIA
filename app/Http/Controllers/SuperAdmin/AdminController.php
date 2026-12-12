@@ -185,6 +185,7 @@ class AdminController extends Controller
     }
 
     
+
 public function destroy(AdminProfile $admin): RedirectResponse
 {
     $puskesmas = $admin->puskesmas;

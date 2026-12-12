@@ -45,16 +45,22 @@ class DashboardController extends Controller
                 })
                 ->count();
 
-            // Jumlah pengukuran anak berdasarkan
-            // kegiatan Posyandu dalam kelurahan/desa Kader.
-            $stats['pengukuran'] = PemeriksaanPosyandu::query()
-                ->whereHas('kegiatan.rw', function ($query) use ($kelurahanDesaId) {
-                    $query->where(
-                        'kelurahan_desa_id',
-                        $kelurahanDesaId
-                    );
-                })
-                ->count();
+     
+// Jumlah anak unik yang diukur pada bulan berjalan
+// berdasarkan kegiatan Posyandu di kelurahan/desa Kader.
+$stats['pengukuran'] = PemeriksaanPosyandu::query()
+    ->whereBetween('tgl_pemeriksaan', [
+        now()->startOfMonth()->toDateString(),
+        now()->endOfMonth()->toDateString(),
+    ])
+    ->whereHas('kegiatan.rw', function ($query) use ($kelurahanDesaId) {
+        $query->where(
+            'kelurahan_desa_id',
+            $kelurahanDesaId
+        );
+    })
+    ->distinct()
+    ->count('anak_id');
 
             // Jadwal Posyandu mendatang.
             $jadwalTerdekat = KegiatanPosyandu::query()

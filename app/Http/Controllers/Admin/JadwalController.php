@@ -240,94 +240,96 @@ private function dataForm(Admin $admin): array
         return view('admin.jadwal.create', $this->dataForm($admin));
     }
 
-    /**
-     * Simpan jadwal baru.
-     */
-    public function store(Request $request)
-    {
-        $admin = $this->adminLogin();
+   
+/**
+ * Simpan jadwal baru.
+ */
+public function store(Request $request)
+{
+    $admin = $this->adminLogin();
 
-        $data = $request->validate([
-            'tipe_jadwal' => ['required', Rule::in(['posyandu', 'pemeriksaan'])],
-            'jenis_kegiatan' => ['required', 'string', 'max:100'],
-            'tanggal' => ['required', 'date'],
-            'waktu' => ['required'],
-            'lokasi' => ['required', 'string', 'max:255'],
+    $data = $request->validate([
+        'tipe_jadwal' => ['required', Rule::in(['posyandu', 'pemeriksaan'])],
+        'jenis_kegiatan' => ['required', 'string', 'max:100'],
+        'tanggal' => ['required', 'date'],
+        'waktu' => ['required'],
+        'lokasi' => ['required', 'string', 'max:255'],
 
-            'rw_id' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
-            'id_bidan' => ['required', 'integer'],
-            'id_kader' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
+        'rw_id' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
+        'id_bidan' => ['required', 'integer'],
+        'id_kader' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
 
-            'id_wilayah_kerja' => ['required_if:tipe_jadwal,pemeriksaan', 'nullable', 'integer'],
-            'catatan' => ['nullable', 'string'],
+        'id_wilayah_kerja' => ['required_if:tipe_jadwal,pemeriksaan', 'nullable', 'integer'],
+        'catatan' => ['nullable', 'string'],
+    ]);
+
+    if (!$this->bidanValid((int) $data['id_bidan'], $admin)) {
+        return back()->withInput()->withErrors([
+            'id_bidan' => 'Bidan tidak berada dalam wilayah Puskesmas Anda.',
         ]);
+    }
 
-        if (!$this->bidanValid((int) $data['id_bidan'], $admin)) {
+    if ($data['tipe_jadwal'] === 'posyandu') {
+        if (!$this->rwValid((int) $data['rw_id'], $admin)) {
             return back()->withInput()->withErrors([
-                'id_bidan' => 'Bidan tidak berada dalam wilayah Puskesmas Anda.',
+                'rw_id' => 'RW tidak berada dalam wilayah Puskesmas Anda.',
             ]);
         }
 
-        if ($data['tipe_jadwal'] === 'posyandu') {
-            if (!$this->rwValid((int) $data['rw_id'], $admin)) {
-                return back()->withInput()->withErrors([
-                    'rw_id' => 'RW tidak berada dalam wilayah Puskesmas Anda.',
-                ]);
-            }
-
-            if (!$this->kaderValid((int) $data['id_kader'], $admin)) {
-                return back()->withInput()->withErrors([
-                    'id_kader' => 'Kader tidak berada dalam wilayah Puskesmas Anda.',
-                ]);
-            }
-        } else {
-            if (!$this->wilayahValid((int) $data['id_wilayah_kerja'], $admin)) {
-                return back()->withInput()->withErrors([
-                    'id_wilayah_kerja' => 'Wilayah tidak berada dalam Puskesmas Anda.',
-                ]);
-            }
+        if (!$this->kaderValid((int) $data['id_kader'], $admin)) {
+            return back()->withInput()->withErrors([
+                'id_kader' => 'Kader tidak berada dalam wilayah Puskesmas Anda.',
+            ]);
         }
+    } else {
+        if (!$this->wilayahValid((int) $data['id_wilayah_kerja'], $admin)) {
+            return back()->withInput()->withErrors([
+                'id_wilayah_kerja' => 'Wilayah tidak berada dalam Puskesmas Anda.',
+            ]);
+        }
+    }
 
-        DB::transaction(function () use ($data) {
-            $jadwal = Jadwal::create([
+    DB::transaction(function () use ($data) {
+        $jadwal = Jadwal::create([
+            'jenis_kegiatan' => $data['jenis_kegiatan'],
+            'tanggal' => $data['tanggal'],
+            'waktu' => $data['waktu'],
+            'lokasi' => $data['lokasi'],
+        ]);
+
+        if ($data['tipe_jadwal'] === 'posyandu') {
+            $kegiatan = KegiatanPosyandu::create([
+                'id_wilayah' => null,
+                'rw_id' => $data['rw_id'],
                 'jenis_kegiatan' => $data['jenis_kegiatan'],
                 'tanggal' => $data['tanggal'],
                 'waktu' => $data['waktu'],
                 'lokasi' => $data['lokasi'],
             ]);
 
-            if ($data['tipe_jadwal'] === 'posyandu') {
-                $kegiatan = KegiatanPosyandu::create([
-                    'id_wilayah' => null,
-                    'rw_id' => $data['rw_id'],
-                    'jenis_kegiatan' => $data['jenis_kegiatan'],
-                    'tanggal' => $data['tanggal'],
-                    'waktu' => $data['waktu'],
-                    'lokasi' => $data['lokasi'],
-                ]);
+            JadwalPosyandu::create([
+                'id_jadwal' => $jadwal->id_jadwal,
+                'id_kegiatan' => $kegiatan->id,
+                'id_bidan' => $data['id_bidan'],
+                'id_kader' => $data['id_kader'],
+            ]);
+        } else {
+            JadwalPemeriksaan::create([
+                'id_jadwal' => $jadwal->id_jadwal,
+                'id_wilayah_kerja' => $data['id_wilayah_kerja'],
+                'id_bidan' => $data['id_bidan'],
+                'catatan' => $data['catatan'] ?? null,
+            ]);
+        }
+    });
 
-                JadwalPosyandu::create([
-                    'id_jadwal' => $jadwal->id_jadwal,
-                    'id_kegiatan' => $kegiatan->id,
-                    'id_bidan' => $data['id_bidan'],
-                    'id_kader' => $data['id_kader'],
-                ]);
-            } else {
-                JadwalPemeriksaan::create([
-                    'id_jadwal' => $jadwal->id_jadwal,
-                    'id_wilayah_kerja' => $data['id_wilayah_kerja'],
-                    'id_bidan' => $data['id_bidan'],
-                    'catatan' => $data['catatan'] ?? null,
-                ]);
-            }
-        });
+    return redirect()
+        ->route('admin.jadwal.index', [
+            'tab' => $data['tipe_jadwal'],
+        ])
+        ->with('success', 'Jadwal berhasil ditambahkan.');
+}
 
-        return redirect()
-            ->route('admin.jadwal.index', [
-                'tab' => $request->tipe_jadwal
-            ])
-            ->with('success', 'Jadwal berhasil ditambahkan.');
-    }
 
     /**
      * Form edit jadwal.
@@ -360,97 +362,101 @@ private function dataForm(Admin $admin): array
         ));
     }
 
-    /**
-     * Perbarui jadwal.
-     */
-    public function update(Request $request, $id)
-    {
-        $admin = $this->adminLogin();
+   
+/**
+ * Perbarui jadwal.
+ */
+public function update(Request $request, $id)
+{
+    $admin = $this->adminLogin();
 
-        $jadwal = $this->jadwalMilikAdmin($id, $admin);
+    $jadwal = $this->jadwalMilikAdmin($id, $admin);
 
-        $posyandu = JadwalPosyandu::where('id_jadwal', $jadwal->id_jadwal)->first();
-        $pemeriksaan = JadwalPemeriksaan::where('id_jadwal', $jadwal->id_jadwal)->first();
+    $posyandu = JadwalPosyandu::where('id_jadwal', $jadwal->id_jadwal)->first();
+    $pemeriksaan = JadwalPemeriksaan::where('id_jadwal', $jadwal->id_jadwal)->first();
 
-        $tipeJadwal = $posyandu ? 'posyandu' : 'pemeriksaan';
+    // Tentukan jenis jadwal berdasarkan data relasinya.
+    $tipeJadwal = $posyandu ? 'posyandu' : 'pemeriksaan';
 
-        $data = $request->validate([
-            'jenis_kegiatan' => ['required', 'string', 'max:100'],
-            'tanggal' => ['required', 'date'],
-            'waktu' => ['required'],
-            'lokasi' => ['required', 'string', 'max:255'],
+    $data = $request->validate([
+        'jenis_kegiatan' => ['required', 'string', 'max:100'],
+        'tanggal' => ['required', 'date'],
+        'waktu' => ['required'],
+        'lokasi' => ['required', 'string', 'max:255'],
 
-            'rw_id' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
-            'id_bidan' => ['required', 'integer'],
-            'id_kader' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
+        'rw_id' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
+        'id_bidan' => ['required', 'integer'],
+        'id_kader' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
 
-            'id_wilayah_kerja' => ['required_if:tipe_jadwal,pemeriksaan', 'nullable', 'integer'],
-            'catatan' => ['nullable', 'string'],
+        'id_wilayah_kerja' => ['required_if:tipe_jadwal,pemeriksaan', 'nullable', 'integer'],
+        'catatan' => ['nullable', 'string'],
+    ]);
+
+    if (!$this->bidanValid((int) $data['id_bidan'], $admin)) {
+        return back()->withInput()->withErrors([
+            'id_bidan' => 'Bidan tidak berada dalam wilayah Puskesmas Anda.',
         ]);
+    }
 
-        if (!$this->bidanValid((int) $data['id_bidan'], $admin)) {
+    if ($tipeJadwal === 'posyandu') {
+        if (!$this->rwValid((int) $data['rw_id'], $admin)) {
             return back()->withInput()->withErrors([
-                'id_bidan' => 'Bidan tidak berada dalam wilayah Puskesmas Anda.',
+                'rw_id' => 'RW tidak berada dalam wilayah Puskesmas Anda.',
             ]);
         }
 
-        if ($tipeJadwal === 'posyandu') {
-            if (!$this->rwValid((int) $data['rw_id'], $admin)) {
-                return back()->withInput()->withErrors([
-                    'rw_id' => 'RW tidak berada dalam wilayah Puskesmas Anda.',
-                ]);
-            }
-
-            if (!$this->kaderValid((int) $data['id_kader'], $admin)) {
-                return back()->withInput()->withErrors([
-                    'id_kader' => 'Kader tidak berada dalam wilayah Puskesmas Anda.',
-                ]);
-            }
-        } else {
-            if (!$this->wilayahValid((int) $data['id_wilayah_kerja'], $admin)) {
-                return back()->withInput()->withErrors([
-                    'id_wilayah_kerja' => 'Wilayah tidak berada dalam Puskesmas Anda.',
-                ]);
-            }
+        if (!$this->kaderValid((int) $data['id_kader'], $admin)) {
+            return back()->withInput()->withErrors([
+                'id_kader' => 'Kader tidak berada dalam wilayah Puskesmas Anda.',
+            ]);
         }
+    } else {
+        if (!$this->wilayahValid((int) $data['id_wilayah_kerja'], $admin)) {
+            return back()->withInput()->withErrors([
+                'id_wilayah_kerja' => 'Wilayah tidak berada dalam Puskesmas Anda.',
+            ]);
+        }
+    }
 
-        DB::transaction(function () use ($data, $jadwal, $posyandu, $pemeriksaan) {
-            $jadwal->update([
+    DB::transaction(function () use ($data, $jadwal, $posyandu, $pemeriksaan) {
+        $jadwal->update([
+            'jenis_kegiatan' => $data['jenis_kegiatan'],
+            'tanggal' => $data['tanggal'],
+            'waktu' => $data['waktu'],
+            'lokasi' => $data['lokasi'],
+        ]);
+
+        if ($posyandu) {
+            $kegiatan = KegiatanPosyandu::findOrFail($posyandu->id_kegiatan);
+
+            $kegiatan->update([
+                'id_wilayah' => null,
+                'rw_id' => $data['rw_id'],
                 'jenis_kegiatan' => $data['jenis_kegiatan'],
                 'tanggal' => $data['tanggal'],
                 'waktu' => $data['waktu'],
                 'lokasi' => $data['lokasi'],
             ]);
 
-            if ($posyandu) {
-                $kegiatan = KegiatanPosyandu::findOrFail($posyandu->id_kegiatan);
+            $posyandu->update([
+                'id_bidan' => $data['id_bidan'],
+                'id_kader' => $data['id_kader'],
+            ]);
+        } elseif ($pemeriksaan) {
+            $pemeriksaan->update([
+                'id_wilayah_kerja' => $data['id_wilayah_kerja'],
+                'id_bidan' => $data['id_bidan'],
+                'catatan' => $data['catatan'] ?? null,
+            ]);
+        }
+    });
 
-                $kegiatan->update([
-                    'id_wilayah' => null,
-                    'rw_id' => $data['rw_id'],
-                    'jenis_kegiatan' => $data['jenis_kegiatan'],
-                    'tanggal' => $data['tanggal'],
-                    'waktu' => $data['waktu'],
-                    'lokasi' => $data['lokasi'],
-                ]);
-
-                $posyandu->update([
-                    'id_bidan' => $data['id_bidan'],
-                    'id_kader' => $data['id_kader'],
-                ]);
-            } elseif ($pemeriksaan) {
-                $pemeriksaan->update([
-                    'id_wilayah_kerja' => $data['id_wilayah_kerja'],
-                    'id_bidan' => $data['id_bidan'],
-                    'catatan' => $data['catatan'] ?? null,
-                ]);
-            }
-        });
-
-        return redirect()
-            ->route('admin.jadwal.index')
-            ->with('success', 'Jadwal berhasil diperbarui.');
-    }
+    return redirect()
+        ->route('admin.jadwal.index', [
+            'tab' => $tipeJadwal,
+        ])
+        ->with('success', 'Jadwal berhasil diperbarui.');
+}
 
     /**
      * Hapus jadwal.

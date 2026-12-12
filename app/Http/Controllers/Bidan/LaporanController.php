@@ -175,18 +175,17 @@ class LaporanController extends Controller
                 ->count('ibu_id');
 
             // Ibu dengan status perlu perhatian pada periode laporan.
-            $ibuRisiko = PemeriksaanIbu::query()
-                ->terakhirPerIbu()
-                ->where('status_kesehatan', PemeriksaanIbu::PERLU_PERHATIAN)
-                ->whereBetween('tgl_pemeriksaan', [
-                    $tanggalAwalString,
-                    $tanggalAkhirString,
-                ])
-                ->whereHas('ibu.rt', function ($query) use ($rw) {
-                    $query->where('rw_id', $rw->id);
-                })
-                ->distinct()
-                ->count('ibu_id');
+         
+// Ibu dengan status perlu perhatian berdasarkan pemeriksaan terakhir.
+$ibuRisiko = PemeriksaanIbu::query()
+    ->terakhirPerIbu()
+    ->where('status_kesehatan', PemeriksaanIbu::PERLU_PERHATIAN)
+    ->whereHas('ibu.rt', function ($query) use ($rw) {
+        $query->where('rw_id', $rw->id);
+    })
+    ->distinct()
+    ->count('ibu_id');
+
 
             // Pemeriksaan Anak berdasarkan RW tempat kegiatan berlangsung.
             $queryPemeriksaanAnak = function () use (
@@ -356,16 +355,14 @@ class LaporanController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $risikoIbu = PemeriksaanIbu::query()
-            ->with(['ibu.user', 'ibu.wilayahKerja', 'ibu.rt.rw'])
-            ->terakhirPerIbu()
-            ->where('status_kesehatan', PemeriksaanIbu::PERLU_PERHATIAN)
-            ->whereBetween('tgl_pemeriksaan', [
-                $tanggalAwalString,
-                $tanggalAkhirString,
-            ])
-            ->whereHas('ibu', $filterIbu)
-            ->get();
+
+$risikoIbu = PemeriksaanIbu::query()
+    ->with(['ibu.user', 'ibu.wilayahKerja', 'ibu.rt.rw'])
+    ->terakhirPerIbu()
+    ->where('status_kesehatan', PemeriksaanIbu::PERLU_PERHATIAN)
+    ->whereHas('ibu', $filterIbu)
+    ->get();
+
 
         /*
         |--------------------------------------------------------------------------

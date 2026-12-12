@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Bidan;
 
+use App\Models\Konsultasi;
 use App\Enums\StatusKehamilanEnum;
 use App\Http\Controllers\Controller;
 use App\Models\Anak;
 use App\Models\Ibu;
 use App\Models\KegiatanPosyandu;
 use App\Models\PemeriksaanIbu;
+use App\Models\PemeriksaanPosyandu;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -20,7 +22,6 @@ class DashboardController extends Controller
         $wilayah = $user->bidan?->wilayahKerja;
         $wilayahId = $wilayah?->id;
 
-        // Nilai awal statistik dashboard.
         $stats = [
             'ibu_melahirkan' => 0,
             'ibu_hamil' => 0,
@@ -31,10 +32,22 @@ class DashboardController extends Controller
             'konsultasi_menunggu' => 0,
         ];
 
-        $notifikasiTerbaru = collect();
         $jadwalTerdekat = collect();
 
-        // Mengambil data sesuai wilayah tugas Bidan.
+        // Data awal grafik.
+        $grafikIbu = [
+            'normal' => 0,
+            'sedang' => 0,
+            'tinggi' => 0,
+        ];
+
+        $grafikAnak = [
+            'normal' => 0,
+            'waspada' => 0,
+            'pendek' => 0,
+            'sangat_pendek' => 0,
+        ];
+
         if ($wilayahId) {
             $ibuQuery = Ibu::query()
                 ->where('wilayah_kerja_id', $wilayahId);
@@ -70,45 +83,117 @@ class DashboardController extends Controller
                 })
                 ->count();
 
-            // Jumlah ibu dengan hasil pemeriksaan terakhir berisiko tinggi.
-            $stats['ibu_risiko_tinggi'] = PemeriksaanIbu::query()
+            // Pemeriksaan terakhir setiap ibu di wilayah Bidan.
+            $pemeriksaanIbuTerakhir = PemeriksaanIbu::query()
                 ->terakhirPerIbu()
-                ->where('tingkat_risiko', 'tinggi')
                 ->whereHas('ibu', function ($query) use ($wilayahId) {
                     $query->where('wilayah_kerja_id', $wilayahId);
                 })
-                ->distinct()
-                ->count('ibu_id');
+                ->get();
 
-            // Jumlah seluruh kegiatan Posyandu di wilayah Bidan.
+            // Grafik status risiko ibu berdasarkan pemeriksaan terakhir.
+            $grafikIbu = [
+                'normal' => $pemeriksaanIbuTerakhir
+                    ->filter(fn ($item) => strtolower((string) $item->tingkat_risiko) === 'normal')
+                    ->count(),
+
+                'sedang' => $pemeriksaanIbuTerakhir
+                    ->filter(fn ($item) => strtolower((string) $item->tingkat_risiko) === 'sedang')
+                    ->count(),
+
+                'tinggi' => $pemeriksaanIbuTerakhir
+                    ->filter(fn ($item) => strtolower((string) $item->tingkat_risiko) === 'tinggi')
+                    ->count(),
+            ];
+
+            // Jumlah ibu dengan hasil pemeriksaan terakhir berisiko tinggi.
+            $stats['ibu_risiko_tinggi'] = $grafikIbu['tinggi'];
+
+            // Pemeriksaan terakhir setiap anak di wilayah Bidan.
+            $pemeriksaanAnakTerakhir = PemeriksaanPosyandu::query()
+                ->terakhirPerAnak()
+                ->whereHas('anak.ibu', function ($query) use ($wilayahId) {
+                    $query->where('wilayah_kerja_id', $wilayahId);
+                })
+                ->get();
+
+            // Grafik status pertumbuhan anak berdasarkan pemeriksaan terakhir.
+            $grafikAnak = [
+                'normal' => $pemeriksaanAnakTerakhir
+                    ->filter(fn ($item) => strtolower((string) $item->status_stunting) === 'normal')
+                    ->count(),
+
+                'waspada' => $pemeriksaanAnakTerakhir
+                    ->filter(fn ($item) => strtolower((string) $item->status_stunting) === 'waspada')
+                    ->count(),
+
+                'pendek' => $pemeriksaanAnakTerakhir
+                    ->filter(fn ($item) => strtolower((string) $item->status_stunting) === 'pendek')
+                    ->count(),
+
+                'sangat_pendek' => $pemeriksaanAnakTerakhir
+                    ->filter(fn ($item) => strtolower((string) $item->status_stunting) === 'sangat_pendek')
+                    ->count(),
+            ];
+
+            // Jumlah kegiatan Posyandu hari ini di seluruh RW wilayah Bidan.
             $stats['kegiatan_posyandu'] = KegiatanPosyandu::query()
-                ->where('id_wilayah', $wilayahId)
+                ->whereHas('rw', function ($query) use ($wilayah) {
+                    $query->where(
+                        'kelurahan_desa_id',
+                        $wilayah->kelurahan_desa_id
+                    );
+                })
+                ->whereDate('tanggal', today())
                 ->count();
 
-            // Sementara 0 karena fitur konsultasi belum tersedia.
-            $stats['konsultasi_menunggu'] = 0;
+            // Jumlah konsultasi yang menunggu balasan Bidan.
+            $konsultasiMenunggu = Konsultasi::query()
+                ->where('id_bidan', $user->bidan?->id)
+                ->whereHas('ibu', function ($query) use ($wilayah) {
+                    $query->whereHas('wilayahKerja', function ($wilayahQuery) use ($wilayah) {
+                        $wilayahQuery->where(
+                            'kelurahan_desa_id',
+                            $wilayah->kelurahan_desa_id
+                        );
+                    });
+                })
+                ->with(['sesi.pesan'])
+                ->get();
 
-            // Jadwal Posyandu terdekat.
+            $stats['konsultasi_menunggu'] = $konsultasiMenunggu
+                ->filter(function ($konsultasi) {
+                    $sesiAktif = $konsultasi->sesi
+                        ->where('status', 'aktif')
+                        ->sortByDesc('tanggal_sesi')
+                        ->first();
+
+                    if (!$sesiAktif) {
+                        return false;
+                    }
+
+                    $pesanTerakhir = $sesiAktif->pesan
+                        ->sortByDesc('created_at')
+                        ->first();
+
+                    return $pesanTerakhir
+                        && $pesanTerakhir->pengirim === 'ibu'
+                        && $pesanTerakhir->jenis !== 'otomatis';
+                })
+                ->count();
+
+            // Jadwal Posyandu terdekat di wilayah Bidan.
             $jadwalTerdekat = KegiatanPosyandu::query()
-                ->with('wilayah')
-                ->where('id_wilayah', $wilayahId)
+                ->with(['wilayah', 'rw.kelurahanDesa'])
+                ->whereHas('rw', function ($query) use ($wilayah) {
+                    $query->where(
+                        'kelurahan_desa_id',
+                        $wilayah->kelurahan_desa_id
+                    );
+                })
                 ->whereDate('tanggal', '>=', today())
                 ->orderBy('tanggal')
                 ->orderBy('waktu')
-                ->limit(5)
-                ->get();
-
-            // Notifikasi hanya untuk ibu dengan risiko tinggi.
-            // Mengambil pemeriksaan terakhir setiap ibu agar tidak
-            // menampilkan pemeriksaan lama yang sudah berubah status.
-            $notifikasiTerbaru = PemeriksaanIbu::query()
-                ->terakhirPerIbu()
-                ->with(['ibu.user'])
-                ->where('tingkat_risiko', 'tinggi')
-                ->whereHas('ibu', function ($query) use ($wilayahId) {
-                    $query->where('wilayah_kerja_id', $wilayahId);
-                })
-                ->orderByDesc('tgl_pemeriksaan')
                 ->limit(5)
                 ->get();
         }
@@ -118,7 +203,8 @@ class DashboardController extends Controller
             'wilayah' => $wilayah,
             'stats' => $stats,
             'jadwalTerdekat' => $jadwalTerdekat,
-            'notifikasiTerbaru' => $notifikasiTerbaru,
+            'grafikIbu' => $grafikIbu,
+            'grafikAnak' => $grafikAnak,
         ]);
     }
 }

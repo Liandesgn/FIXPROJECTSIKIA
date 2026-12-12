@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', ($base ?? 'admin') === 'bidan' ? 'Laporan Wilayah' : 'Laporan & Rekapitulasi')
@@ -9,11 +10,11 @@
 
     $judul = $isBidan ? 'Laporan Wilayah' : 'Laporan & Rekapitulasi';
 
-$subjudul = $isBidan
-    ? ($namaPosyandu ?? 'Semua Posyandu')
-    : ($namaWilayah ?? 'Puskesmas');
+    $subjudul = $isBidan
+        ? ($namaPosyandu ?? 'Semua Posyandu')
+        : ($namaWilayah ?? 'Puskesmas');
 
-    // Kunci tab tetap (dipakai route & PDF), hanya label yang berubah.
+    // Kunci tab tetap dipakai untuk route dan PDF.
     $tabs = [
         'rekap-kesehatan'   => 'Rekap Kesehatan',
         'kegiatan-posyandu' => 'Laporan Kegiatan',
@@ -58,6 +59,31 @@ $subjudul = $isBidan
     $dataRisiko = $dataRisiko ?? collect();
     $rekapPemeriksaan = $rekapPemeriksaan ?? collect();
 
+    // Pagination sisi tampilan.
+    $perHalaman = 10;
+
+    $jadikanPaginator = function ($data) use ($perHalaman) {
+        if ($data instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator) {
+            return $data;
+        }
+
+        $semua = collect($data)->values();
+        $halamanTerakhir = max(1, (int) ceil($semua->count() / $perHalaman));
+        $halaman = min(max(1, (int) request('page', 1)), $halamanTerakhir);
+
+        return new \Illuminate\Pagination\LengthAwarePaginator(
+            $semua->forPage($halaman, $perHalaman)->values(),
+            $semua->count(),
+            $perHalaman,
+            $halaman,
+            ['path' => url()->current()]
+        );
+    };
+
+    $rekapWilayah     = $jadikanPaginator($rekapWilayah);
+    $kegiatanPosyandu = $jadikanPaginator($kegiatanPosyandu);
+    $dataRisiko       = $jadikanPaginator($dataRisiko);
+
     $adaRutePdf = \Illuminate\Support\Facades\Route::has($base . '.laporan.pdf');
 
     $hitung = fn ($x) => $x instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator
@@ -82,7 +108,6 @@ $subjudul = $isBidan
         ) === 0,
 
         'kegiatan-posyandu' => $hitung($kegiatanPosyandu) === 0,
-
         'data-risiko' => $hitung($dataRisiko) === 0,
 
         'rekap-pemeriksaan' => (
@@ -99,7 +124,15 @@ $subjudul = $isBidan
         'rekap-pemeriksaan' => 'Belum ada pemeriksaan atau kegiatan pada periode ini.',
     };
 
-    // Pagination (rekap kesehatan, laporan kegiatan, data risiko).
+    // Judul card per tab.
+    $judulCard = match ($tabAktif) {
+        'rekap-kesehatan' => $isBidan ? 'Rekap per Posyandu (RW)' : 'Rekap per kelurahan/desa',
+        'kegiatan-posyandu' => 'Laporan Kegiatan Posyandu',
+        'data-risiko' => 'Data Risiko Ibu dan Anak',
+        'rekap-pemeriksaan' => 'Rekap Kegiatan per Bulan',
+    };
+
+    // Pagination.
     $pg = match ($tabAktif) {
         'rekap-kesehatan' => $rekapWilayah,
         'kegiatan-posyandu' => $kegiatanPosyandu,
@@ -346,15 +379,9 @@ $subjudul = $isBidan
 
         <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
-            @if ($tabAktif === 'rekap-kesehatan')
-                <h2 class="px-4 pb-1 pt-4 text-sm font-bold text-[#542D3D]">
-@if ($isBidan)
-    Rekap per Posyandu (RW)
-@else
-    Rekap per kelurahan/desa
-@endif
-                </h2>
-            @endif
+            <h2 class="px-4 pb-1 pt-4 text-sm font-bold text-[#542D3D]">
+                {{ $judulCard }}
+            </h2>
 
             <div class="overflow-x-auto">
 

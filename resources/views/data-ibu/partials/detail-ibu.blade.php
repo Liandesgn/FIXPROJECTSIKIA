@@ -381,21 +381,41 @@
                         <svg viewBox="0 0 600 250" class="w-full min-w-[480px]" role="img"
                              aria-label="Grafik perkembangan kehamilan">
 
+                            {{-- Sumbu Y (tegak) dan sumbu X (mendatar) --}}
+                            <line x1="{{ $xKiri - 10 }}" y1="34" x2="{{ $xKiri - 10 }}" y2="178" stroke="#94A3B8" stroke-width="1.5"/>
+                            <line x1="{{ $xKiri - 10 }}" y1="178" x2="{{ $xKanan + 10 }}" y2="178" stroke="#94A3B8" stroke-width="1.5"/>
+
                             @if ($adaBB)
                                 @foreach ([40, 82, 126, 170] as $gy)
                                     <line x1="{{ $xKiri - 10 }}" y1="{{ $gy }}" x2="{{ $xKanan + 10 }}" y2="{{ $gy }}"
                                           stroke="#F1D5E0" stroke-dasharray="4 4"/>
+
+                                    {{-- Angka pada sumbu Y --}}
+                                    @if ($bbMax !== $bbMin)
+                                        <text x="{{ $xKiri - 16 }}" y="{{ $gy + 4 }}" font-size="11" text-anchor="end" fill="#64748B">{{ number_format($bbMin + (($yBawah - $gy) / ($yBawah - $yAtas)) * ($bbMax - $bbMin), 1) }}</text>
+                                    @endif
                                 @endforeach
 
-                                <text x="4" y="20" font-size="11" font-weight="700" fill="#64748B">BB (kg)</text>
-                                <text x="{{ $xKiri - 16 }}" y="44" font-size="11" text-anchor="end" fill="#64748B">{{ number_format($bbMax, 1) }}</text>
-                                <text x="{{ $xKiri - 16 }}" y="174" font-size="11" text-anchor="end" fill="#64748B">{{ number_format($bbMin, 1) }}</text>
+                                @if ($bbMax === $bbMin)
+                                    <text x="{{ $xKiri - 16 }}" y="109" font-size="11" text-anchor="end" fill="#64748B">{{ number_format($bbMax, 1) }}</text>
+                                @endif
+
+                                {{-- Judul sumbu Y --}}
+                                <text transform="rotate(-90 12 105)" x="12" y="105" font-size="11" font-weight="700" text-anchor="middle" fill="#542D3D">Berat badan (kg)</text>
                             @else
-                                <line x1="{{ $xKiri - 20 }}" y1="60" x2="{{ $xKanan + 10 }}" y2="60" stroke="#FECACA" stroke-dasharray="4 4"/>
-                                <line x1="{{ $xKiri - 20 }}" y1="150" x2="{{ $xKanan + 10 }}" y2="150" stroke="#BBF7D0" stroke-dasharray="4 4"/>
-                                <text x="8" y="64" font-size="11" font-weight="700" fill="#dc2626">Perlu Perhatian</text>
-                                <text x="8" y="154" font-size="11" font-weight="700" fill="#16a34a">Normal</text>
+                                <line x1="{{ $xKiri - 10 }}" y1="60" x2="{{ $xKanan + 10 }}" y2="60" stroke="#FECACA" stroke-dasharray="4 4"/>
+                                <line x1="{{ $xKiri - 10 }}" y1="150" x2="{{ $xKanan + 10 }}" y2="150" stroke="#BBF7D0" stroke-dasharray="4 4"/>
+                                <text x="{{ $xKiri - 16 }}" y="64" font-size="11" font-weight="700" text-anchor="end" fill="#dc2626">Perlu Perhatian</text>
+                                <text x="{{ $xKiri - 16 }}" y="154" font-size="11" font-weight="700" text-anchor="end" fill="#16a34a">Normal</text>
+
+                                {{-- Judul sumbu Y --}}
+                                <text transform="rotate(-90 12 105)" x="12" y="105" font-size="11" font-weight="700" text-anchor="middle" fill="#542D3D">Status pemeriksaan</text>
                             @endif
+
+                            {{-- Tanda pada sumbu X untuk tiap pemeriksaan --}}
+                            @foreach ($titik as $p)
+                                <line x1="{{ $p['x'] }}" y1="178" x2="{{ $p['x'] }}" y2="183" stroke="#94A3B8" stroke-width="1.5"/>
+                            @endforeach
 
                             {{-- Garis: warna mengikuti status di titik tujuan --}}
                             @foreach ($titik as $i => $p)
@@ -442,6 +462,11 @@
                                 </text>
                             @endif
                             @endforeach
+
+                            {{-- Judul sumbu X --}}
+                            <text x="{{ ($xKiri + $xKanan) / 2 }}" y="242" font-size="11" font-weight="700" text-anchor="middle" fill="#542D3D">
+                                Tanggal pemeriksaan (atas) dan usia kehamilan dalam minggu (bawah)
+                            </text>
                         </svg>
                     </div>
 
@@ -449,6 +474,14 @@
                         <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-green-600"></span> Normal</span>
                         <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-full bg-red-600"></span> Perlu Perhatian</span>
                     </div>
+
+                    <p class="mt-2 text-xs text-slate-500">
+                        @if ($adaBB)
+                            Cara membaca: garis tegak (kiri) menunjukkan berat badan ibu dalam kg, garis mendatar (bawah) menunjukkan tanggal pemeriksaan dan usia kehamilan dalam minggu. Titik yang naik berarti berat badan bertambah.
+                        @else
+                            Cara membaca: garis tegak (kiri) menunjukkan status pemeriksaan, garis mendatar (bawah) menunjukkan tanggal pemeriksaan dan usia kehamilan dalam minggu.
+                        @endif
+                    </p>
                 @else
                     <div class="flex min-h-48 flex-col items-center justify-center rounded-xl bg-[#FFF5F8]">
                         <p class="text-sm font-semibold text-slate-600">Belum ada data pemeriksaan</p>

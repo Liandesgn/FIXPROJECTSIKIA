@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Laporan Super Admin')
@@ -43,6 +42,93 @@
         'jumlah_kegiatan' => 0,
         'anak_diperiksa' => 0,
     ];
+
+    // Membagi data per halaman (10 baris).
+    // Jika controller sudah mengirim paginator, dipakai apa adanya.
+    // Jika berupa collection/array, dibagi per halaman di sini.
+    $paginasi = function ($data, int $perHalaman = 10) {
+        if ($data instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator) {
+            $pg = $data;
+        } else {
+            $semua = collect($data)->values();
+            $total = $semua->count();
+
+            $halamanTerakhir = max(1, (int) ceil($total / $perHalaman));
+            $halaman = min(max(1, (int) request('page', 1)), $halamanTerakhir);
+
+            $pg = new \Illuminate\Pagination\LengthAwarePaginator(
+                $semua->forPage($halaman, $perHalaman)->values(),
+                $total,
+                $perHalaman,
+                $halaman,
+                ['path' => url()->current()]
+            );
+        }
+
+        return $pg->appends(request()->except('page'));
+    };
+
+    // Tampilan tombol halaman (dipakai oleh tiga tab di bawah).
+    $paginasiHtml = function ($pg) {
+        $awal   = max($pg->currentPage() - 1, 1);
+        $akhir  = min($pg->currentPage() + 1, $pg->lastPage());
+        $btn    = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-[#F1D5E0] bg-white px-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0]';
+        $btnOff = 'inline-flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-lg border border-[#F1D5E0] bg-white text-lg text-slate-300';
+        $titik  = '<span class="px-1 text-slate-400">…</span>';
+
+        $tautan = fn ($url, $label, $kelas, $aria = null) =>
+            '<a href="'.e($url).'"'
+            .($aria ? ' aria-label="'.e($aria).'"' : '')
+            .' class="'.$kelas.'">'.$label.'</a>';
+
+        $tombol = '';
+
+        if ($pg->hasPages()) {
+            $tombol .= '<div class="inline-flex items-center gap-1">';
+
+            $tombol .= $pg->onFirstPage()
+                ? '<span class="'.$btnOff.'" aria-disabled="true">‹</span>'
+                : $tautan($pg->previousPageUrl(), '‹', $btn.' text-lg text-[#C9517E]', 'Halaman sebelumnya');
+
+            if ($awal > 1) {
+                $tombol .= $tautan($pg->url(1), '1', $btn);
+
+                if ($awal > 2) {
+                    $tombol .= $titik;
+                }
+            }
+
+            for ($i = $awal; $i <= $akhir; $i++) {
+                $tombol .= $i === $pg->currentPage()
+                    ? '<span aria-current="page" class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-[#C9517E] px-2 text-sm font-bold text-white shadow-sm">'.$i.'</span>'
+                    : $tautan($pg->url($i), $i, $btn);
+            }
+
+            if ($akhir < $pg->lastPage()) {
+                if ($akhir < $pg->lastPage() - 1) {
+                    $tombol .= $titik;
+                }
+
+                $tombol .= $tautan($pg->url($pg->lastPage()), $pg->lastPage(), $btn);
+            }
+
+            $tombol .= $pg->hasMorePages()
+                ? $tautan($pg->nextPageUrl(), '›', $btn.' text-lg text-[#C9517E]', 'Halaman berikutnya')
+                : '<span class="'.$btnOff.'" aria-disabled="true">›</span>';
+
+            $tombol .= '</div>';
+        }
+
+        return new \Illuminate\Support\HtmlString(
+            '<div class="border-t border-[#F1D5E0] bg-white px-4 py-3">'
+            .'<nav class="flex flex-col items-center justify-between gap-3 sm:flex-row" aria-label="Navigasi halaman">'
+            .'<p class="text-xs font-medium text-slate-600">Menampilkan '
+            .($pg->firstItem() ?? 0).'–'.($pg->lastItem() ?? 0)
+            .' dari '.$pg->total().' data</p>'
+            .$tombol
+            .'</nav></div>'
+        );
+    };
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -184,6 +270,10 @@
     {{-- REKAP KESEHATAN --}}
     @elseif ($tabAktif === 'rekap-kesehatan')
 
+        @php
+            $pgRekap = $paginasi($rekapPuskesmas ?? []);
+        @endphp
+
         {{-- EMPAT KARTU RINGKASAN --}}
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
 
@@ -284,7 +374,7 @@
                     </thead>
 
                     <tbody class="divide-y divide-[#F7E6ED]">
-                        @forelse ($rekapPuskesmas as $item)
+                        @forelse ($pgRekap as $item)
                             <tr class="transition hover:bg-[#FCE7F0]/50">
                                 <td class="{{ $tdClass }} font-bold text-[#542D3D]">
                                     {{ $item->nama_puskesmas }}
@@ -323,10 +413,16 @@
                     </tbody>
                 </table>
             </div>
+
+            {{ $paginasiHtml($pgRekap) }}
         </div>
 
     {{-- LAPORAN KEGIATAN --}}
     @elseif ($tabAktif === 'laporan-kegiatan')
+
+        @php
+            $pgKegiatan = $paginasi($kegiatanPosyandu ?? []);
+        @endphp
 
         <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
             <div class="border-b border-[#F1D5E0] px-4 py-4">
@@ -351,7 +447,7 @@
                     </thead>
 
                     <tbody class="divide-y divide-[#F7E6ED]">
-                        @forelse ($kegiatanPosyandu as $item)
+                        @forelse ($pgKegiatan as $item)
                             <tr class="transition hover:bg-[#FCE7F0]/50">
                                 <td class="{{ $tdClass }} whitespace-nowrap">
                                     {{ $item->tanggal
@@ -387,10 +483,16 @@
                     </tbody>
                 </table>
             </div>
+
+            {{ $paginasiHtml($pgKegiatan) }}
         </div>
 
     {{-- DATA RISIKO --}}
     @elseif ($tabAktif === 'data-risiko')
+
+        @php
+            $pgRisiko = $paginasi($dataRisiko ?? []);
+        @endphp
 
         <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
             <div class="border-b border-[#F1D5E0] px-4 py-4">
@@ -416,7 +518,7 @@
                     </thead>
 
                     <tbody class="divide-y divide-[#F7E6ED]">
-                        @forelse ($dataRisiko as $item)
+                        @forelse ($pgRisiko as $item)
                             <tr class="transition hover:bg-[#FCE7F0]/50">
                                 <td class="{{ $tdClass }} font-bold text-[#542D3D]">
                                     {{ $item->nama }}
@@ -457,6 +559,8 @@
                     </tbody>
                 </table>
             </div>
+
+            {{ $paginasiHtml($pgRisiko) }}
         </div>
 
     {{-- REKAP KEGIATAN --}}

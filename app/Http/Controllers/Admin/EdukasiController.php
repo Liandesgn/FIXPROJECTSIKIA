@@ -21,41 +21,87 @@ class EdukasiController extends Controller
     }
 
     /**
-     * Menyiapkan halaman daftar materi edukasi.
-     */
-    private function halamanDaftar(
-        Request $request,
-        bool $showCreateModal = false,
-        ?Edukasi $editingEdukasi = null
-    ) {
-        $this->adminLogin();
+ * Menyiapkan halaman daftar materi edukasi.
+ */
+private function halamanDaftar(
+    Request $request,
+    bool $showCreateModal = false,
+    ?Edukasi $editingEdukasi = null
+) {
+    $this->adminLogin();
 
-        $query = Edukasi::query();
+    // Daftar kategori untuk dropdown filter.
+    $daftarKategori = [
+        'Nutrisi Ibu Hamil',
+        'Persiapan Persalinan',
+        'Imunisasi Anak',
+    ];
 
-        if ($request->filled('keyword')) {
-            $keyword = $request->keyword;
+    // Kategori yang sedang dipilih.
+    $kategoriTerpilih = $request->input('kategori', '');
 
-            $query->where(function ($q) use ($keyword) {
-                $q->where('judul', 'like', "%{$keyword}%")
-                    ->orWhere('ringkasan', 'like', "%{$keyword}%");
-            });
-        }
+    $query = Edukasi::query();
 
-        if ($request->filled('kategori')) {
-            $query->where('kategori', $request->kategori);
-        }
+    if ($request->filled('keyword')) {
+        $keyword = $request->keyword;
 
-        $edukasis = $query
-            ->latest()
-            ->paginate(10)
-            ->withQueryString();
-
-        return view('admin.edukasi.index', [
-            'edukasis' => $edukasis,
-            'showCreateModal' => $showCreateModal,
-            'editingEdukasi' => $editingEdukasi,
-        ]);
+        $query->where(function ($q) use ($keyword) {
+            $q->where('judul', 'like', "%{$keyword}%")
+                ->orWhere('ringkasan', 'like', "%{$keyword}%");
+        });
     }
+
+    if ($request->filled('kategori')) {
+        $query->where('kategori', $kategoriTerpilih);
+    }
+
+    $edukasis = $query
+        ->latest()
+        ->paginate(10)
+        ->withQueryString();
+
+    return view('admin.edukasi.index', [
+        'edukasis' => $edukasis,
+        'daftarKategori' => $daftarKategori,
+        'kategoriTerpilih' => $kategoriTerpilih,
+        'showCreateModal' => $showCreateModal,
+        'editingEdukasi' => $editingEdukasi,
+    ]);
+}
+
+
+/**
+ * Menampilkan detail materi edukasi untuk Admin.
+ */
+public function show($id)
+{
+    $this->adminLogin();
+
+    $edukasi = Edukasi::findOrFail($id);
+
+    return view('admin.edukasi.show', compact('edukasi'));
+}
+
+/**
+ * Mengunduh file PDF materi edukasi untuk Admin.
+ */
+public function download($id)
+{
+    $this->adminLogin();
+
+    $edukasi = Edukasi::findOrFail($id);
+
+    if (!$edukasi->file_materi) {
+        abort(404, 'File materi PDF tidak tersedia.');
+    }
+
+    if (!Storage::disk('public')->exists($edukasi->file_materi)) {
+        abort(404, 'File materi PDF tidak ditemukan.');
+    }
+
+    return Storage::disk('public')->download($edukasi->file_materi);
+}
+
 
     /**
      * Daftar materi edukasi.

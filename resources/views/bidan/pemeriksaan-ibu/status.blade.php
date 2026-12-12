@@ -36,6 +36,29 @@
 
     $namaIbu = $ibu->user?->name ?? 'Ibu';
 
+    // Menentukan asal halaman.
+    $base = $base ?? 'bidan';
+    $dariDataIbu = request('dari') === 'data-ibu';
+
+    if ($base === 'admin') {
+        $remahRoti = 'Data Master / Data Ibu / Detail / Detail Status';
+        $urlKembali = route('admin.data-ibu.show', $ibu->id);
+    } else {
+        $remahRoti = $dariDataIbu
+            ? 'Data Ibu / Detail / Detail Status'
+            : 'Pemeriksaan / Detail / Detail Status';
+
+        $urlKembali = route('bidan.pemeriksaan-ibu.show', $ibu->id)
+            . ($dariDataIbu ? '?dari=data-ibu' : '');
+    }
+
+    // Isian yang sama dengan kartu Status Kehamilan.
+    $usiaKehamilanTeks = $ibu->usia_kehamilan_sekarang !== null
+        ? $ibu->usia_kehamilan_sekarang . ' minggu'
+        : '0 minggu';
+
+    $hplTeks = $formatTanggal($ibu->hpl);
+
     if (str_contains(strtolower($teksFaktor), 'preeklampsia')) {
         $aturan = 'Preeklampsia → otomatis risiko Tinggi';
     } elseif ($tinggi) {
@@ -57,6 +80,10 @@
                 : 'Lakukan pemeriksaan lebih lanjut kepada Bidan'));
 
     $baris = [
+        'Usia Kehamilan'       => $usiaKehamilanTeks,
+        'HPL'                  => $hplTeks,
+        'Tingkat Risiko'       => $labelRisiko,
+        'Penyebab'             => $teksFaktor,
         'Pemeriksaan terakhir' => $formatTanggal($pemeriksaan->tgl_pemeriksaan),
         'Faktor Risiko'        => $teksFaktor,
         'Aturan'               => $aturan,
@@ -73,11 +100,11 @@
                 Detail Status {{ $namaIbu }}
             </h1>
             <p class="mt-1 text-sm font-medium text-slate-700">
-                Pemeriksaan / Detail / Detail Status
+                {{ $remahRoti }}
             </p>
         </div>
 
-        <a href="{{ route('bidan.pemeriksaan-ibu.show', $ibu->id) }}"
+        <a href="{{ $urlKembali }}"
            class="inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
             Kembali
         </a>
@@ -105,7 +132,13 @@
             @foreach ($baris as $label => $nilai)
                 <div class="grid grid-cols-1 gap-1 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
                     <dt class="font-semibold text-slate-600">{{ $label }}</dt>
-                    <dd class="break-words font-bold text-[#542D3D]">{{ $nilai }}</dd>
+                    <dd class="break-words font-bold text-[#542D3D]">
+                        @if ($label === 'Tingkat Risiko')
+                            <span class="inline-flex rounded-full px-3 py-0.5 text-xs font-bold {{ $warnaRisiko }}">{{ $nilai }}</span>
+                        @else
+                            {{ $nilai }}
+                        @endif
+                    </dd>
                 </div>
             @endforeach
         </dl>

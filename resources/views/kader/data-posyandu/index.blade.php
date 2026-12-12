@@ -148,10 +148,7 @@
                     Cari
                 </button>
 
-                @if ($sedangMencari)
-                    <a href="{{ route($routePrefix . '.data-posyandu.index') }}"
-                       class="text-center text-sm font-semibold text-[#C9517E] hover:underline">Reset</a>
-                @endif
+            
             </form>
         </div>
 
@@ -220,7 +217,8 @@
                                 <div class="flex items-center justify-center gap-2">
 
                                     {{-- Detail --}}
-                                    <a href="{{ route($routePrefix . '.data-anak.show', $anak->anak_id) }}"
+                                    {{-- ?dari=posyandu: halaman detail tetap berada di konteks Posyandu (khusus Bidan) --}}
+                                    <a href="{{ route($routePrefix . '.data-anak.show', $anak->anak_id) }}{{ $routePrefix === 'bidan' ? '?dari=posyandu' : '' }}"
                                        class="{{ $btnAksi }} bg-[#C9517E] text-white hover:bg-[#B7436D]">
                                         Detail
                                     </a>

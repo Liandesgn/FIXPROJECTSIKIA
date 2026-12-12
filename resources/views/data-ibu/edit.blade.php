@@ -108,7 +108,7 @@
 <div class="mx-auto w-full max-w-3xl space-y-5">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Data Ibu</h1>
-        <p class="mt-1 text-sm font-medium text-slate-700">Data Master / Data Ibu / Edit Data Ibu</p>
+        <p class="mt-1 text-sm font-medium text-slate-700">Data Master / Data Ibu / Edit</p>
     </div>
 
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">

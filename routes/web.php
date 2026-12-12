@@ -86,6 +86,16 @@ Route::middleware('auth')->group(function () {
     Route::get('modul/{module}', [ComingSoonController::class, 'show'])
         ->name('panel.module');
 
+// Memperbarui aktivitas pengguna
+Route::post('/aktivitas/heartbeat', function (\Illuminate\Http\Request $request) {
+    $request->user()->forceFill([
+        'last_activity_at' => now(),
+    ])->saveQuietly();
+
+    return response()->json([
+        'success' => true,
+    ]);
+})->name('aktivitas.heartbeat');
 
 /*
 |--------------------------------------------------------------------------
@@ -400,29 +410,38 @@ Route::patch('notifikasi/baca-semua', [NotifikasiController::class, 'markAllAsRe
                 ->middleware('can:user.activate')
                 ->name('ibu.toggle-status');
 
-                // Modul 5 - Kelola Edukasi
-            Route::prefix('edukasi')
-                ->name('edukasi.')
-                ->group(function () {
+// Modul 5 - Kelola Edukasi
+Route::prefix('edukasi')
+    ->name('edukasi.')
+    ->group(function () {
 
-                Route::get('/', [EdukasiController::class, 'index'])
-                    ->name('index');
+        Route::get('/', [EdukasiController::class, 'index'])
+            ->name('index');
 
-                Route::get('/create', [EdukasiController::class, 'create'])
-                    ->name('create');
+        Route::get('/create', [EdukasiController::class, 'create'])
+            ->name('create');
 
-                Route::post('/', [EdukasiController::class, 'store'])
-                    ->name('store');
+        Route::post('/', [EdukasiController::class, 'store'])
+            ->name('store');
 
-                Route::get('/{edukasi}/edit', [EdukasiController::class, 'edit'])
-                    ->name('edit');
+        // Membaca detail materi edukasi
+        Route::get('/{id}', [EdukasiController::class, 'show'])
+            ->name('show');
 
-                Route::put('/{edukasi}', [EdukasiController::class, 'update'])
-                    ->name('update');
+        // Mengunduh PDF materi edukasi
+        Route::get('/{id}/download', [EdukasiController::class, 'download'])
+            ->name('download');
 
-                Route::delete('/{edukasi}', [EdukasiController::class, 'destroy'])
-                    ->name('destroy');
-            });
+        Route::get('/{edukasi}/edit', [EdukasiController::class, 'edit'])
+            ->name('edit');
+
+        Route::put('/{edukasi}', [EdukasiController::class, 'update'])
+            ->name('update');
+
+        Route::delete('/{edukasi}', [EdukasiController::class, 'destroy'])
+            ->name('destroy');
+    });
+
                     
             // Modul 4 - Kelola Jadwal
             Route::prefix('jadwal')

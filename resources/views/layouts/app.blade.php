@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#FCE7F0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') — SI-KIA</title>
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -885,7 +886,42 @@
             });
         });
     </script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
 
+        // Catat aktivitas pengguna
+        function kirimAktivitas() {
+            if (document.visibilityState !== 'visible') {
+                return;
+            }
+
+            fetch("{{ route('aktivitas.heartbeat') }}", {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({})
+            });
+        }
+
+        // Catat saat halaman dibuka
+        kirimAktivitas();
+
+        // Perbarui setiap 20 detik
+        setInterval(kirimAktivitas, 20000);
+
+        // Perbarui saat pengguna kembali membuka tab
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') {
+                kirimAktivitas();
+            }
+        });
+
+    });
+</script>
     @stack('scripts')
 
 </body>

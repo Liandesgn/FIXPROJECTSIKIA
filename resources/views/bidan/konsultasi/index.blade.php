@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Konsultasi')
@@ -13,7 +12,7 @@
     </div>
 
     {{-- Dua panel --}}
-    <div class="grid w-full max-w-[1050px] grid-cols-1 gap-3 lg:grid-cols-[250px_minmax(0,1fr)]">
+    <div class="grid w-full max-w-[1050px] grid-cols-1 gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
 
         {{-- Panel kiri: daftar Ibu --}}
         <div class="overflow-hidden rounded-xl border border-gray-200 bg-white">
@@ -23,19 +22,19 @@
                     <input id="cari-konsultasi"
                            type="text"
                            placeholder="Cari nama Ibu..."
-                           class="h-9 w-full rounded-lg border border-gray-200 px-3 text-xs outline-none focus:border-[#C9517E] focus:ring-1 focus:ring-[#E99AB7]">
+                           class="h-10 w-full rounded-lg border border-gray-200 px-3 text-[13px] outline-none focus:border-[#C9517E] focus:ring-1 focus:ring-[#E99AB7]">
                 </div>
 
-                <div class="mt-2 flex gap-1">
+                <div class="mt-2 flex gap-1.5">
                     <button type="button"
                             data-filter="semua"
-                            class="filter-konsultasi rounded-md bg-[#C9517E] px-3 py-1.5 text-[10px] font-semibold text-white">
+                            class="filter-konsultasi rounded-md bg-[#C9517E] px-3 py-1.5 text-xs font-semibold text-white">
                         Semua
                     </button>
 
                     <button type="button"
                             data-filter="menunggu"
-                            class="filter-konsultasi rounded-md bg-gray-100 px-3 py-1.5 text-[10px] font-semibold text-gray-600">
+                            class="filter-konsultasi rounded-md bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-600">
                         Belum dibalas
                     </button>
                 </div>
@@ -52,31 +51,33 @@
                     <a href="{{ route('bidan.konsultasi.show', $item->id) }}"
                        data-nama="{{ strtolower($namaIbu) }}"
                        data-menunggu="{{ $item->belum_dibalas ? '1' : '0' }}"
-                       class="item-konsultasi flex items-center gap-2.5 border-b border-gray-100 px-3 py-3 transition hover:bg-[#FFF7FA]">
+                       class="item-konsultasi flex items-center gap-3 border-b border-gray-100 px-3 py-3 transition hover:bg-[#FFF7FA]">
 
-                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-200 text-xs font-bold text-gray-700">
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-200 text-sm font-bold text-gray-700">
                             {{ strtoupper(substr($namaIbu, 0, 1)) }}
                         </div>
 
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center justify-between gap-1">
-                                <p class="truncate text-xs font-semibold text-gray-800">
+                                <p class="truncate text-sm font-semibold text-gray-800">
                                     {{ $namaIbu }}
                                 </p>
 
                                 @if ($pesanTerakhir)
-                                    <span class="shrink-0 text-[9px] text-gray-400">
+                                    <span class="shrink-0 text-[11px] text-gray-400">
                                         {{ $pesanTerakhir->created_at->format('H:i') }}
                                     </span>
                                 @endif
                             </div>
 
-                            <p class="mt-1 truncate text-[10px] text-gray-500">
-                                {{ $pesanTerakhir?->isi ?? 'Belum ada pesan' }}
+                        @if ($pesanTerakhir)
+                            <p class="mt-0.5 truncate text-[13px] text-gray-500">
+                                {{ $pesanTerakhir->isi }}
                             </p>
+                        @endif
 
                             @if ($item->belum_dibalas)
-                                <span class="mt-1 inline-block rounded-full bg-[#FCE7F0] px-2 py-0.5 text-[9px] font-semibold text-[#C9517E]">
+                                <span class="mt-1 inline-block rounded-full bg-[#FCE7F0] px-2 py-0.5 text-[11px] font-semibold text-[#C9517E]">
                                     Belum dibalas
                                 </span>
                             @endif
@@ -86,10 +87,10 @@
 
                 @empty
                     <div class="px-4 py-12 text-center">
-                        <p class="text-xs font-semibold text-gray-600">
+                        <p class="text-sm font-semibold text-gray-600">
                             Belum ada konsultasi
                         </p>
-                        <p class="mt-1 text-[10px] text-gray-400">
+                        <p class="mt-1 text-xs text-gray-400">
                             Pesan dari Ibu akan muncul di sini.
                         </p>
                     </div>
@@ -157,45 +158,35 @@ document.addEventListener('DOMContentLoaded', function () {
             if (tampil) jumlah++;
         });
 
-                hasilKosong.classList.toggle('hidden', jumlah > 0);
-            }
+        hasilKosong.classList.toggle('hidden', jumlah > 0);
+    }
 
-            pencarian.addEventListener('input', tampilkanKonsultasi);
+    function aturTampilanTombol() {
+        tombolFilter.forEach(function (tombol) {
+            const aktif = tombol.dataset.filter === filterAktif;
 
-            tombolFilter.forEach(function (tombol) {
-                tombol.addEventListener('click', function () {
-                    filterAktif = tombol.dataset.filter;
-        sessionStorage.setItem('filterKonsultasiBidan', filterAktif);
+            tombol.classList.toggle('bg-[#C9517E]', aktif);
+            tombol.classList.toggle('text-white', aktif);
+            tombol.classList.toggle('bg-gray-100', !aktif);
+            tombol.classList.toggle('text-gray-600', !aktif);
+        });
+    }
 
-            tombolFilter.forEach(function (itemTombol) {
-                itemTombol.classList.remove(
-                    'bg-[#C9517E]',
-                    'text-white'
-                );
-                itemTombol.classList.add(
-                    'bg-gray-100',
-                    'text-gray-600'
-                );
-                // Pulihkan filter terakhir ketika halaman dibuka kembali.
-                tombolFilter.forEach(function (tombol) {
-                    tombol.classList.remove('bg-[#C9517E]', 'text-white');
-                    tombol.classList.add('bg-gray-100', 'text-gray-600');
+    pencarian.addEventListener('input', tampilkanKonsultasi);
 
-                    if (tombol.dataset.filter === filterAktif) {
-                        tombol.classList.remove('bg-gray-100', 'text-gray-600');
-                        tombol.classList.add('bg-[#C9517E]', 'text-white');
-                    }
-                });
+    tombolFilter.forEach(function (tombol) {
+        tombol.addEventListener('click', function () {
+            filterAktif = tombol.dataset.filter;
+            sessionStorage.setItem('filterKonsultasiBidan', filterAktif);
 
-                tampilkanKonsultasi();
-            });
-
-            tombol.classList.remove('bg-gray-100', 'text-gray-600');
-            tombol.classList.add('bg-[#C9517E]', 'text-white');
-
+            aturTampilanTombol();
             tampilkanKonsultasi();
         });
     });
+
+    // Pulihkan filter terakhir ketika halaman dibuka kembali.
+    aturTampilanTombol();
+    tampilkanKonsultasi();
 });
 </script>
 @endsection

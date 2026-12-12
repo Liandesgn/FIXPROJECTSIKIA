@@ -43,6 +43,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'status' => UserStatusEnum::class,
              'last_login_at' => 'datetime', 
+             'last_activity_at' => 'datetime',
         ];
     }
 

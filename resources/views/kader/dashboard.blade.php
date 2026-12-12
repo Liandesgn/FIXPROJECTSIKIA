@@ -11,7 +11,7 @@
         $wilayahLabel = $wk
             ? (trim(
                 ($wk->kelurahan ? 'Desa ' . $wk->kelurahan : '') .
-                ($wk->kecamatan ? ', Kec. ' . $wk->kecamatan : ''),
+                ($wk->kecamatan ? '. ' . $wk->kecamatan : ''),
                 ', '
             ) ?: $wk->nama_wilayah)
             : null;

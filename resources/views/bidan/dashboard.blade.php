@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Dashboard Bidan')
@@ -7,32 +8,34 @@
     $user = auth()->user();
     $wk = $user->bidan?->wilayahKerja;
 
-   $namaKelurahan = trim((string) ($wk?->kelurahan ?? ''));
-$namaKelurahan = preg_replace('/^(Desa\s*)+/i', '', $namaKelurahan);
+    $namaKelurahan = trim((string) ($wk?->kelurahan ?? ''));
+    $namaKelurahan = preg_replace('/^(Desa\s*)+/i', '', $namaKelurahan);
 
-$namaWilayah = trim((string) ($wk?->nama_wilayah ?? ''));
-$namaWilayah = preg_replace('/^(Desa\s*)+/i', '', $namaWilayah);
+    $namaWilayah = trim((string) ($wk?->nama_wilayah ?? ''));
+    $namaWilayah = preg_replace('/^(Desa\s*)+/i', '', $namaWilayah);
 
-$wilayahLabel = $wk
-    ? collect([
-        $wk->kelurahanDesa?->nama_kelurahan_desa,
-        $wk->rw?->nomor_rw
-            ? 'RW ' . $wk->rw->nomor_rw
-            : null,
-        $wk->masterKecamatan?->nama_kecamatan,
-    ])->filter()->implode(' ')
-    : null;
+    $wilayahLabel = $wk
+        ? collect([
+            $wk->kelurahanDesa?->nama_kelurahan_desa,
+            $wk->rw?->nomor_rw
+                ? 'RW ' . $wk->rw->nomor_rw
+                : null,
+            $wk->masterKecamatan?->nama_kecamatan,
+        ])->filter()->implode(' ')
+        : null;
 
     $cards = [
         [
-            'label' => 'Ibu Wilayah',
+            'label' => 'Ibu per Wilayah',
             'value' => $stats['ibu_melahirkan'] + $stats['ibu_hamil'],
             'icon' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0',
+            'url' => route('bidan.data-ibu.index'),
         ],
         [
-            'label' => 'Anak Wilayah',
+            'label' => 'Anak per Wilayah',
             'value' => $stats['anak'],
             'icon' => 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4 14v-6l-2-4h12l-2 4v6',
+            'url' => route('bidan.data-anak.index'),
         ],
         [
             'label' => 'Jumlah Pemeriksaan Hari Ini',
@@ -57,25 +60,56 @@ $wilayahLabel = $wk
     ];
 
     $jadwalList = collect($jadwalTerdekat ?? [])->take(3);
-    $notifList  = collect($notifikasiTerbaru ?? [])->take(3);
 
-    // Gaya bersama (hover wajar dan sama di semua dashboard)
+    $grafikIbu = $grafikIbu ?? [
+        'normal' => 0,
+        'sedang' => 0,
+        'tinggi' => 0,
+    ];
+
+    $grafikAnak = $grafikAnak ?? [
+        'normal' => 0,
+        'waspada' => 0,
+        'pendek' => 0,
+        'sangat_pendek' => 0,
+    ];
+
+    $totalGrafikIbu = array_sum($grafikIbu);
+    $totalGrafikAnak = array_sum($grafikAnak);
+
+    $labelIbu = [
+        'normal' => 'Normal',
+        'sedang' => 'Risiko Sedang',
+        'tinggi' => 'Risiko Tinggi',
+    ];
+
+    $labelAnak = [
+        'normal' => 'Normal',
+        'waspada' => 'Waspada',
+        'pendek' => 'Pendek',
+        'sangat_pendek' => 'Sangat Pendek',
+    ];
+
     $kartu = 'group flex items-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
-    $ikon  = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E] transition-colors duration-200 group-hover:bg-[#C9517E] group-hover:text-white motion-reduce:transition-none';
+
+    $ikon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E] transition-colors duration-200 group-hover:bg-[#C9517E] group-hover:text-white motion-reduce:transition-none';
+
     $panel = 'flex h-full flex-col overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none';
 @endphp
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
 
-    {{-- ===== JUDUL ===== --}}
+    {{-- JUDUL --}}
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Dashboard Bidan</h1>
+        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
+            Dashboard Bidan
+        </h1>
         <p class="mt-1 text-sm font-medium text-slate-500">
             {{ $wilayahLabel ?: 'Wilayah belum ditetapkan' }}
         </p>
     </div>
 
-    {{-- ===== BANNER SAPAAN ===== --}}
+    {{-- BANNER SAPAAN --}}
     <section class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#C9517E] to-[#E99AB7] p-4 text-white shadow-md shadow-[#C9517E]/20 sm:p-5">
         <div class="pointer-events-none absolute -right-8 -top-12 h-32 w-32 rounded-full border border-white/25"></div>
         <div class="pointer-events-none absolute -bottom-14 right-20 h-28 w-28 rounded-full bg-white/10"></div>
@@ -91,30 +125,66 @@ $wilayahLabel = $wk
         </div>
     </section>
 
-    {{-- ===== KARTU STATISTIK ===== --}}
+    {{-- KARTU STATISTIK --}}
     <section class="grid grid-cols-2 gap-3 md:grid-cols-3">
         @foreach ($cards as $card)
-            <div class="{{ $kartu }}">
-                <div class="{{ $ikon }}">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="{{ $card['icon'] }}"/>
-                    </svg>
+            @if (isset($card['url']))
+                <a href="{{ $card['url'] }}"
+                   class="{{ $kartu }} cursor-pointer"
+                   aria-label="Lihat {{ $card['label'] }}">
+                    <div class="{{ $ikon }}">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor"
+                             stroke-width="1.7" aria-hidden="true">
+                            <path stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  d="{{ $card['icon'] }}"/>
+                        </svg>
+                    </div>
+
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold leading-snug text-[#542D3D]">
+                            {{ $card['label'] }}
+                        </p>
+                        <p class="mt-0.5 text-2xl font-bold leading-none text-[#C9517E]">
+                            {{ number_format($card['value']) }}
+                        </p>
+                    </div>
+                </a>
+            @else
+                <div class="{{ $kartu }}">
+                    <div class="{{ $ikon }}">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24"
+                             fill="none" stroke="currentColor"
+                             stroke-width="1.7" aria-hidden="true">
+                            <path stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  d="{{ $card['icon'] }}"/>
+                        </svg>
+                    </div>
+
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold leading-snug text-[#542D3D]">
+                            {{ $card['label'] }}
+                        </p>
+                        <p class="mt-0.5 text-2xl font-bold leading-none text-[#C9517E]">
+                            {{ number_format($card['value']) }}
+                        </p>
+                    </div>
                 </div>
-                <div class="min-w-0">
-                    <p class="text-xs font-semibold leading-snug text-[#542D3D]">{{ $card['label'] }}</p>
-                    <p class="mt-0.5 text-2xl font-bold leading-none text-[#C9517E]">{{ number_format($card['value']) }}</p>
-                </div>
-            </div>
+            @endif
         @endforeach
     </section>
 
-    {{-- ===== JADWAL TERDEKAT DAN NOTIFIKASI TERBARU ===== --}}
+    {{-- JADWAL TERDEKAT DAN GRAFIK STATUS --}}
     <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
 
-        {{-- Jadwal Terdekat --}}
+        {{-- JADWAL TERDEKAT --}}
         <div class="{{ $panel }}">
             <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-4 py-3">
-                <h2 class="text-base font-bold text-[#542D3D]">Jadwal Terdekat</h2>
+                <h2 class="text-base font-bold text-[#542D3D]">
+                    Jadwal Terdekat
+                </h2>
             </div>
 
             @if ($jadwalList->isNotEmpty())
@@ -122,12 +192,19 @@ $wilayahLabel = $wk
                     @foreach ($jadwalList as $jadwal)
                         <li class="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[#FCE7F0]/40">
                             <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FCE7F0] text-[#C9517E]">
-                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/>
+                                <svg class="h-4 w-4" viewBox="0 0 24 24"
+                                     fill="none" stroke="currentColor"
+                                     stroke-width="1.8" aria-hidden="true">
+                                    <path stroke-linecap="round"
+                                          stroke-linejoin="round"
+                                          d="M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/>
                                 </svg>
                             </span>
+
                             <div class="min-w-0">
-                                <p class="text-sm font-bold text-[#542D3D]">{{ $jadwal->jenis_kegiatan ?? 'Kegiatan Posyandu' }}</p>
+                                <p class="text-sm font-bold text-[#542D3D]">
+                                    {{ $jadwal->jenis_kegiatan ?? 'Kegiatan Posyandu' }}
+                                </p>
                                 <p class="mt-0.5 text-xs text-slate-600">
                                     {{ $jadwal->tanggal?->format('d/m/Y') ?? '-' }},
                                     {{ $jadwal->waktu ? \Carbon\Carbon::parse($jadwal->waktu)->format('H:i') : '-' }}
@@ -137,40 +214,12 @@ $wilayahLabel = $wk
                     @endforeach
                 </ul>
             @else
-                <p class="flex flex-1 items-center justify-center px-4 py-8 text-center text-sm text-slate-500">Belum ada jadwal Posyandu.</p>
+                <p class="flex flex-1 items-center justify-center px-4 py-8 text-center text-sm text-slate-500">
+                    Belum ada jadwal Posyandu.
+                </p>
             @endif
         </div>
 
-        {{-- Notifikasi Terbaru --}}
-        <div class="{{ $panel }}">
-            <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-4 py-3">
-                <h2 class="text-base font-bold text-[#542D3D]">Notifikasi Terbaru</h2>
-            </div>
-
-            @if ($notifList->isNotEmpty())
-                <ul class="divide-y divide-[#F7E6ED]">
-                    @foreach ($notifList as $notifikasi)
-                        <li class="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[#FCE7F0]/40">
-                            <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600">
-                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Zm4 9.5a2 2 0 0 0 4 0"/>
-                                </svg>
-                            </span>
-                            <div class="min-w-0">
-                                <p class="text-sm font-bold text-[#542D3D]">
-                                    Ibu Risiko Tinggi: {{ $notifikasi->ibu?->user?->name ?? 'Nama ibu tidak tersedia' }}
-                                </p>
-                                <p class="mt-0.5 text-xs text-slate-600">
-                                    {{ $notifikasi->tgl_pemeriksaan?->format('d/m/Y') ?? '-' }}
-                                </p>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
-            @else
-                <p class="flex flex-1 items-center justify-center px-4 py-8 text-center text-sm text-slate-500">Tidak ada notifikasi terbaru.</p>
-            @endif
-        </div>
 
     </section>
 

@@ -47,12 +47,16 @@ class DashboardController extends Controller
                 ->count();
 
             // Jumlah Posyandu dihitung dari RW unik yang memiliki kegiatan.
-            $stats['posyandu'] = DB::table('kegiatan_posyandu as kp')
-                ->join('wilayah_kerja as wk', 'wk.id', '=', 'kp.id_wilayah')
-                ->where('wk.puskesmas_id', $puskesmasId)
-                ->whereNotNull('kp.rw_id')
-                ->distinct()
-                ->count('kp.rw_id');
+           $rwPosyandu = DB::table('jadwal_posyandu as jp')
+    ->join('kegiatan_posyandu as kp', 'kp.id', '=', 'jp.id_kegiatan')
+    ->join('rw as r', 'r.id', '=', 'kp.rw_id')
+    ->join('kelurahan_desa as kd', 'kd.id', '=', 'r.kelurahan_desa_id')
+    ->where('kd.puskesmas_id', $puskesmasId)
+    ->select('r.nomor_rw')
+    ->distinct()
+    ->pluck('r.nomor_rw');
+
+$stats['posyandu'] = $rwPosyandu->count();
 
             // Jumlah Bidan.
             $stats['bidan'] = DB::table('bidan as b')

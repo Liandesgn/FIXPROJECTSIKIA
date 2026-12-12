@@ -11,7 +11,6 @@
         ['label' => 'Kader',             'value' => $stats['kader'],             'icon' => 'users'],
         ['label' => 'Ibu Hamil',         'value' => $stats['ibu_hamil'],         'icon' => 'heart'],
         ['label' => 'Anak',              'value' => $stats['anak'],              'icon' => 'baby'],
-        ['label' => 'Kegiatan Posyandu', 'value' => $stats['kegiatan'],          'icon' => 'calendar-days'],
         ['label' => 'Ibu Risiko Tinggi', 'value' => $stats['ibu_risiko_tinggi'], 'icon' => 'heart-pulse'],
     ];
 

@@ -330,7 +330,7 @@ class PemeriksaanAnakController extends Controller
         }
 
         return redirect()
-            ->route('bidan.data-posyandu.index')
+            ->route('admin.data-posyandu.index')
             ->with('success', 'Pemeriksaan anak berhasil disimpan.');
     }
 

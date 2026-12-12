@@ -279,6 +279,11 @@ public function showRiwayat(
 /**
  * Mengambil pesan terbaru hanya dari sesi aktif.
  */
+
+/**
+ * Mengambil pesan terbaru dan status aktivitas Ibu
+ * untuk memperbarui chat tanpa refresh halaman.
+ */
 public function pesanTerbaru(Request $request, Konsultasi $konsultasi)
 {
     $this->pastikanAkses($konsultasi);
@@ -290,17 +295,34 @@ public function pesanTerbaru(Request $request, Konsultasi $konsultasi)
     // Arsipkan sesi dari hari sebelumnya.
     $this->arsipkanSesiLewatTengahMalam($konsultasi->id);
 
+    // Ambil informasi aktivitas terakhir Ibu.
+    $konsultasi->loadMissing('ibu.user');
+
+    $userIbu = $konsultasi->ibu?->user;
+    $terakhirAktif = $userIbu?->last_activity_at;
+
+    $ibuOnline = $terakhirAktif
+        && $terakhirAktif->greaterThan(now()->subMinute());
+
+    // Data status Ibu dikirim bersama data pesan.
+    $statusIbu = [
+        'ibu_online' => (bool) $ibuOnline,
+        'ibu_terakhir_dilihat' => $terakhirAktif
+            ? $terakhirAktif->format('d/m/Y H:i')
+            : null,
+    ];
+
     // Ambil sesi aktif saja.
     $sesiAktif = $konsultasi->sesi()
         ->where('status', 'aktif')
         ->latest('id')
         ->first();
 
-    // Jika tidak ada sesi aktif, jangan tampilkan pesan sesi lama.
+    // Jika tidak ada sesi aktif, tetap kirim status Ibu.
     if (! $sesiAktif) {
-        return response()->json([
+        return response()->json(array_merge($statusIbu, [
             'pesan' => [],
-        ]);
+        ]));
     }
 
     // Ambil pesan terbaru hanya dari sesi aktif.
@@ -318,10 +340,11 @@ public function pesanTerbaru(Request $request, Konsultasi $konsultasi)
             ];
         });
 
-    return response()->json([
+    return response()->json(array_merge($statusIbu, [
         'pesan' => $pesan,
-    ]);
+    ]));
 }
+
 
 
 /**
