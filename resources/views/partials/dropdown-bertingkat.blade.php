@@ -318,9 +318,64 @@
                     })();
                 }
 
-                document.addEventListener('DOMContentLoaded', function () {
-                    document.querySelectorAll('[data-drill]').forEach(init);
-                });
+               // Inisialisasi dropdown, termasuk formulir yang baru ditambahkan.
+window.SikiaInitDrill = function (scope) {
+    var container = scope || document;
+
+    if (container.matches && container.matches('[data-drill]')) {
+        init(container);
+    }
+
+    container.querySelectorAll('[data-drill]').forEach(function (element) {
+        init(element);
+    });
+};
+
+// Inisialisasi dropdown satu per satu.
+function initAman(root) {
+    if (!root || root.dataset.drillInitialized === '1') {
+        return;
+    }
+
+    root.dataset.drillInitialized = '1';
+    init(root);
+}
+
+// Mencegah dropdown diinisialisasi lebih dari satu kali.
+var dropdownSudahDiinisialisasi = new WeakSet();
+
+function initAman(root) {
+    if (!root || dropdownSudahDiinisialisasi.has(root)) {
+        return;
+    }
+
+    dropdownSudahDiinisialisasi.add(root);
+    init(root);
+}
+
+// Fungsi untuk mengaktifkan dropdown.
+window.SikiaInitDrill = function (scope) {
+    var container = scope || document;
+
+    if (container.matches && container.matches('[data-drill]')) {
+        initAman(container);
+    }
+
+    if (container.querySelectorAll) {
+        container.querySelectorAll('[data-drill]').forEach(function (element) {
+            initAman(element);
+        });
+    }
+};
+
+// Aktifkan dropdown saat halaman pertama kali dibuka.
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+        window.SikiaInitDrill(document);
+    });
+} else {
+    window.SikiaInitDrill(document);
+}
             })();
         </script>
     @endpush

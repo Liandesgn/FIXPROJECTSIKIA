@@ -219,7 +219,103 @@
                 </p>
             @endif
         </div>
+ {{-- GRAFIK STATUS IBU DAN ANAK --}}
+        <div class="{{ $panel }}">
+            <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-4 py-3">
+                <h2 class="text-base font-bold text-[#542D3D]">
+                    Grafik Status Ibu dan Anak
+                </h2>
+                <p class="mt-0.5 text-xs text-slate-600">
+                    Berdasarkan hasil pemeriksaan terakhir
+                </p>
+            </div>
 
+            <div class="space-y-5 p-4">
+
+                {{-- GRAFIK IBU --}}
+                <div>
+                    <div class="mb-3 flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-[#542D3D]">
+                            Status Ibu
+                        </h3>
+                    </div>
+
+                    @foreach ($grafikIbu as $status => $jumlah)
+                        @php
+                            $persentase = $totalGrafikIbu > 0
+                                ? round(($jumlah / $totalGrafikIbu) * 100)
+                                : 0;
+                        @endphp
+
+                        <div class="mb-3 last:mb-0">
+                            <div class="mb-1 flex items-center justify-between gap-2 text-xs">
+                                <span class="font-medium text-slate-700">
+                                    {{ $labelIbu[$status] ?? ucfirst($status) }}
+                                </span>
+                                <span class="font-bold text-[#542D3D]">
+                                    {{ $jumlah }}
+                                    <span class="font-normal text-slate-500">
+                                        ({{ $persentase }}%)
+                                    </span>
+                                </span>
+                            </div>
+
+                            <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
+                                <div class="h-full rounded-full bg-[#C9517E] transition-all duration-500"
+                                     style="width: {{ $persentase }}%">
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="border-t border-dashed border-[#F1D5E0]"></div>
+
+                {{-- GRAFIK ANAK --}}
+                <div>
+                    <div class="mb-3 flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-[#542D3D]">
+                            Status Anak
+                        </h3>
+                    </div>
+
+                    @foreach ($grafikAnak as $status => $jumlah)
+                        @php
+                            $persentase = $totalGrafikAnak > 0
+                                ? round(($jumlah / $totalGrafikAnak) * 100)
+                                : 0;
+                        @endphp
+
+                        <div class="mb-3 last:mb-0">
+                            <div class="mb-1 flex items-center justify-between gap-2 text-xs">
+                                <span class="font-medium text-slate-700">
+                                    {{ $labelAnak[$status] ?? ucfirst($status) }}
+                                </span>
+                                <span class="font-bold text-[#542D3D]">
+                                    {{ $jumlah }}
+                                    <span class="font-normal text-slate-500">
+                                        ({{ $persentase }}%)
+                                    </span>
+                                </span>
+                            </div>
+
+                            <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
+                                <div class="h-full rounded-full bg-[#E99AB7] transition-all duration-500"
+                                     style="width: {{ $persentase }}%">
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                @if ($totalGrafikIbu === 0 && $totalGrafikAnak === 0)
+                    <p class="rounded-xl bg-[#FCE7F0]/60 px-3 py-3 text-center text-xs text-slate-500">
+                        Belum ada data pemeriksaan ibu maupun anak di wilayah ini.
+                    </p>
+                @endif
+
+            </div>
+        </div>
 
     </section>
 

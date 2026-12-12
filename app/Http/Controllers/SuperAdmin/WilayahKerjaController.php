@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use Illuminate\Support\Facades\DB;
 use App\Models\JadwalPemeriksaan;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\WilayahKerjaRequest;
@@ -67,33 +68,40 @@ class WilayahKerjaController extends Controller
     }
 
 
-    public function store(WilayahKerjaRequest $request): RedirectResponse
-    {
-        $data = $request->validated();
+  
+public function store(WilayahKerjaRequest $request): RedirectResponse
+{
+    $data = $request->validated();
 
-        $kelurahan = KelurahanDesa::findOrFail(
-            $data['kelurahan_desa_id']
-        );
+    DB::transaction(function () use ($data) {
+        foreach ($data['wilayah'] as $item) {
+            $kelurahan = KelurahanDesa::findOrFail(
+                $item['kelurahan_desa_id']
+            );
 
-        $rw = Rw::findOrFail($data['rw_id']);
+            $rw = Rw::findOrFail($item['rw_id']);
 
-        // Nama wilayah hanya menggunakan Kelurahan/Desa dan RW.
-        $data['nama_wilayah'] = $this->buatNamaWilayah($kelurahan, $rw);
+            $item['nama_wilayah'] = $this->buatNamaWilayah(
+                $kelurahan,
+                $rw
+            );
 
-        $data['kabupaten'] = 'Gresik';
+            $item['kabupaten'] = 'Gresik';
 
-        if (empty($data['deskripsi'])) {
-            $data['deskripsi'] = 'Wilayah kerja '
-                . $data['nama_wilayah']
-                . ', Kabupaten Gresik.';
+            if (empty($item['deskripsi'])) {
+                $item['deskripsi'] = 'Wilayah kerja '
+                    . $item['nama_wilayah']
+                    . ', Kabupaten Gresik.';
+            }
+
+            WilayahKerja::create($item);
         }
+    });
 
-        WilayahKerja::create($data);
-
-        return redirect()
-            ->route('superadmin.wilayah-kerja.index')
-            ->with('success', 'Data wilayah berhasil ditambahkan.');
-    }
+    return redirect()
+        ->route('superadmin.wilayah-kerja.index')
+        ->with('success', 'Data wilayah berhasil ditambahkan.');
+}
 
     public function edit(WilayahKerja $wilayah): View
     {
