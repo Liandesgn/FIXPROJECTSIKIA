@@ -68,15 +68,6 @@
                 <p class="mt-1 text-sm font-medium text-slate-700">Data Master / Data Anak</p>
             @endif
         </div>
-
-        @if ($isAdmin)
-            @can('anak.create')
-                <a href="{{ route('admin.data-anak.create') }}"
-                   class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
-                    <span class="text-lg leading-none">+</span> Tambah Data Anak
-                </a>
-            @endcan
-        @endif
     </div>
 
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">

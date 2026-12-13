@@ -186,20 +186,26 @@
 
     {{-- Wilayah Kerja: Puskesmas lalu Kelurahan/Desa (satu kolom) --}}
     <div class="sm:col-span-2">
-        @include('partials.dropdown-bertingkat', [
-            'ddId'          => 'wilayah_kerja',
-            'ddLabel'       => 'Wilayah Kerja',
-            'ddPlaceholder' => 'Pilih Puskesmas lalu Kelurahan/Desa',
-            'ddHint'        => 'Pilih Puskesmas terlebih dahulu, lalu pilih Kelurahan/Desa penugasan.',
-            'ddLevels'      => [
-                ['title' => 'Pilih Puskesmas', 'items' => $itemsPuskesmas],
-                ['title' => 'Pilih Kelurahan / Desa', 'items' => $itemsKelurahan],
-            ],
-            'ddHidden'      => [
-                ['name' => 'wilayah_kerja_id', 'level' => 1, 'value' => $wilayahTerpilih],
-            ],
-            'ddSelected'    => [$puskesmasTerpilih, $wilayahTerpilih],
-        ])
+       @include('partials.dropdown-bertingkat', [
+    'ddId' => 'wilayah_kerja',
+    'ddLabel' => 'Wilayah Kerja',
+    'ddPlaceholder' => 'Pilih Kelurahan/Desa',
+    'ddHint' => 'Pilih Kelurahan/Desa penugasan.',
+    'ddLevels' => [
+        [
+            'title' => 'Pilih Kelurahan / Desa',
+            'items' => $itemsKelurahan,
+        ],
+    ],
+    'ddHidden' => [
+        [
+            'name' => 'wilayah_kerja_id',
+            'level' => 0,
+            'value' => $wilayahTerpilih,
+        ],
+    ],
+    'ddSelected' => [$wilayahTerpilih],
+])
     </div>
 
 </div>

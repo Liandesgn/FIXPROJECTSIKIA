@@ -73,6 +73,10 @@ public function index(Request $request): View
                     );
                 }
             )
+           ->whereBetween('tanggal', [
+                today()->toDateString(),
+                today()->copy()->addDays(3)->toDateString(),
+            ])
             ->orderByDesc('tanggal')
             ->orderByDesc('waktu')
             ->get();

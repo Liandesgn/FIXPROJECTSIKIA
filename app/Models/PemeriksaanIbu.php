@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\JadwalPemeriksaan;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'ibu_id',
     'id_bidan',
+    'id_jadwal_pemeriksaan',
     'tgl_pemeriksaan',
     'usia_kehamilan',
     'berat_badan',
@@ -49,6 +51,15 @@ class PemeriksaanIbu extends Model
             'hb' => 'decimal:2',
         ];
     }
+    
+    public function jadwalPemeriksaan(): BelongsTo
+{
+    return $this->belongsTo(
+        JadwalPemeriksaan::class,
+        'id_jadwal_pemeriksaan',
+        'id_jadwal_pemeriksaan'
+    );
+}
 
     public function ibu(): BelongsTo
     {
@@ -59,6 +70,7 @@ class PemeriksaanIbu extends Model
     {
         return $this->belongsTo(Bidan::class, 'id_bidan');
     }
+
 
     /**
      * Hanya pemeriksaan terakhir tiap ibu.

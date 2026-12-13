@@ -29,7 +29,10 @@ class JadwalController extends Controller
             // Ibu HAMIL hanya melihat jadwal Pemeriksaan Ibu Hamil.
             if ($statusKehamilan === 'hamil' && $ibu->wilayah_kerja_id) {
                 $jadwalPemeriksaan = Jadwal::query()
-                    ->whereDate('tanggal', '>=', today())
+                    ->whereBetween('tanggal', [
+    today()->toDateString(),
+    today()->copy()->addDays(3)->toDateString(),
+])
                     ->whereHas('jadwalPemeriksaan', function ($query) use ($ibu) {
                         $query->where(
                             'id_wilayah_kerja',
@@ -51,7 +54,10 @@ class JadwalController extends Controller
 
                 if ($rwId) {
                     $jadwalPosyandu = Jadwal::query()
-                        ->whereDate('tanggal', '>=', today())
+                        ->whereBetween('tanggal', [
+                                today()->toDateString(),
+                                today()->copy()->addDays(3)->toDateString(),
+                            ])
                         ->whereHas(
                             'jadwalPosyandu.kegiatan',
                             function ($query) use ($rwId) {

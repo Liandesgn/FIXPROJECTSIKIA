@@ -43,7 +43,11 @@
                   ? route('bidan.pemeriksaan-ibu.update', [$ibu->id, $pemeriksaan->id])
                   : route('bidan.pemeriksaan-ibu.store', $ibu->id) }}"
               class="space-y-5 p-4 sm:p-6">
+              @if (!empty($jadwalPemeriksaanId))
+                <input type="hidden" name="id_jadwal_pemeriksaan" value="{{ $jadwalPemeriksaanId }}">
+            @endif
             @csrf
+
 
             @if ($pemeriksaan)
                 @method('PUT')
@@ -168,8 +172,11 @@
 
             {{-- Tombol --}}
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
-                <a href="{{ route('bidan.pemeriksaan-ibu.index') }}"
-                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 sm:w-auto">
+               <a href="{{ route('bidan.pemeriksaan-ibu.index', [
+                    'jadwal_pemeriksaan' => $pemeriksaan?->id_jadwal_pemeriksaan
+                        ?? request('jadwal_pemeriksaan')
+                ]) }}"
+                class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 sm:w-auto">
                     Batal
                 </a>
                 <button type="submit"

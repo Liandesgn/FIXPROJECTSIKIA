@@ -99,10 +99,6 @@
                 </a>
 
             </div>
-
-            <p class="mt-2 text-xs text-[#542D3D]">
-                Pilih tanggal pada kalender untuk langsung menampilkan jadwal di tanggal tersebut.
-            </p>
         </div>
 
         {{-- ================================= --}}

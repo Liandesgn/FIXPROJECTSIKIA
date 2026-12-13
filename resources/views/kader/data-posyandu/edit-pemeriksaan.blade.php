@@ -46,10 +46,11 @@
     {{-- Form pemeriksaan --}}
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
         <form method="POST"
-              action="{{ route('kader.data-posyandu.pemeriksaan.update', [
-                  'anak' => $anak->id,
-                  'pemeriksaan' => $pemeriksaan->id,
-              ]) }}"
+             action="{{ route('kader.data-posyandu.pemeriksaan.update', [
+                'kegiatan' => $kegiatan->id,
+                'anak' => $anak->id,
+                'pemeriksaan' => $pemeriksaan->id,
+            ]) }}"
               class="space-y-5 p-4 sm:p-6">
 
             @csrf
@@ -158,7 +159,7 @@
 
             {{-- Tombol --}}
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
-                <a href="{{ route('kader.data-posyandu.index') }}"
+             <a href="{{ route('kader.data-posyandu.show', $kegiatan->id) }}"
                    class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 sm:w-auto">
                     Batal
                 </a>

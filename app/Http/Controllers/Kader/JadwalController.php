@@ -104,17 +104,19 @@ class JadwalController extends Controller
         // Mengambil jadwal sesuai filter.
         $jadwals = $query->get();
 
-// Jadwal hari ini dan mendatang.
 $jadwalMendatang = $jadwals
     ->filter(function ($jadwal) {
         return $jadwal->tanggal
-            && $jadwal->tanggal->toDateString() >= today()->toDateString();
+            && $jadwal->tanggal->toDateString() >= today()->toDateString()
+            && $jadwal->tanggal->toDateString() <= today()->copy()->addDays(3)->toDateString();
     })
-    ->sortByDesc(function ($jadwal) {
+    ->sortBy(function ($jadwal) {
         return $jadwal->tanggal->format('Y-m-d')
             . ' ' . ($jadwal->waktu ?? '00:00:00');
     })
     ->values();
+
+$riwayatJadwal = collect();
 
 // Riwayat jadwal yang sudah lewat.
 $riwayatJadwal = $jadwals

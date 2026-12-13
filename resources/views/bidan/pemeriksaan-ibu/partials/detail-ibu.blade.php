@@ -74,51 +74,61 @@
         default  => 'bg-slate-100 text-slate-600',
     };
 
-    // Riwayat pemeriksaan terbaru di atas.
-    $riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
-        $sistol  = $ambil($p, ['tekanan_sistolik', 'sistol', 'sistolik']);
-        $diastol = $ambil($p, ['tekanan_diastolik', 'diastol', 'diastolik']);
+   
+// Riwayat pemeriksaan terbaru di atas.
+$riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
+    $sistol  = $ambil($p, ['tekanan_sistolik']);
+    $diastol = $ambil($p, ['tekanan_diastolik']);
 
-        $tekananDarah = $ambil($p, ['tekanan_darah']);
+    $tekananDarah = ($sistol !== null && $diastol !== null)
+        ? $sistol . '/' . $diastol
+        : null;
 
-        if (! $tekananDarah && $sistol !== null && $diastol !== null) {
-            $tekananDarah = $sistol . '/' . $diastol;
-        }
+    $statusPemeriksaan = strtolower(trim((string) $ambil($p, [
+        'status_kesehatan',
+        'status',
+        'status_pemeriksaan',
+    ])));
 
-        $statusPemeriksaan = strtolower(trim((string) $ambil($p, [
-            'status',
-            'status_pemeriksaan',
-        ])));
+    $tingkatRisiko = $ambil($p, [
+        'tingkat_risiko',
+        'status_risiko',
+        'risiko_kehamilan',
+    ]);
 
-        $tingkatRisiko = $ambil($p, [
-            'tingkat_risiko',
-            'status_risiko',
-            'risiko_kehamilan',
-        ]);
+    // Status untuk kebutuhan grafik tetap dipertahankan.
+    if (in_array($statusPemeriksaan, ['normal', 'perlu_perhatian'], true)) {
+        $statusGrafik = $statusPemeriksaan;
+    } else {
+        $risikoNormal = ['normal', 'rendah', 'risiko rendah'];
 
-        // Status untuk kebutuhan grafik.
-        if (in_array($statusPemeriksaan, ['normal', 'perlu_perhatian'], true)) {
-            $statusGrafik = $statusPemeriksaan;
-        } else {
-            $risikoNormal = ['normal', 'rendah', 'risiko rendah'];
-            $statusGrafik = $tingkatRisiko !== null
-                ? (in_array(strtolower(trim((string) $tingkatRisiko)), $risikoNormal, true)
-                    ? 'normal'
-                    : 'perlu_perhatian')
-                : null;
-        }
+        $statusGrafik = $tingkatRisiko !== null
+            ? (in_array(strtolower(trim((string) $tingkatRisiko)), $risikoNormal, true)
+                ? 'normal'
+                : 'perlu_perhatian')
+            : null;
+    }
 
-        return [
-            'tanggal'       => $p->tgl_pemeriksaan,
-            'usia'          => $ambil($p, ['usia_kehamilan', 'usia_kehamilan_minggu']),
-            'bb'            => $ambil($p, ['berat_badan', 'berat_badan_ibu', 'bb']),
-            'tekanan_darah' => $tekananDarah,
-            'proteinuria'   => $ambil($p, ['proteinuria']),
-            'hb'            => $ambil($p, ['hb', 'hemoglobin']),
-            'risiko'        => $tingkatRisiko,
-            'status'        => $statusGrafik,
-        ];
-    })->sortByDesc('tanggal')->values();
+    return [
+        'tanggal'            => $p->tgl_pemeriksaan,
+        'usia'               => $ambil($p, ['usia_kehamilan']),
+        'bb'                 => $ambil($p, ['berat_badan']),
+        'tinggi_badan'       => $ambil($p, ['tinggi_badan']),
+        'lila'               => $ambil($p, ['lila']),
+        'tekanan_darah'      => $tekananDarah,
+        'proteinuria'        => $ambil($p, ['proteinuria']),
+        'hb'                 => $ambil($p, ['hb']),
+        'gejala_berat'       => $ambil($p, ['gejala_berat']),
+        'keluhan'            => $ambil($p, ['keluhan']),
+        'kondisi_kehamilan'  => $ambil($p, ['kondisi_kehamilan']),
+        'skor_risiko'        => $ambil($p, ['skor_risiko']),
+        'risiko'             => $tingkatRisiko,
+        'faktor_risiko'      => $ambil($p, ['faktor_risiko']),
+        'status_kesehatan'   => $ambil($p, ['status_kesehatan']),
+        'status'             => $statusGrafik,
+    ];
+})->sortByDesc('tanggal')->values();
+
 
     $perHalaman = 10;
 
@@ -338,74 +348,133 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[720px] text-left text-sm">
-                    <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
-                        <tr>
-                            <th class="px-5 py-3">Nama Anak</th>
-                            <th class="px-5 py-3">Usia</th>
-                            <th class="px-5 py-3">Nama Ibu</th>
-                            <th class="px-5 py-3">Alamat</th>
-                            <th class="px-5 py-3">Posyandu</th>
-                        </tr>
-                    </thead>
+              
+<table class="w-full min-w-[1800px] text-left text-sm">
+    <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
+        <tr>
+            <th class="px-5 py-3">Tanggal</th>
+            <th class="px-5 py-3">Usia Kehamilan</th>
+            <th class="px-5 py-3 text-center">Berat Badan</th>
+            <th class="px-5 py-3 text-center">Tinggi Badan</th>
+            <th class="px-5 py-3 text-center">LILA</th>
+            <th class="px-5 py-3 text-center">Hb</th>
+            <th class="px-5 py-3 text-center">Tekanan Darah</th>
+            <th class="px-5 py-3 text-center">Proteinuria</th>
+            <th class="px-5 py-3">Gejala Berat</th>
+            <th class="px-5 py-3">Keluhan</th>
+            <th class="px-5 py-3">Kondisi Kehamilan</th>
+            <th class="px-5 py-3 text-center">Skor Risiko</th>
+            <th class="px-5 py-3 text-center">Tingkat Risiko</th>
+            <th class="px-5 py-3">Faktor Risiko</th>
+            <th class="px-5 py-3 text-center">Status Kesehatan</th>
+        </tr>
+    </thead>
 
-                    <tbody class="divide-y divide-[#F7E6ED]">
-                        @foreach ($daftarAnak as $anak)
-                            @php
-                                $usiaAnak = '-';
+    <tbody class="divide-y divide-[#F7E6ED]">
+        @foreach ($riwayat as $r)
+            @php
+                $risiko = $r['risiko'];
+                $risikoLower = strtolower(trim((string) $risiko));
 
-                                if ($anak->tanggal_lahir) {
-                                    $tanggalLahirAnak = \Carbon\Carbon::parse($anak->tanggal_lahir);
-                                    $selisihUsia = $tanggalLahirAnak->diff(now());
+                $statusKesehatan = $r['status_kesehatan'];
+            @endphp
 
-                                    if ($selisihUsia->y > 0) {
-                                        $usiaAnak = $selisihUsia->y . ' tahun';
+            <tr data-row
+                data-periode="{{ $r['tanggal'] ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m') : '' }}"
+                class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
 
-                                        if ($selisihUsia->m > 0) {
-                                            $usiaAnak .= ' ' . $selisihUsia->m . ' bulan';
-                                        }
-                                    } elseif ($selisihUsia->m > 0) {
-                                        $usiaAnak = $selisihUsia->m . ' bulan';
-                                    } else {
-                                        $usiaAnak = $selisihUsia->d . ' hari';
-                                    }
-                                }
+                <td class="whitespace-nowrap px-5 py-3">
+                    {{ $formatTanggal($r['tanggal']) }}
+                </td>
 
-                                $alamatAnak = collect([
-                                    $ibu->alamat_lengkap ?? null,
-                                    $rtRw ?: null,
-                                    $labelDesa,
-                                ])->filter()->implode(', ');
+                <td class="whitespace-nowrap px-5 py-3">
+                    {{ $r['usia'] !== null ? $r['usia'] . ' minggu' : '-' }}
+                </td>
 
-                                $posyanduAnak = $rw?->nomor_rw
-                                    ? 'Posyandu RW ' . $rw->nomor_rw
-                                    : '-';
-                            @endphp
+                <td class="whitespace-nowrap px-5 py-3 text-center">
+                    {{ $r['bb'] !== null ? $angka($r['bb']) . ' kg' : '-' }}
+                </td>
 
-                            <tr class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
-                                <td class="px-5 py-3 font-semibold text-[#542D3D]">
-                                    {{ $anak->nama_anak ?: '-' }}
-                                </td>
+                <td class="whitespace-nowrap px-5 py-3 text-center">
+                    {{ $r['tinggi_badan'] !== null ? $angka($r['tinggi_badan']) . ' cm' : '-' }}
+                </td>
 
-                                <td class="whitespace-nowrap px-5 py-3">
-                                    {{ $usiaAnak }}
-                                </td>
+                <td class="whitespace-nowrap px-5 py-3 text-center">
+                    {{ $r['lila'] !== null ? $angka($r['lila']) . ' cm' : '-' }}
+                </td>
 
-                                <td class="px-5 py-3">
-                                    {{ $ibu->user?->name ?? '-' }}
-                                </td>
+                <td class="whitespace-nowrap px-5 py-3 text-center">
+                    {{ $r['hb'] !== null && $r['hb'] !== '' ? $r['hb'] : '-' }}
+                </td>
 
-                                <td class="px-5 py-3">
-                                    {{ $alamatAnak ?: '-' }}
-                                </td>
+                <td class="whitespace-nowrap px-5 py-3 text-center">
+                    {{ $r['tekanan_darah'] ?: '-' }}
+                </td>
 
-                                <td class="px-5 py-3">
-                                    {{ $posyanduAnak }}
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                <td class="whitespace-nowrap px-5 py-3 text-center">
+                    {{ $r['proteinuria'] ?: '-' }}
+                </td>
+
+                <td class="px-5 py-3">
+                    {{ $r['gejala_berat'] ?: '-' }}
+                </td>
+
+                <td class="px-5 py-3">
+                    {{ $r['keluhan'] ?: '-' }}
+                </td>
+
+                <td class="px-5 py-3">
+                    {{ $r['kondisi_kehamilan'] ?: '-' }}
+                </td>
+
+                <td class="whitespace-nowrap px-5 py-3 text-center">
+                    {{ $r['skor_risiko'] ?? '-' }}
+                </td>
+
+                <td class="whitespace-nowrap px-5 py-3 text-center">
+                    @if ($risiko !== null && $risiko !== '')
+                        @if (in_array($risikoLower, ['normal', 'rendah', 'risiko rendah'], true))
+                            <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">{{ $risiko }}</span>
+                        @elseif (in_array($risikoLower, ['sedang', 'risiko sedang'], true))
+                            <span class="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">{{ $risiko }}</span>
+                        @elseif (in_array($risikoLower, ['tinggi', 'risiko tinggi'], true))
+                            <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">{{ $risiko }}</span>
+                        @else
+                            <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{{ $risiko }}</span>
+                        @endif
+                    @else
+                        -
+                    @endif
+                </td>
+
+                <td class="px-5 py-3">
+                    {{ $r['faktor_risiko'] ?: '-' }}
+                </td>
+
+                <td class="whitespace-nowrap px-5 py-3 text-center">
+                    @if ($statusKesehatan === 'NORMAL')
+                        <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
+                            Normal
+                        </span>
+                    @elseif ($statusKesehatan === 'PERLU_PERHATIAN')
+                        <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
+                            Perlu Perhatian
+                        </span>
+                    @else
+                        {{ $statusKesehatan ?: '-' }}
+                    @endif
+                </td>
+            </tr>
+        @endforeach
+
+        <tr data-pager-empty class="hidden">
+            <td colspan="15" class="px-5 py-10 text-center text-sm font-medium text-slate-600">
+                Data tidak ditemukan.
+            </td>
+        </tr>
+    </tbody>
+</table>
+
             </div>
         </div>
     @endif
@@ -591,86 +660,148 @@
     @endif
 
     {{-- Riwayat Pemeriksaan (paginasi 10 baris) --}}
-    <div data-pager data-per-page="{{ $perHalaman }}" class="{{ $kartu }}">
-        <div class="{{ $kepala }}">
-            <h2 class="text-base font-bold text-[#542D3D]">Riwayat Pemeriksaan</h2>
 
-            @if ($filterPeriode && $daftarPeriode->isNotEmpty())
-                <select data-periode-filter aria-label="Filter periode"
-                        class="rounded-xl border-2 border-[#E99AB7] bg-white px-3 py-2 text-sm font-semibold text-[#542D3D] outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
-                    <option value="">Semua Periode</option>
-                    @foreach ($daftarPeriode as $periode)
-                        <option value="{{ $periode }}">{{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode . '-01')->translatedFormat('F Y') }}</option>
-                    @endforeach
-                </select>
-            @endif
-        </div>
+{{-- Riwayat Pemeriksaan --}}
+<div data-pager data-per-page="{{ $perHalaman }}" class="{{ $kartu }}">
+    <div class="flex flex-wrap items-center justify-between gap-3 p-5">
+        <h3 class="font-bold text-[#542D3D]">Riwayat Pemeriksaan</h3>
+    </div>
 
-        @if ($riwayat->isNotEmpty())
-            <div class="overflow-x-auto">
-                <table class="w-full min-w-[720px] text-left text-sm">
-                    <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
-                        <tr>
-                            <th class="px-5 py-3">Tanggal</th>
-                            <th class="px-5 py-3">Usia</th>
-                            <th class="px-5 py-3 text-center">Tekanan Darah</th>
-                            <th class="px-5 py-3 text-center">Proteinuria</th>
-                            <th class="px-5 py-3 text-center">Hb</th>
-                            <th class="px-5 py-3 text-center">Status Risiko</th>
+    @if ($riwayat->isNotEmpty())
+        <div class="overflow-x-auto px-5 pb-4">
+            <table class="w-full min-w-[850px] text-left text-sm">
+                <thead>
+                    <tr class="border-b border-gray-200 text-xs font-semibold uppercase text-gray-600">
+                        <th class="px-3 py-3">Tanggal</th>
+                        <th class="px-3 py-3">Usia Kehamilan</th>
+                        <th class="px-3 py-3">BB</th>
+                        <th class="px-3 py-3">TB</th>
+                        <th class="px-3 py-3">LILA</th>
+                        <th class="px-3 py-3">Status</th>
+                        <th class="px-3 py-3"></th>
+                    </tr>
+                </thead>
+
+                @foreach ($riwayat as $r)
+                    @php
+                        $idDetail = 'detail-pemeriksaan-ibu-' . $loop->index;
+                        $tanggalPeriode = $r['tanggal']
+                            ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m')
+                            : '';
+                    @endphp
+
+                    <tbody data-row data-periode="{{ $tanggalPeriode }}">
+                        {{-- Baris utama --}}
+                        <tr class="border-b border-gray-100">
+                            <td class="px-3 py-3 whitespace-nowrap">
+                                {{ $formatTanggal($r['tanggal']) }}
+                            </td>
+                            <td class="px-3 py-3 whitespace-nowrap">
+                                {{ $r['usia'] !== null ? $r['usia'] . ' minggu' : '-' }}
+                            </td>
+                            <td class="px-3 py-3 whitespace-nowrap">
+                                {{ $r['bb'] !== null ? $r['bb'] . ' kg' : '-' }}
+                            </td>
+                            <td class="px-3 py-3 whitespace-nowrap">
+                                {{ $r['tinggi_badan'] !== null ? $r['tinggi_badan'] . ' cm' : '-' }}
+                            </td>
+                            <td class="px-3 py-3 whitespace-nowrap">
+                                {{ $r['lila'] !== null ? $r['lila'] . ' cm' : '-' }}
+                            </td>
+                            <td class="px-3 py-3">
+                                @php
+                                    $warnaStatus = match (strtolower($r['risiko'] ?? '')) {
+                                        'rendah' => 'bg-green-100 text-green-700',
+                                        'sedang' => 'bg-yellow-100 text-yellow-700',
+                                        'tinggi' => 'bg-red-100 text-red-700',
+                                        default => 'bg-gray-100 text-gray-600',
+                                    };
+                                @endphp
+
+                                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $warnaStatus }}">
+                                    {{ ucfirst($r['risiko'] ?? '-') }}
+                                </span>
+                            </td>
+                            <td class="px-3 py-3 text-center">
+                                <button
+                                    type="button"
+                                    onclick="document.getElementById('{{ $idDetail }}').classList.toggle('hidden'); this.querySelector('svg').classList.toggle('rotate-180')"
+                                    class="rounded p-1 text-gray-600 hover:bg-gray-100"
+                                    aria-label="Lihat detail pemeriksaan"
+                                >
+                                    <svg class="h-4 w-4 transition-transform" fill="none"
+                                        stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            stroke-width="2" d="m19 9-7 7-7-7" />
+                                    </svg>
+                                </button>
+                            </td>
                         </tr>
-                    </thead>
 
-                    <tbody class="divide-y divide-[#F7E6ED]">
-                        @foreach ($riwayat as $r)
-                            @php
-                                $risiko = $r['risiko'];
-                                $risikoLower = strtolower(trim((string) $risiko));
-                            @endphp
+                        {{-- Detail pemeriksaan --}}
+                        <tr id="{{ $idDetail }}" class="hidden bg-gray-50">
+                            <td colspan="7" class="px-4 py-4">
+                                <div class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
 
-                            <tr data-row
-                                data-periode="{{ $r['tanggal'] ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m') : '' }}"
-                                class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
-                                <td class="whitespace-nowrap px-5 py-3">{{ $formatTanggal($r['tanggal']) }}</td>
-                                <td class="whitespace-nowrap px-5 py-3">{{ $r['usia'] !== null ? $r['usia'] . ' mgg' : '-' }}</td>
-                                <td class="px-5 py-3 text-center">{{ $r['tekanan_darah'] ?: '-' }}</td>
-                                <td class="px-5 py-3 text-center">{{ $r['proteinuria'] ?: '-' }}</td>
-                                <td class="px-5 py-3 text-center">{{ $r['hb'] !== null && $r['hb'] !== '' ? $r['hb'] : '-' }}</td>
-                                <td class="px-5 py-3 text-center">
-                                    @if ($risiko !== null && $risiko !== '')
-                                        @if (in_array($risikoLower, ['normal', 'rendah', 'risiko rendah'], true))
-                                            <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">{{ $risiko }}</span>
-                                        @elseif (in_array($risikoLower, ['sedang', 'risiko sedang'], true))
-                                            <span class="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">{{ $risiko }}</span>
-                                        @elseif (in_array($risikoLower, ['tinggi', 'risiko tinggi'], true))
-                                            <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">{{ $risiko }}</span>
-                                        @else
-                                            <span class="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{{ $risiko }}</span>
-                                        @endif
-                                    @else
-                                        <span class="text-slate-500">-</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
+                                    <div>
+                                        <p class="text-xs text-gray-500">Hb (g/dL)</p>
+                                        <p class="font-medium text-gray-800">{{ $r['hb'] ?? '-' }}</p>
+                                    </div>
 
-                        <tr data-pager-empty class="hidden">
-                            <td colspan="6" class="px-5 py-10 text-center text-sm font-medium text-slate-600">Data tidak ditemukan.</td>
+                                    <div>
+                                        <p class="text-xs text-gray-500">Tekanan Darah - Sistolik (mmHg)</p>
+                                        <p class="font-medium text-gray-800">
+                                            {{ $r['tekanan_darah'] ? explode('/', $r['tekanan_darah'])[0] : '-' }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-xs text-gray-500">Tekanan Darah - Diastolik (mmHg)</p>
+                                        <p class="font-medium text-gray-800">
+                                            {{ $r['tekanan_darah'] && str_contains($r['tekanan_darah'], '/') ? explode('/', $r['tekanan_darah'])[1] : '-' }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-xs text-gray-500">Proteinuria</p>
+                                        <p class="font-medium text-gray-800">{{ $r['proteinuria'] ?? '-' }}</p>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-xs text-gray-500">Gejala Berat</p>
+                                        <p class="font-medium text-gray-800">{{ $r['gejala_berat'] ?? '-' }}</p>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-xs text-gray-500">Keluhan</p>
+                                        <p class="font-medium text-gray-800">{{ $r['keluhan'] ?? '-' }}</p>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-xs text-gray-500">Kondisi Kehamilan</p>
+                                        <p class="font-medium text-gray-800">{{ $r['kondisi_kehamilan'] ?? '-' }}</p>
+                                    </div>
+
+                                </div>
+                            </td>
                         </tr>
                     </tbody>
-                </table>
-            </div>
+                @endforeach
+            </table>
+        </div>
 
-            <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-4 py-3 sm:flex-row">
-                <p data-pager-info class="text-xs font-medium text-slate-600"></p>
-                <div data-pager-nav class="inline-flex items-center gap-1"></div>
-            </div>
-        @else
-            <div class="px-5 py-10 text-center">
-                <p class="text-sm font-semibold text-slate-600">Belum ada riwayat pemeriksaan kehamilan.</p>
-                <p class="mt-1 text-xs text-slate-500">Data akan ditampilkan setelah pemeriksaan tersimpan.</p>
-            </div>
-        @endif
-    </div>
+        {{-- Pagination --}}
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-5 py-3">
+            <p data-pager-info class="text-xs text-gray-500"></p>
+            <div data-pager-controls class="flex items-center gap-1"></div>
+        </div>
+    @else
+        <div class="px-5 pb-5 text-sm text-gray-500">
+            Belum ada riwayat pemeriksaan.
+        </div>
+    @endif
+</div>
+
 
 </div>
 

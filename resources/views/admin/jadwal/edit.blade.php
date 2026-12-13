@@ -93,20 +93,32 @@
                                required class="{{ $fieldClass }}">
                     </div>
 
-                    <div>
-                        <label for="id_kader" class="{{ $labelClass }}">Kader {!! $star !!}</label>
+                  <div>
+    <label for="id_kader" class="{{ $labelClass }}">
+        Kader {!! $star !!}
+    </label>
 
-                        <select name="id_kader" id="id_kader" required class="{{ $fieldClass }}">
-                            <option value="">Pilih kader</option>
+    @php
+        $kaderTerpilih = old('id_kader', $detail['id_kaders'] ?? []);
+        $kaderTerpilih = array_map('strval', $kaderTerpilih);
+    @endphp
 
-                            @foreach ($kaders as $kader)
-                                <option value="{{ $kader->id }}"
-                                    @selected((string) old('id_kader', $detail['id_kader']) === (string) $kader->id)>
-                                    {{ $kader->user?->name ?? 'Kader #' . $kader->id }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
+    <select name="id_kader[]" id="id_kader"
+            multiple required class="{{ $fieldClass }}">
+
+        @foreach ($kaders as $kader)
+            <option value="{{ $kader->id }}"
+                @selected(in_array((string) $kader->id, $kaderTerpilih))>
+                {{ $kader->user?->name ?? 'Kader #' . $kader->id }}
+            </option>
+        @endforeach
+
+    </select>
+
+    <p class="mt-1 text-xs text-slate-500">
+        Pilih maksimal 5 Kader.
+    </p>
+</div>
 
                     <div>
                         <label for="id_bidan" class="{{ $labelClass }}">Bidan Pemeriksa {!! $star !!}</label>
@@ -231,4 +243,44 @@
         </form>
     </div>
 </div>
+@if ($isPosyandu)
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const selectKader = document.getElementById('id_kader');
+
+    if (!selectKader) return;
+
+    let pilihanSebelumnya = Array.from(selectKader.selectedOptions)
+        .map(option => option.value);
+
+    selectKader.addEventListener('change', function () {
+        const pilihanSekarang = Array.from(this.selectedOptions)
+            .map(option => option.value);
+
+        if (pilihanSekarang.length > 5) {
+            const pilihanBaru = pilihanSekarang.find(
+                id => !pilihanSebelumnya.includes(id)
+            );
+
+            const optionBaru = Array.from(this.options).find(
+                option => option.value === pilihanBaru
+            );
+
+            if (optionBaru) {
+                optionBaru.selected = false;
+            }
+
+            alert('Maksimal hanya boleh memilih 5 Kader.');
+
+            pilihanSebelumnya = Array.from(this.selectedOptions)
+                .map(option => option.value);
+
+            return;
+        }
+
+        pilihanSebelumnya = pilihanSekarang;
+    });
+});
+</script>
+@endif
 @endsection

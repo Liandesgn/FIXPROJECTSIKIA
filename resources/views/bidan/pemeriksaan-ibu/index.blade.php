@@ -150,10 +150,17 @@
                             // Pemeriksaan khusus tanggal hari ini.
                             // Data pemeriksaan tanggal sebelumnya tidak digunakan
                             // untuk menentukan tombol Input atau Edit.
-                            $pemeriksaanHariIni = $item->pemeriksaanIbu()
-                                ->whereDate('tgl_pemeriksaan', today()->toDateString())
-                                ->latest('id')
-                                ->first();
+                          $jadwalPemeriksaanId = request('jadwal_pemeriksaan');
+
+                        $pemeriksaanHariIni = $item->pemeriksaanIbu()
+                            ->when(
+                                $jadwalPemeriksaanId,
+                                fn ($q) => $q->where('id_jadwal_pemeriksaan', $jadwalPemeriksaanId),
+                                fn ($q) => $q->whereNull('id_jadwal_pemeriksaan')
+                                    ->whereDate('tgl_pemeriksaan', today())
+                            )
+                            ->latest('id')
+                            ->first();
 
                             $usia = $item->usia_kehamilan_sekarang;
 
@@ -211,19 +218,24 @@
                                        class="{{ $btnAksi }} bg-[#C9517E] text-white hover:bg-[#B7436D]">
                                         Detail
                                     </a>
-
-                                    {{-- Input berubah menjadi Edit jika sudah diperiksa hari ini --}}
-                                    @if ($pemeriksaanHariIni)
-                                        <a href="{{ route('bidan.pemeriksaan-ibu.edit', [$item->id, $pemeriksaanHariIni->id]) }}"
-                                           class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
-                                            Edit
-                                        </a>
-                                    @else
-                                        <a href="{{ route('bidan.pemeriksaan-ibu.create', $item->id) }}"
-                                           class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
-                                            Input
-                                        </a>
-                                    @endif
+   {{-- Input atau Edit pemeriksaan --}}
+@if ($pemeriksaanHariIni)
+    <a href="{{ route('bidan.pemeriksaan-ibu.edit', [
+        $item->id,
+        $pemeriksaanHariIni->id
+    ]) }}"
+       class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
+        Edit
+    </a>
+@else
+    <a href="{{ route('bidan.pemeriksaan-ibu.create', array_filter([
+        'ibu' => $item->id,
+        'jadwal_pemeriksaan' => $jadwalPemeriksaanId,
+    ], fn ($value) => $value !== null && $value !== '')) }}"
+       class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
+        Input
+    </a>
+@endif
 
                                 </div>
                             </td>

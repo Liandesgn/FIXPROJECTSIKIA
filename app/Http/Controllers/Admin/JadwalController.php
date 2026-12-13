@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Rt;
 use App\Models\KelurahanDesa;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
@@ -49,6 +50,12 @@ private function dataForm(Admin $admin): array
         ->orderBy('nomor_rw')
         ->get();
 
+    // Menghitung jumlah RT berdasarkan RW.
+$jumlahRtPerRw = Rt::select('rw_id')
+    ->selectRaw('COUNT(*) as jumlah_rt')
+    ->groupBy('rw_id')
+    ->pluck('jumlah_rt', 'rw_id');
+
     // Bidan beserta wilayah kerja dan Kelurahan/Desa.
     $bidans = Bidan::whereHas('wilayahKerja', function ($query) use ($puskesmasId) {
         $query->where('puskesmas_id', $puskesmasId);
@@ -75,7 +82,8 @@ private function dataForm(Admin $admin): array
         'rws',
         'bidans',
         'kaders',
-        'wilayahs'
+        'wilayahs',
+        'jumlahRtPerRw'
     );
 }
 
@@ -103,17 +111,28 @@ private function dataForm(Admin $admin): array
             ->exists();
     }
 
-    /**
-     * Memastikan Kader berada di wilayah kerja Puskesmas Admin.
-     */
-    private function kaderValid(int $kaderId, Admin $admin): bool
-    {
-        return Kader::where('id', $kaderId)
-            ->whereHas('wilayahKerja', function ($query) use ($admin) {
-                $query->where('puskesmas_id', $admin->puskesmas_id);
-            })
-            ->exists();
+  /**
+ * Memastikan semua Kader berasal dari kelurahan RW yang dipilih.
+ */
+private function kadersValid(array $kaderIds, Admin $admin, int $rwId): bool
+{
+    $kelurahanId = Rw::where('id', $rwId)
+        ->whereHas('kelurahanDesa', function ($query) use ($admin) {
+            $query->where('puskesmas_id', $admin->puskesmas_id);
+        })
+        ->value('kelurahan_desa_id');
+
+    if (!$kelurahanId || count($kaderIds) !== count(array_unique($kaderIds))) {
+        return false;
     }
+
+    return Kader::whereIn('id', $kaderIds)
+        ->whereHas('wilayahKerja', function ($query) use ($admin, $kelurahanId) {
+            $query->where('puskesmas_id', $admin->puskesmas_id)
+                ->where('kelurahan_desa_id', $kelurahanId);
+        })
+        ->count() === count($kaderIds);
+}
 
     /**
      * Memastikan wilayah berada di Puskesmas Admin.
@@ -191,6 +210,10 @@ private function dataForm(Admin $admin): array
                     ->where('wk.puskesmas_id', $puskesmasId);
             });
         })
+        ->whereBetween('tanggal', [
+    today()->toDateString(),
+    today()->copy()->addDays(3)->toDateString(),
+    ])
             ->orderByDesc('tanggal')
             ->orderByDesc('waktu')
             ->get();
@@ -208,7 +231,17 @@ private function dataForm(Admin $admin): array
                     $kegiatan?->rw_id ? Rw::with('kelurahanDesa')->find($kegiatan->rw_id) : null
                 );
                 $jadwal->setAttribute('bidan', Bidan::with('user')->find($posyandu->id_bidan));
-                $jadwal->setAttribute('kader', Kader::with('user')->find($posyandu->id_kader));
+             $kaders = $posyandu->kaders()
+    ->with('user')
+    ->get();
+
+$jadwal->setAttribute('kaders', $kaders);
+
+// Kader pertama tetap disediakan untuk kompatibilitas dengan kode lama.
+$jadwal->setAttribute(
+    'kader',
+    $kaders->first() ?? Kader::with('user')->find($posyandu->id_kader)
+);
             } else {
                 $pemeriksaan = JadwalPemeriksaan::where('id_jadwal', $jadwal->id_jadwal)->first();
 
@@ -257,7 +290,9 @@ public function store(Request $request)
 
         'rw_id' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
         'id_bidan' => ['required', 'integer'],
-        'id_kader' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
+
+        'id_kader' => ['required_if:tipe_jadwal,posyandu', 'array', 'min:1', 'max:5'],
+        'id_kader.*' => ['required', 'integer', 'distinct', 'exists:kader,id'],
 
         'id_wilayah_kerja' => ['required_if:tipe_jadwal,pemeriksaan', 'nullable', 'integer'],
         'catatan' => ['nullable', 'string'],
@@ -276,9 +311,13 @@ public function store(Request $request)
             ]);
         }
 
-        if (!$this->kaderValid((int) $data['id_kader'], $admin)) {
+        if (!$this->kadersValid(
+            $data['id_kader'],
+            $admin,
+            (int) $data['rw_id']
+        )) {
             return back()->withInput()->withErrors([
-                'id_kader' => 'Kader tidak berada dalam wilayah Puskesmas Anda.',
+                'id_kader' => 'Kader harus berasal dari kelurahan yang sama dengan RW yang dipilih.',
             ]);
         }
     } else {
@@ -307,12 +346,17 @@ public function store(Request $request)
                 'lokasi' => $data['lokasi'],
             ]);
 
-            JadwalPosyandu::create([
+            $posyandu = JadwalPosyandu::create([
                 'id_jadwal' => $jadwal->id_jadwal,
                 'id_kegiatan' => $kegiatan->id,
                 'id_bidan' => $data['id_bidan'],
-                'id_kader' => $data['id_kader'],
+
+                // Kolom lama tetap diisi Kader pertama.
+                'id_kader' => $data['id_kader'][0],
             ]);
+
+            // Simpan seluruh Kader ke tabel pivot.
+            $posyandu->kaders()->sync($data['id_kader']);
         } else {
             JadwalPemeriksaan::create([
                 'id_jadwal' => $jadwal->id_jadwal,
@@ -330,38 +374,46 @@ public function store(Request $request)
         ->with('success', 'Jadwal berhasil ditambahkan.');
 }
 
+/**
+ * Form edit jadwal.
+ */
+public function edit($id)
+{
+    $admin = $this->adminLogin();
 
-    /**
-     * Form edit jadwal.
-     */
-    public function edit($id)
-    {
-        $admin = $this->adminLogin();
+    $jadwal = $this->jadwalMilikAdmin($id, $admin);
 
-        $jadwal = $this->jadwalMilikAdmin($id, $admin);
+    $posyandu = JadwalPosyandu::where('id_jadwal', $jadwal->id_jadwal)->first();
+    $pemeriksaan = JadwalPemeriksaan::where('id_jadwal', $jadwal->id_jadwal)->first();
 
-        $posyandu = JadwalPosyandu::where('id_jadwal', $jadwal->id_jadwal)->first();
-        $pemeriksaan = JadwalPemeriksaan::where('id_jadwal', $jadwal->id_jadwal)->first();
+    $kegiatan = $posyandu
+        ? KegiatanPosyandu::find($posyandu->id_kegiatan)
+        : null;
 
-        $kegiatan = $posyandu
-            ? KegiatanPosyandu::find($posyandu->id_kegiatan)
-            : null;
+    // Ambil Kader dari tabel pivot.
+    $idKaders = $posyandu
+        ? $posyandu->kaders()->pluck('kader.id')->all()
+        : [];
 
-        $detail = [
-            'tipe_jadwal' => $posyandu ? 'posyandu' : 'pemeriksaan',
-            'rw_id' => $kegiatan?->rw_id,
-            'id_bidan' => $posyandu?->id_bidan ?? $pemeriksaan?->id_bidan,
-            'id_kader' => $posyandu?->id_kader,
-            'id_wilayah_kerja' => $pemeriksaan?->id_wilayah_kerja,
-            'catatan' => $pemeriksaan?->catatan,
-        ];
-
-        return view('admin.jadwal.edit', array_merge(
-            compact('jadwal', 'detail'),
-            $this->dataForm($admin)
-        ));
+    // Jika jadwal lama belum memiliki data pivot, gunakan Kader lama.
+    if ($posyandu && empty($idKaders) && $posyandu->id_kader) {
+        $idKaders = [$posyandu->id_kader];
     }
 
+    $detail = [
+        'tipe_jadwal' => $posyandu ? 'posyandu' : 'pemeriksaan',
+        'rw_id' => $kegiatan?->rw_id,
+        'id_bidan' => $posyandu?->id_bidan ?? $pemeriksaan?->id_bidan,
+        'id_kaders' => $idKaders,
+        'id_wilayah_kerja' => $pemeriksaan?->id_wilayah_kerja,
+        'catatan' => $pemeriksaan?->catatan,
+    ];
+
+    return view('admin.jadwal.edit', array_merge(
+        compact('jadwal', 'detail'),
+        $this->dataForm($admin)
+    ));
+}
    
 /**
  * Perbarui jadwal.
@@ -386,7 +438,14 @@ public function update(Request $request, $id)
 
         'rw_id' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
         'id_bidan' => ['required', 'integer'],
-        'id_kader' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
+
+        'id_kader' => [
+            Rule::requiredIf($tipeJadwal === 'posyandu'),
+            'array',
+            'min:1',
+            'max:5',
+        ],
+        'id_kader.*' => ['required', 'integer', 'distinct', 'exists:kader,id'],
 
         'id_wilayah_kerja' => ['required_if:tipe_jadwal,pemeriksaan', 'nullable', 'integer'],
         'catatan' => ['nullable', 'string'],
@@ -405,9 +464,13 @@ public function update(Request $request, $id)
             ]);
         }
 
-        if (!$this->kaderValid((int) $data['id_kader'], $admin)) {
+        if (!$this->kadersValid(
+            $data['id_kader'],
+            $admin,
+            (int) $data['rw_id']
+        )) {
             return back()->withInput()->withErrors([
-                'id_kader' => 'Kader tidak berada dalam wilayah Puskesmas Anda.',
+                'id_kader' => 'Kader harus berasal dari kelurahan yang sama dengan RW yang dipilih.',
             ]);
         }
     } else {
@@ -440,8 +503,13 @@ public function update(Request $request, $id)
 
             $posyandu->update([
                 'id_bidan' => $data['id_bidan'],
-                'id_kader' => $data['id_kader'],
+
+                // Kolom lama tetap mengikuti Kader pertama.
+                'id_kader' => $data['id_kader'][0],
             ]);
+
+            // Perbarui semua penugasan Kader di tabel pivot.
+            $posyandu->kaders()->sync($data['id_kader']);
         } elseif ($pemeriksaan) {
             $pemeriksaan->update([
                 'id_wilayah_kerja' => $data['id_wilayah_kerja'],

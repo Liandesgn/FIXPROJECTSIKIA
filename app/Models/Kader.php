@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 #[Fillable([
     'user_id',
@@ -22,5 +23,16 @@ class Kader extends Model
     public function wilayahKerja(): BelongsTo
     {
         return $this->belongsTo(WilayahKerja::class, 'wilayah_kerja_id');
+    }
+
+    // Satu Kader dapat ditugaskan ke banyak jadwal Posyandu.
+    public function jadwalPosyandus(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            JadwalPosyandu::class,
+            'jadwal_posyandu_kader',
+            'id_kader',
+            'id_jadwal_posyandu'
+        )->withTimestamps();
     }
 }

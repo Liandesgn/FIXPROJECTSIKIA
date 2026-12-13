@@ -214,19 +214,19 @@
 
                                 <td class="px-4 py-3.5 text-center">
                                     @if (! empty($p->pemeriksaan_id))
-                                        <a href="{{ route('bidan.data-posyandu.pemeriksaan.edit', [
-                                            'kegiatan' => $kegiatan->id,
-                                            'anak' => $p->anak_id,
-                                            'pemeriksaan' => $p->pemeriksaan_id,
-                                        ]) }}"
+                                        <a href="{{route($base . '.data-posyandu.pemeriksaan.edit', [
+                                                'kegiatan' => $kegiatan->id,
+                                                'anak' => $p->anak_id,
+                                                'pemeriksaan' => $p->pemeriksaan_id,
+                                            ])
                                            class="{{ $btnAksi }}">
                                             Edit
                                         </a>
                                     @else
-                                        <a href="{{ route('bidan.data-posyandu.pemeriksaan.create', [
-                                            'kegiatan' => $kegiatan->id,
-                                            'anak' => $p->anak_id,
-                                        ]) }}"
+                                        <a href="{{ route($base . '.data-posyandu.pemeriksaan.create', [
+                                                'kegiatan' => $kegiatan->id,
+                                                'anak' => $p->anak_id,
+                                            ])
                                            class="{{ $btnAksi }}">
                                             Input
                                         </a>

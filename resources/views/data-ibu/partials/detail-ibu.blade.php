@@ -67,20 +67,29 @@
     ];
 
     // Riwayat pemeriksaan (terbaru di atas)
-    $riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
-        $sistol  = $ambil($p, ['sistol', 'sistolik']);
-        $diastol = $ambil($p, ['diastol', 'diastolik']);
+$riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
+    $sistol = $ambil($p, ['sistol', 'sistolik']);
+    $diastol = $ambil($p, ['diastol', 'diastolik']);
 
     return [
         'tanggal' => $p->tgl_pemeriksaan,
-        'waktu'   => $p->created_at,
-        'usia'    => $ambil($p, ['usia_kehamilan', 'usia_kehamilan_minggu']),
-        'bb'      => $ambil($p, ['berat_badan', 'bb']),
-        'td'      => $ambil($p, ['tekanan_darah'])
-                    ?? (($sistol !== null && $diastol !== null) ? $sistol.'/'.$diastol : null),
-        'status'  => $p->status_kesehatan,
+        'waktu' => $ambil($p, ['waktu_pemeriksaan', 'jam_pemeriksaan']),
+        'usia' => $ambil($p, ['usia_kehamilan', 'usia_kehamilan_minggu']),
+        'bb' => $ambil($p, ['berat_badan', 'bb']),
+        'tb' => $ambil($p, ['tinggi_badan', 'tb']),
+        'lila' => $ambil($p, ['lila', 'lingkar_lengan_atas']),
+        'hb' => $ambil($p, ['hb', 'hemoglobin']),
+        'sistol' => $sistol,
+        'diastol' => $diastol,
+        'td' => $ambil($p, ['tekanan_darah'])
+            ?? (($sistol !== null && $diastol !== null) ? $sistol.'/'.$diastol : null),
+        'proteinuria' => $ambil($p, ['proteinuria']),
+        'gejala_berat' => $ambil($p, ['gejala_berat']),
+        'keluhan' => $ambil($p, ['keluhan']),
+        'kondisi_kehamilan' => $ambil($p, ['kondisi_kehamilan']),
+        'status' => $p->status_kesehatan,
     ];
-        })->sortByDesc('tanggal')->values();
+})->sortByDesc('tanggal')->values();
 
     $perHalaman = 10;
 
@@ -581,74 +590,167 @@
         </div>
     @endif
 
-    {{-- Riwayat Pemeriksaan Kehamilan (paginasi 10 baris) --}}
-    <div data-pager data-per-page="{{ $perHalaman }}" class="{{ $kartu }}">
-        <div class="{{ $kepala }}">
-            <h2 class="text-base font-bold text-[#542D3D]">Riwayat Pemeriksaan Kehamilan</h2>
+   {{-- Riwayat Pemeriksaan Kehamilan --}}
+<div data-pager data-per-page="{{ $perHalaman }}" class="{{ $kartu }}">
+    <div class="{{ $kepala }}">
+        <h2 class="text-base font-bold text-[#542D3D]">
+            Riwayat Pemeriksaan Kehamilan
+        </h2>
 
-            @if ($filterPeriode && $daftarPeriode->isNotEmpty())
-                <select data-periode-filter aria-label="Filter periode"
-                        class="rounded-xl border-2 border-[#E99AB7] bg-white px-3 py-2 text-sm font-semibold text-[#542D3D] outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
-                    <option value="">Semua Periode</option>
-                    @foreach ($daftarPeriode as $periode)
-                        <option value="{{ $periode }}">{{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode.'-01')->translatedFormat('F Y') }}</option>
-                    @endforeach
-                </select>
-            @endif
-        </div>
-
-        @if ($riwayat->isNotEmpty())
-            <div class="overflow-x-auto">
-                <table class="w-full min-w-[640px] text-left text-sm">
-                    <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
-                        <tr>
-                            <th class="px-5 py-3">Tanggal</th>
-                            <th class="px-5 py-3">Usia Kehamilan</th>
-                            <th class="px-5 py-3 text-center">BB (kg)</th>
-                            <th class="px-5 py-3 text-center">Tekanan Darah</th>
-                            <th class="px-5 py-3 text-center">Status</th>
-                        </tr>
-                    </thead>
-
-                    <tbody class="divide-y divide-[#F7E6ED]">
-                        @foreach ($riwayat as $r)
-                            <tr data-row
-                                data-periode="{{ $r['tanggal'] ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m') : '' }}"
-                                class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
-                                <td class="whitespace-nowrap px-5 py-3">{{ $formatTanggal($r['tanggal']) }}</td>
-                                <td class="whitespace-nowrap px-5 py-3">{{ $r['usia'] !== null ? $r['usia'].' mgg' : '-' }}</td>
-                                <td class="px-5 py-3 text-center">{{ $angka($r['bb']) }}</td>
-                                <td class="px-5 py-3 text-center">{{ $r['td'] ?? '-' }}</td>
-                                <td class="px-5 py-3 text-center">
-                                    @if ($r['status'] === 'normal')
-                                        <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">Normal</span>
-                                    @elseif ($r['status'] === 'perlu_perhatian')
-                                        <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">Perlu Perhatian</span>
-                                    @else
-                                        <span class="text-slate-500">-</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-
-                        <tr data-pager-empty class="hidden">
-                            <td colspan="5" class="px-5 py-10 text-center text-sm font-medium text-slate-600">Data tidak ditemukan.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-4 py-3 sm:flex-row">
-                <p data-pager-info class="text-xs font-medium text-slate-600"></p>
-                <div data-pager-nav class="inline-flex items-center gap-1"></div>
-            </div>
-        @else
-            <div class="px-5 py-10 text-center">
-                <p class="text-sm font-semibold text-slate-600">Belum ada riwayat pemeriksaan kehamilan.</p>
-                <p class="mt-1 text-xs text-slate-500">Data akan ditampilkan setelah pemeriksaan tersimpan.</p>
-            </div>
+        @if ($filterPeriode && $daftarPeriode->isNotEmpty())
+            <select data-periode-filter aria-label="Filter periode"
+                    class="rounded-xl border-2 border-[#E99AB7] bg-white px-3 py-2 text-sm font-semibold text-[#542D3D] outline-none">
+                <option value="">Semua Periode</option>
+                @foreach ($daftarPeriode as $periode)
+                    <option value="{{ $periode }}">
+                        {{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode.'-01')->translatedFormat('F Y') }}
+                    </option>
+                @endforeach
+            </select>
         @endif
     </div>
+
+    @if ($riwayat->isNotEmpty())
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[760px] text-left text-sm">
+                <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
+                    <tr>
+                        <th class="px-4 py-3">Tanggal</th>
+                        <th class="px-4 py-3">Usia Kehamilan</th>
+                        <th class="px-4 py-3 text-center">BB (kg)</th>
+                        <th class="px-4 py-3 text-center">TB (cm)</th>
+                        <th class="px-4 py-3 text-center">LILA (cm)</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-center">Detail</th>
+                    </tr>
+                </thead>
+
+                @foreach ($riwayat as $i => $r)
+                    <tbody data-row
+                           data-periode="{{ $r['tanggal'] ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m') : '' }}"
+                           class="divide-y divide-[#F7E6ED]">
+
+                        <tr class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
+                            <td class="whitespace-nowrap px-4 py-3">
+                                {{ $formatTanggal($r['tanggal']) }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-4 py-3">
+                                {{ $r['usia'] !== null ? $r['usia'].' mgg' : '-' }}
+                            </td>
+
+                            <td class="px-4 py-3 text-center">{{ $angka($r['bb']) }}</td>
+                            <td class="px-4 py-3 text-center">{{ $angka($r['tb']) }}</td>
+                            <td class="px-4 py-3 text-center">{{ $angka($r['lila']) }}</td>
+
+                            <td class="px-4 py-3 text-center">
+                                @if ($r['status'] === 'normal')
+                                    <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
+                                        Normal
+                                    </span>
+                                @elseif ($r['status'] === 'perlu_perhatian')
+                                    <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
+                                        Perlu Perhatian
+                                    </span>
+                                @else
+                                    <span class="text-slate-500">-</span>
+                                @endif
+                            </td>
+
+                            <td class="px-4 py-3 text-center">
+                                <button type="button"
+                                        onclick="document.getElementById('detail-pemeriksaan-{{ $i }}').classList.toggle('hidden'); this.querySelector('span').textContent = document.getElementById('detail-pemeriksaan-{{ $i }}').classList.contains('hidden') ? '⌄' : '⌃';"
+                                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#FCE7F0] font-bold text-[#C9517E] hover:bg-[#F1D5E0]"
+                                        aria-label="Lihat detail pemeriksaan">
+                                    <span>⌄</span>
+                                </button>
+                            </td>
+                        </tr>
+
+                        <tr id="detail-pemeriksaan-{{ $i }}" class="hidden bg-[#FFFBFC]">
+                            <td colspan="7" class="px-5 py-4">
+                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+
+                                    <div>
+                                        <p class="text-xs font-semibold text-slate-500">Hb</p>
+                                        <p class="mt-1 font-semibold text-[#542D3D]">
+                                            {{ $r['hb'] ?? '-' }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-xs font-semibold text-slate-500">Tekanan Darah Sistolik</p>
+                                        <p class="mt-1 font-semibold text-[#542D3D]">
+                                            {{ $r['sistol'] ?? '-' }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-xs font-semibold text-slate-500">Tekanan Darah Diastolik</p>
+                                        <p class="mt-1 font-semibold text-[#542D3D]">
+                                            {{ $r['diastol'] ?? '-' }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-xs font-semibold text-slate-500">Proteinuria</p>
+                                        <p class="mt-1 font-semibold text-[#542D3D]">
+                                            {{ $r['proteinuria'] ?? '-' }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-xs font-semibold text-slate-500">Gejala Berat</p>
+                                        <p class="mt-1 font-semibold text-[#542D3D]">
+                                            {{ $r['gejala_berat'] ?? '-' }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p class="text-xs font-semibold text-slate-500">Keluhan</p>
+                                        <p class="mt-1 font-semibold text-[#542D3D]">
+                                            {{ $r['keluhan'] ?? '-' }}
+                                        </p>
+                                    </div>
+
+                                    <div class="sm:col-span-2 lg:col-span-3">
+                                        <p class="text-xs font-semibold text-slate-500">Kondisi Kehamilan</p>
+                                        <p class="mt-1 font-semibold text-[#542D3D]">
+                                            {{ $r['kondisi_kehamilan'] ?? '-' }}
+                                        </p>
+                                    </div>
+
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                @endforeach
+
+                <tbody>
+                    <tr data-pager-empty class="hidden">
+                        <td colspan="7" class="px-5 py-10 text-center text-sm font-medium text-slate-600">
+                            Data tidak ditemukan.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-4 py-3 sm:flex-row">
+            <p data-pager-info class="text-xs font-medium text-slate-600"></p>
+            <div data-pager-nav class="inline-flex items-center gap-1"></div>
+        </div>
+    @else
+        <div class="px-5 py-10 text-center">
+            <p class="text-sm font-semibold text-slate-600">
+                Belum ada riwayat pemeriksaan kehamilan.
+            </p>
+            <p class="mt-1 text-xs text-slate-500">
+                Data akan ditampilkan setelah pemeriksaan tersimpan.
+            </p>
+        </div>
+    @endif
+</div>
 
 </div>
 

@@ -33,14 +33,13 @@
         </a>
     </div>
 
-    @include('bidan.pemeriksaan-ibu.partials.detail-ibu', [
-        'ibu' => $ibu,
-        'riwayatPemeriksaanIbu' => $riwayatPemeriksaanIbu,
-        'pemeriksaanTerakhir' => $pemeriksaanTerakhir,
-        'filterPeriode' => false,
-        'base' => 'bidan',
-        'dariDataIbu' => $dariDataIbu,
-    ])
+  @include('data-ibu.partials.detail-ibu', [
+    'ibu' => $ibu,
+    'riwayatPemeriksaanIbu' => $riwayatPemeriksaanIbu ?? collect(),
+    'pemeriksaanIbuTerakhir' => $pemeriksaanTerakhir ?? null,
+    'filterPeriode' => false,
+    'base' => 'bidan',
+])
 
 </div>
 @endsection

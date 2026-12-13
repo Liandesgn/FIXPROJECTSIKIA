@@ -26,12 +26,13 @@
     });
 
     // Data RW untuk JavaScript.
-    $dataRws = $rws->map(fn ($rw) => [
-        'id' => $rw->id,
-        'kelurahan_id' => $rw->kelurahan_desa_id,
-        'kelurahan_nama' => $rw->kelurahanDesa?->nama_kelurahan_desa,
-        'nomor_rw' => $rw->nomor_rw,
-    ])->values();
+$dataRws = $rws->map(fn($rw) => [
+    'id' => $rw->id,
+    'kelurahan_id' => $rw->kelurahan_desa_id,
+    'kelurahan_nama' => $rw->kelurahanDesa?->nama_kelurahan_desa,
+    'nomor_rw' => $rw->nomor_rw,
+    'jumlah_rt' => $jumlahRtPerRw[$rw->id] ?? 0,
+])->values();
 @endphp
 
 <div class="mx-auto w-full max-w-3xl space-y-5">
@@ -249,25 +250,55 @@
                                required class="{{ $fieldClass }}">
                     </div>
 
-                    <div>
-                        <label for="id_kader" class="{{ $labelClass }}">
-                            Kader {!! $star !!}
-                        </label>
+                   <div>
 
-                        <select name="id_kader" id="id_kader"
-                                required class="{{ $fieldClass }}">
+<div>
+    <label class="{{ $labelClass }}">
+        Kader {!! $star !!}
+    </label>
 
-                            <option value="">Pilih kader</option>
+    <div class="relative mt-1.5" id="dropdownKader">
+        <button
+            type="button"
+            id="tombolKader"
+            class="flex w-full items-center justify-between rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-left text-sm text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40"
+        >
+            <span id="teksKader">Pilih Kader</span>
+            <span class="text-[#542D3D]">▼</span>
+        </button>
 
-                            @foreach ($kaders as $kader)
-                                <option value="{{ $kader->id }}"
-                                    @selected((string) old('id_kader') === (string) $kader->id)>
-                                    {{ $kader->user?->name ?? 'Kader #' . $kader->id }}
-                                </option>
-                            @endforeach
+        <div
+            id="daftarKader"
+            class="absolute z-30 mt-1 hidden max-h-60 w-full overflow-y-auto rounded-xl border border-[#E99AB7] bg-white p-2 shadow-lg"
+        >
+            @foreach ($kaders as $kader)
+                <label
+                    class="kader-option flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-[#FCE7F0]"
+                >
+                    <input
+                        type="checkbox"
+                        name="id_kader[]"
+                        value="{{ $kader->id }}"
+                        data-kelurahan="{{ $kader->wilayahKerja?->kelurahan_desa_id }}"
+                        class="checkbox-kader rounded border-[#E99AB7] text-[#C9517E] focus:ring-[#C9517E]"
+                        @checked(in_array(
+                            (string) $kader->id,
+                            array_map('strval', old('id_kader', []))
+                        ))
+                    >
 
-                        </select>
-                    </div>
+                    <span>
+                        {{ $kader->user?->name ?? 'Kader #' . $kader->id }}
+                    </span>
+                </label>
+            @endforeach
+        </div>
+    </div>
+
+    <p class="mt-1 text-xs text-slate-500">
+        Pilih maksimal 5 Kader.
+    </p>
+</div>
 
                     <div>
                         <label for="id_bidan" class="{{ $labelClass }}">
@@ -330,7 +361,71 @@ document.addEventListener('DOMContentLoaded', function () {
     const selectRW = document.getElementById('rw_id');
     const petunjuk = document.getElementById('petunjuk_rw');
 
-    if (!selectRW || !petunjuk) return;
+// Dropdown pilihan Kader
+const dropdownKader = document.getElementById('dropdownKader');
+const tombolKader = document.getElementById('tombolKader');
+const daftarKader = document.getElementById('daftarKader');
+const teksKader = document.getElementById('teksKader');
+const pilihanKader = document.querySelectorAll('.checkbox-kader');
+
+function perbaruiTeksKader() {
+    const terpilih = Array.from(pilihanKader)
+        .filter(kader => kader.checked);
+
+    if (terpilih.length === 0) {
+        teksKader.textContent = 'Pilih Kader';
+    } else {
+        teksKader.textContent = terpilih.length + ' Kader dipilih';
+    }
+}
+
+// Buka dan tutup dropdown
+tombolKader.addEventListener('click', function () {
+    daftarKader.classList.toggle('hidden');
+});
+
+// Tutup dropdown jika klik di luar
+document.addEventListener('click', function (event) {
+    if (!dropdownKader.contains(event.target)) {
+        daftarKader.classList.add('hidden');
+    }
+});
+
+// Batasi pilihan maksimal 5 Kader
+pilihanKader.forEach(function (kader) {
+    kader.addEventListener('change', function () {
+        const jumlahTerpilih = Array.from(pilihanKader)
+            .filter(item => item.checked).length;
+
+        if (jumlahTerpilih > 5) {
+            this.checked = false;
+            alert('Maksimal hanya boleh memilih 5 Kader.');
+        }
+
+        perbaruiTeksKader();
+    });
+});
+
+perbaruiTeksKader();
+
+// Filter Kader berdasarkan Kelurahan
+function filterKader(kelurahanId) {
+    pilihanKader.forEach(function (kader) {
+        const label = kader.closest('.kader-option');
+
+        const sesuaiKelurahan =
+            String(kader.dataset.kelurahan) === String(kelurahanId);
+
+        label.classList.toggle('hidden', !sesuaiKelurahan);
+
+        if (!sesuaiKelurahan && kader.checked) {
+            kader.checked = false;
+        }
+    });
+
+    perbaruiTeksKader();
+}
+
 
     const daftarRW = @json($dataRws);
 
@@ -364,45 +459,53 @@ document.addEventListener('DOMContentLoaded', function () {
             'Pilih Kelurahan/Desa terlebih dahulu untuk melihat Posyandu yang tersedia.';
     }
 
-    function tampilkanRW(idKelurahan, rwDipilih = null) {
-        const dataKelurahan = daftarKelurahan.find(
-            item => String(item.id) === String(idKelurahan)
-        );
+   
+function tampilkanRW(idKelurahan, rwDipilih = null) {
+    const dataKelurahan = daftarKelurahan.find(
+        item => String(item.id) === String(idKelurahan)
+    );
 
-        if (!dataKelurahan) return;
+    if (!dataKelurahan) return;
 
-        const pilihanRW = daftarRW.filter(
-            rw => String(rw.kelurahan_id) === String(idKelurahan)
-        );
+    const pilihanRW = daftarRW.filter(
+        rw => String(rw.kelurahan_id) === String(idKelurahan)
+    );
 
-        selectRW.innerHTML = '';
+    // Filter Kader sesuai Kelurahan/Desa.
+    filterKader(idKelurahan);
 
-        const placeholder = document.createElement('option');
-        placeholder.value = '';
-        placeholder.textContent = 'Pilih Posyandu (RW)';
-        selectRW.appendChild(placeholder);
+    // Kosongkan dropdown Kelurahan/Desa terlebih dahulu.
+    selectRW.innerHTML = '';
 
-        pilihanRW.forEach(function (rw) {
-            const option = document.createElement('option');
-            option.value = rw.id;
-            option.textContent = 'Posyandu RW ' + rw.nomor_rw;
+    // Tampilkan pilihan Posyandu (RW).
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Pilih Posyandu (RW)';
+    selectRW.appendChild(placeholder);
 
-            if (String(rw.id) === String(rwDipilih)) {
-                option.selected = true;
-            }
+    pilihanRW.forEach(function (rw) {
+        const option = document.createElement('option');
+        option.value = rw.id;
+        option.textContent = 'Posyandu RW ' + rw.nomor_rw
+    + ' — ' + rw.jumlah_rt + ' RT';
 
-            selectRW.appendChild(option);
-        });
+        if (String(rw.id) === String(rwDipilih)) {
+            option.selected = true;
+        }
 
-        const kembali = document.createElement('option');
-        kembali.value = 'ganti_kelurahan';
-        kembali.textContent = '← Ganti Kelurahan/Desa';
-        selectRW.appendChild(kembali);
+        selectRW.appendChild(option);
+    });
 
-        petunjuk.textContent = pilihanRW.length
-            ? 'Pilih Posyandu (RW) di ' + dataKelurahan.nama + '.'
-            : 'Belum ada Posyandu/RW yang tersedia di kelurahan ini.';
-    }
+    const kembali = document.createElement('option');
+    kembali.value = 'ganti_kelurahan';
+    kembali.textContent = '← Ganti Kelurahan/Desa';
+    selectRW.appendChild(kembali);
+
+    petunjuk.textContent = pilihanRW.length
+        ? 'Pilih Posyandu (RW) di ' + dataKelurahan.nama + '.'
+        : 'Belum ada Posyandu/RW yang tersedia di kelurahan ini.';
+}
+
 
     selectRW.addEventListener('change', function () {
         const nilai = this.value;
@@ -418,16 +521,19 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    // Memulihkan pilihan sebelumnya jika validasi form gagal.
-    if (rwLama) {
-        const rwSebelumnya = daftarRW.find(
-            rw => String(rw.id) === String(rwLama)
-        );
+   // Tampilkan Kelurahan/Desa terlebih dahulu.
+tampilkanKelurahan();
 
-        if (rwSebelumnya) {
-            tampilkanRW(rwSebelumnya.kelurahan_id, rwLama);
-        }
+// Memulihkan pilihan sebelumnya jika validasi form gagal.
+if (rwLama) {
+    const rwSebelumnya = daftarRW.find(
+        rw => String(rw.id) === String(rwLama)
+    );
+
+    if (rwSebelumnya) {
+        tampilkanRW(rwSebelumnya.kelurahan_id, rwLama);
     }
+}
 });
 </script>
 @endif

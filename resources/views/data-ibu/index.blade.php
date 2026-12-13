@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Data Ibu')
@@ -48,6 +49,7 @@
             : $labelRw($w);
     };
 
+    // Perbaikan nama variabel placeholder
     $placeholderFilter = $isAdmin ? 'Desa/Kelurahan' : 'Semua RW';
 
     // Susun alamat untuk kolom tabel
@@ -92,7 +94,6 @@
     // Tombol Detail: kader hanya tampil bila routenya tersedia
     $linkDetail = function ($ibu) use ($base) {
         if ($base === 'bidan') {
-            // ?dari=data-ibu: halaman detail tetap berada di konteks Data Ibu
             return route('bidan.pemeriksaan-ibu.show', $ibu->id) . '?dari=data-ibu';
         }
 
@@ -113,14 +114,6 @@
             @endif
         </div>
 
-        @if ($isAdmin)
-            @can('user.create')
-                <a href="{{ route('admin.ibu.create') }}"
-                   class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
-                    <span class="text-lg leading-none">+</span> Registrasi Ibu
-                </a>
-            @endcan
-        @endif
     </div>
 
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
@@ -138,6 +131,7 @@
                 @if ($daftarWilayah->isNotEmpty())
                     <div class="md:w-64">
                         <label for="filterWilayah" class="sr-only">{{ $placeholderFilter }}</label>
+
                         <select id="filterWilayah" name="wilayah_kerja_id" onchange="this.form.submit()" class="{{ $inputClass }}">
                             <option value="">{{ $placeholderFilter }}</option>
                             @foreach ($daftarWilayah as $w)
@@ -146,6 +140,7 @@
                         </select>
                     </div>
                 @endif
+
 
                 <div class="md:w-60">
                     <label for="filterStatus" class="sr-only">Filter status kehamilan</label>
@@ -164,72 +159,208 @@
             </form>
         </div>
 
-        {{-- Tabel (sama untuk Admin, Bidan, dan Kader) --}}
-        <div class="overflow-x-auto">
-            <table class="w-full text-left">
-                <thead class="bg-[#FCE7F0] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
-                    <tr>
-                        <th class="whitespace-nowrap px-3 py-3 sm:px-4">No</th>
-                        <th class="hidden whitespace-nowrap px-4 py-3 md:table-cell">NIK</th>
-                        <th class="whitespace-nowrap px-3 py-3 sm:px-4">Nama</th>
-                        <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Alamat</th>
-                        <th class="whitespace-nowrap px-3 py-3 sm:px-4">Status Kehamilan</th>
-                        <th class="hidden whitespace-nowrap px-4 py-3 xl:table-cell">Usia Kehamilan</th>
-                        <th class="hidden whitespace-nowrap px-4 py-3 xl:table-cell">HPL</th>
-                        <th class="whitespace-nowrap px-3 py-3 text-center sm:px-4">Aksi</th>
-                    </tr>
-                </thead>
 
-                <tbody class="divide-y divide-[#F7E6ED]">
-                    @forelse ($ibus as $ibu)
-                        @php
-                            $alamat = $alamatDari($ibu->wilayahKerja);
-                            $detail = $linkDetail($ibu);
-                        @endphp
+{{-- Tabel Desktop --}}
+<div class="hidden overflow-x-auto md:block">
+    <table class="w-full text-left">
+        <thead class="bg-[#FCE7F0] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
+            <tr>
+                <th class="whitespace-nowrap px-4 py-3">No</th>
+                <th class="whitespace-nowrap px-4 py-3">Nama Ibu</th>
+                <th class="whitespace-nowrap px-4 py-3">NIK</th>
+                <th class="whitespace-nowrap px-4 py-3">Alamat</th>
+                <th class="whitespace-nowrap px-4 py-3">Status Kehamilan</th>
+                <th class="whitespace-nowrap px-4 py-3">Nama Anak</th>
+                <th class="whitespace-nowrap px-4 py-3">Usia Kehamilan</th>
+                <th class="whitespace-nowrap px-4 py-3">HPL</th>
+                <th class="whitespace-nowrap px-4 py-3 text-center">Aksi</th>
+            </tr>
+        </thead>
 
-                        <tr class="transition-colors hover:bg-[#FCE7F0]/50">
-                            <td class="px-3 py-3.5 text-sm font-semibold text-slate-700 sm:px-4">{{ $nomorAwal + $loop->index }}</td>
-                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 md:table-cell">{{ $ibu->nik ?? '-' }}</td>
+        <tbody class="divide-y divide-[#F7E6ED]">
+            @forelse ($ibus as $ibu)
+                @php
+                    $alamat = $alamatDari($ibu->wilayahKerja);
+                    $detail = $linkDetail($ibu);
+                @endphp
 
-                            <td class="px-3 py-3.5 sm:px-4">
-                                <p class="break-words text-sm font-bold text-[#542D3D]">{{ $ibu->user?->name ?? '-' }}</p>
-                                <p class="text-xs text-slate-700 md:hidden">NIK {{ $ibu->nik ?? '-' }}</p>
-                                <p class="text-xs text-slate-700 lg:hidden">{{ $alamat }}</p>
-                            </td>
+                <tr class="transition-colors hover:bg-[#FCE7F0]/50">
+                    <td class="px-4 py-3.5 text-sm font-semibold text-slate-700">
+                        {{ $nomorAwal + $loop->index }}
+                    </td>
 
-                            <td class="hidden px-4 py-3.5 text-sm text-slate-800 lg:table-cell">{{ $alamat }}</td>
-                            <td class="px-3 py-3.5 sm:px-4">@include('data-ibu.partials.badge', ['status' => $ibu->status_kehamilan])</td>
-                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 xl:table-cell">
-                                {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang.' minggu' : '-' }}
-                            </td>
-                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 xl:table-cell">{{ $ibu->hpl?->format('d/m/Y') ?? '-' }}</td>
+                    <td class="px-4 py-3.5 text-sm font-bold text-[#542D3D]">
+                        {{ $ibu->user?->name ?? '-' }}
+                    </td>
 
-                            {{-- Detail untuk Admin, Bidan, dan Kader. Edit hanya untuk Admin. --}}
-                            <td class="whitespace-nowrap px-3 py-3.5 sm:px-4">
-                                <div class="flex items-center justify-center gap-2">
-                                    @if ($detail)
-                                        <a href="{{ $detail }}"
-                                           class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-[#C9517E] px-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:h-8">
-                                            Detail
-                                        </a>
-                                    @endif
+                    <td class="whitespace-nowrap px-4 py-3.5 text-sm text-slate-800">
+                        {{ $ibu->nik ?? '-' }}
+                    </td>
 
-                                    @if ($isAdmin)
-                                        @can('ibu.update')
-                                            <a href="{{ route('admin.data-ibu.edit', $ibu) }}"
-                                               class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:h-8">Edit</a>
-                                        @endcan
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" class="px-5 py-12 text-center">
-                                <p class="font-bold text-[#542D3D]">{{ $sedangMencari ? 'Data tidak ditemukan.' : 'Belum ada data ibu.' }}</p>
-                            </td>
-                        </tr>
-                    @endforelse
+                    <td class="px-4 py-3.5 text-sm text-slate-800">
+                        {{ $alamat }}
+                    </td>
+
+                    <td class="px-4 py-3.5">
+                        @include('data-ibu.partials.badge', ['status' => $ibu->status_kehamilan])
+                    </td>
+
+                    <td class="px-4 py-3.5">
+                        @if ($ibu->anak->isNotEmpty())
+                            <div class="space-y-2">
+                                <span class="inline-flex rounded-full bg-[#FCE7F0] px-2.5 py-1 text-xs font-bold text-[#542D3D]">
+                                    {{ $ibu->anak->count() }} Anak
+                                </span>
+
+                                @foreach ($ibu->anak as $anak)
+                                    <p class="text-sm text-[#542D3D]">
+                                        {{ $loop->iteration }}. {{ $anak->nama_anak }}
+                                    </p>
+                                @endforeach
+                            </div>
+                        @else
+                            <span class="text-sm text-slate-500">Belum ada anak</span>
+                        @endif
+                    </td>
+
+                    <td class="whitespace-nowrap px-4 py-3.5 text-sm text-slate-800">
+                        {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang . ' minggu' : '-' }}
+                    </td>
+
+                    <td class="whitespace-nowrap px-4 py-3.5 text-sm text-slate-800">
+                        {{ $ibu->hpl?->format('d/m/Y') ?? '-' }}
+                    </td>
+
+                    <td class="whitespace-nowrap px-4 py-3.5">
+                        <div class="flex items-center justify-center gap-2">
+                            @if ($detail)
+                                <a href="{{ $detail }}"
+                                   class="inline-flex h-8 items-center justify-center rounded-lg bg-[#C9517E] px-3 text-xs font-bold text-white shadow-sm hover:bg-[#B7436D]">
+                                    Detail
+                                </a>
+                            @endif
+
+                            @if ($isAdmin)
+                                @can('ibu.update')
+                                    <a href="{{ route('admin.data-ibu.edit', $ibu) }}"
+                                       class="inline-flex h-8 items-center justify-center rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm hover:bg-[#DD87A8]">
+                                        Edit
+                                    </a>
+                                @endcan
+                            @endif
+                        </div>
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="9" class="px-5 py-12 text-center">
+                        <p class="font-bold text-[#542D3D]">
+                            {{ $sedangMencari ? 'Data tidak ditemukan.' : 'Belum ada data ibu.' }}
+                        </p>
+                    </td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
+</div>
+
+{{-- Tampilan Mobile --}}
+<div class="divide-y divide-[#F7E6ED] md:hidden">
+    @forelse ($ibus as $ibu)
+        @php
+            $alamat = $alamatDari($ibu->wilayahKerja);
+            $detail = $linkDetail($ibu);
+        @endphp
+
+        <div class="space-y-3 p-4">
+            <div class="flex items-start gap-3">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FCE7F0] text-sm font-bold text-[#542D3D]">
+                    {{ $nomorAwal + $loop->index }}
+                </span>
+
+                <div class="min-w-0 flex-1">
+                    <p class="break-words font-bold text-[#542D3D]">
+                        {{ $ibu->user?->name ?? '-' }}
+                    </p>
+                    <p class="mt-1 break-all text-xs text-slate-600">
+                        NIK: {{ $ibu->nik ?? '-' }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="space-y-2 rounded-xl bg-[#FFF8FA] p-3 text-sm">
+                <div>
+                    <p class="text-xs text-slate-500">Alamat</p>
+                    <p class="font-medium text-slate-800">{{ $alamat }}</p>
+                </div>
+
+                <div>
+                    <p class="text-xs text-slate-500">Status Kehamilan</p>
+                    <div class="mt-1">
+                        @include('data-ibu.partials.badge', ['status' => $ibu->status_kehamilan])
+                    </div>
+                </div>
+
+                <div>
+                    <p class="text-xs text-slate-500">Nama Anak</p>
+                    @if ($ibu->anak->isNotEmpty())
+                        <p class="font-medium text-slate-800">
+                            {{ $ibu->anak->count() }} Anak
+                        </p>
+                        @foreach ($ibu->anak as $anak)
+                            <p class="text-slate-700">
+                                {{ $loop->iteration }}. {{ $anak->nama_anak }}
+                            </p>
+                        @endforeach
+                    @else
+                        <p class="text-slate-500">Belum ada anak</p>
+                    @endif
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <p class="text-xs text-slate-500">Usia Kehamilan</p>
+                        <p class="font-medium text-slate-800">
+                            {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang . ' minggu' : '-' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <p class="text-xs text-slate-500">HPL</p>
+                        <p class="font-medium text-slate-800">
+                            {{ $ibu->hpl?->format('d/m/Y') ?? '-' }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2">
+                @if ($detail)
+                    <a href="{{ $detail }}"
+                       class="inline-flex h-9 items-center justify-center rounded-lg bg-[#C9517E] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#B7436D]">
+                        Detail
+                    </a>
+                @endif
+
+                @if ($isAdmin)
+                    @can('ibu.update')
+                        <a href="{{ route('admin.data-ibu.edit', $ibu) }}"
+                           class="inline-flex h-9 items-center justify-center rounded-lg bg-[#E99AB7] px-4 text-xs font-bold text-[#542D3D] shadow-sm hover:bg-[#DD87A8]">
+                            Edit
+                        </a>
+                    @endcan
+                @endif
+            </div>
+        </div>
+    @empty
+        <div class="px-5 py-12 text-center">
+            <p class="font-bold text-[#542D3D]">
+                {{ $sedangMencari ? 'Data tidak ditemukan.' : 'Belum ada data ibu.' }}
+            </p>
+        </div>
+    @endforelse
+</div>
+
                 </tbody>
             </table>
         </div>

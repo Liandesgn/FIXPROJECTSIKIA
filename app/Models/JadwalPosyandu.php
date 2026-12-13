@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class JadwalPosyandu extends Model
 {
@@ -40,6 +41,18 @@ class JadwalPosyandu extends Model
         return $this->belongsTo(Bidan::class, 'id_bidan');
     }
 
+    // Satu jadwal Posyandu dapat memiliki banyak Kader.
+    public function kaders(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Kader::class,
+            'jadwal_posyandu_kader',
+            'id_jadwal_posyandu',
+            'id_kader'
+        )->withTimestamps();
+    }
+
+    // Relasi lama sementara dipertahankan.
     public function kader(): BelongsTo
     {
         return $this->belongsTo(Kader::class, 'id_kader');
