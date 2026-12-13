@@ -159,48 +159,98 @@
         </section>
 
         {{-- Jadwal terdekat --}}
-        <section class="{{ $panel }}">
-            <div class="shrink-0 border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
-                <h2 class="text-lg font-bold text-[#542D3D]">Jadwal terdekat</h2>
-                <p class="mt-1 text-sm text-slate-600">
-                    Daftar kegiatan Posyandu dan pemeriksaan ibu hamil.
-                </p>
-            </div>
+       
+{{-- Grafik status risiko dan stunting --}}
+<section class="{{ $panel }}">
+    <div class="shrink-0 border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
+        <h2 class="text-lg font-bold text-[#542D3D]">Grafik Status Kesehatan</h2>
+        <p class="mt-1 text-sm text-slate-600">
+            Berdasarkan pemeriksaan terbaru di wilayah Puskesmas.
+        </p>
+    </div>
 
-            <div class="min-h-0 flex-1 overflow-y-auto">
-                <table class="w-full text-left text-sm">
-                    <thead class="sticky top-0 z-10 bg-[#FFF5F8]">
-                        <tr>
-                            <th class="{{ $thClass }}">Jadwal</th>
-                            <th class="{{ $thClass }}">Tanggal</th>
-                            <th class="{{ $thClass }}">Lokasi</th>
-                        </tr>
-                    </thead>
+    <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
 
-                    <tbody class="divide-y divide-[#F7E6ED]">
-                        @forelse ($jadwalTerdekat as $jadwal)
-                            <tr class="transition-colors hover:bg-[#FCE7F0]/40">
-                                <td class="px-4 py-3 font-semibold text-[#542D3D]">
-                                    {{ $jadwal['jadwal'] }}
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-slate-700">
-                                    {{ \Carbon\Carbon::parse($jadwal['tanggal'])->translatedFormat('d M Y') }}
-                                </td>
-                                <td class="px-4 py-3 text-slate-700">
-                                    {{ $jadwal['lokasi'] }}
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="3" class="px-4 py-8 text-center text-slate-500">
-                                    Belum ada jadwal mendatang.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+        {{-- Grafik risiko kehamilan --}}
+        <div>
+            <h3 class="mb-3 text-sm font-bold text-[#542D3D]">
+                Status Risiko Kehamilan
+            </h3>
+
+            @php
+                $warnaRisiko = ['#E99AB7', '#C9517E', '#542D3D'];
+            @endphp
+
+            <div class="space-y-3">
+                @foreach ($grafikRisikoIbu as $index => $kategori)
+                    <div>
+                        <div class="mb-1 flex items-center justify-between gap-2 text-xs">
+                            <span class="font-semibold text-[#542D3D]">
+                                {{ $kategori['label'] }}
+                            </span>
+
+                            <span class="text-slate-600">
+                                {{ $kategori['jumlah'] }} ibu
+                                ({{ number_format($kategori['persentase'], 1, ',', '.') }}%)
+                            </span>
+                        </div>
+
+                        <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
+                            <div
+                                class="h-full rounded-full"
+                                style="width: {{ $kategori['persentase'] }}%; background-color: {{ $warnaRisiko[$index] }};"
+                            ></div>
+                        </div>
+                    </div>
+                @endforeach
             </div>
-        </section>
+        </div>
+
+        <div class="border-t border-[#F1D5E0]"></div>
+
+        {{-- Grafik status stunting --}}
+        <div>
+            <h3 class="mb-3 text-sm font-bold text-[#542D3D]">
+                Status Stunting Anak
+            </h3>
+
+            @php
+                $warnaStunting = [
+                    '#E99AB7',
+                    '#F0B56B',
+                    '#C9517E',
+                    '#542D3D',
+                ];
+            @endphp
+
+            <div class="space-y-3">
+                @foreach ($grafikStunting as $index => $kategori)
+                    <div>
+                        <div class="mb-1 flex items-center justify-between gap-2 text-xs">
+                            <span class="font-semibold text-[#542D3D]">
+                                {{ $kategori['label'] }}
+                            </span>
+
+                            <span class="text-slate-600">
+                                {{ $kategori['jumlah'] }} anak
+                                ({{ number_format($kategori['persentase'], 1, ',', '.') }}%)
+                            </span>
+                        </div>
+
+                        <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
+                            <div
+                                class="h-full rounded-full"
+                                style="width: {{ $kategori['persentase'] }}%; background-color: {{ $warnaStunting[$index] }};"
+                            ></div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+    </div>
+</section>
+
 
     </div>
 

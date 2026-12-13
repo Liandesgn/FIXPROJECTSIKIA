@@ -1,9 +1,10 @@
+
 @php
     $riwayatPemeriksaanIbu = $riwayatPemeriksaanIbu ?? collect();
     $filterPeriode = $filterPeriode ?? false;
     $base = $base ?? 'bidan';
 
-    // Konteks asal halaman (dipakai agar tombol Detail Status tetap membawa konteks Data Ibu)
+    // Konteks asal halaman.
     $dariDataIbu = $dariDataIbu ?? (request('dari') === 'data-ibu');
 
     $formatTanggal = fn ($t) => $t ? \Carbon\Carbon::parse($t)->format('d/m/Y') : '-';
@@ -31,13 +32,38 @@
     $warnaStatus = fn ($s) => $s === 'normal' ? '#16a34a' : '#dc2626';
     $labelStatus = fn ($s) => $s === 'normal' ? 'Normal' : 'Perlu Perhatian';
 
-    // Identitas sesuai wireframe
+    // Menghitung usia kehamilan berdasarkan tanggal masing-masing pemeriksaan.
+    $formatUsiaKehamilan = function ($tanggal) use ($ibu) {
+        if (
+            $ibu->usia_kehamilan === null ||
+            !$ibu->tanggal_pemeriksaan_awal ||
+            !$tanggal
+        ) {
+            return '-';
+        }
+
+        $awal = \Carbon\Carbon::parse($ibu->tanggal_pemeriksaan_awal)->startOfDay();
+        $acuan = \Carbon\Carbon::parse($tanggal)->startOfDay();
+
+        if ($acuan->lt($awal)) {
+            return '-';
+        }
+
+        $selisihHari = (int) $awal->diffInDays($acuan);
+        $totalHari = ((int) $ibu->usia_kehamilan * 7) + $selisihHari;
+
+        $minggu = intdiv($totalHari, 7);
+        $hari = $totalHari % 7;
+
+        return $minggu . ' minggu ' . $hari . ' hari';
+    };
+
+    // Identitas sesuai wireframe.
     $wk   = $ibu->wilayahKerja;
     $desa = $relasi($wk, 'kelurahanDesa');
     $rw   = $relasi($wk, 'rw');
     $rt   = $relasi($wk, 'rt');
 
-    // Satu awalan saja: "Desa X" atau "Kelurahan X"
     $bersihDesa = fn ($n) => preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim((string) $n));
 
     $labelDesa = $desa?->nama_kelurahan_desa
@@ -74,73 +100,68 @@
         default  => 'bg-slate-100 text-slate-600',
     };
 
-   
-// Riwayat pemeriksaan terbaru di atas.
-$riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
-    $sistol  = $ambil($p, ['tekanan_sistolik']);
-    $diastol = $ambil($p, ['tekanan_diastolik']);
+    // Riwayat pemeriksaan terbaru di atas.
+    $riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil, $formatUsiaKehamilan) {
+        $sistol  = $ambil($p, ['tekanan_sistolik']);
+        $diastol = $ambil($p, ['tekanan_diastolik']);
 
-    $tekananDarah = ($sistol !== null && $diastol !== null)
-        ? $sistol . '/' . $diastol
-        : null;
-
-    $statusPemeriksaan = strtolower(trim((string) $ambil($p, [
-        'status_kesehatan',
-        'status',
-        'status_pemeriksaan',
-    ])));
-
-    $tingkatRisiko = $ambil($p, [
-        'tingkat_risiko',
-        'status_risiko',
-        'risiko_kehamilan',
-    ]);
-
-    // Status untuk kebutuhan grafik tetap dipertahankan.
-    if (in_array($statusPemeriksaan, ['normal', 'perlu_perhatian'], true)) {
-        $statusGrafik = $statusPemeriksaan;
-    } else {
-        $risikoNormal = ['normal', 'rendah', 'risiko rendah'];
-
-        $statusGrafik = $tingkatRisiko !== null
-            ? (in_array(strtolower(trim((string) $tingkatRisiko)), $risikoNormal, true)
-                ? 'normal'
-                : 'perlu_perhatian')
+        $tekananDarah = ($sistol !== null && $diastol !== null)
+            ? $sistol . '/' . $diastol
             : null;
-    }
 
-    return [
-        'tanggal'            => $p->tgl_pemeriksaan,
-        'usia'               => $ambil($p, ['usia_kehamilan']),
-        'bb'                 => $ambil($p, ['berat_badan']),
-        'tinggi_badan'       => $ambil($p, ['tinggi_badan']),
-        'lila'               => $ambil($p, ['lila']),
-        'tekanan_darah'      => $tekananDarah,
-        'proteinuria'        => $ambil($p, ['proteinuria']),
-        'hb'                 => $ambil($p, ['hb']),
-        'gejala_berat'       => $ambil($p, ['gejala_berat']),
-        'keluhan'            => $ambil($p, ['keluhan']),
-        'kondisi_kehamilan'  => $ambil($p, ['kondisi_kehamilan']),
-        'skor_risiko'        => $ambil($p, ['skor_risiko']),
-        'risiko'             => $tingkatRisiko,
-        'faktor_risiko'      => $ambil($p, ['faktor_risiko']),
-        'status_kesehatan'   => $ambil($p, ['status_kesehatan']),
-        'status'             => $statusGrafik,
-    ];
-})->sortByDesc('tanggal')->values();
+        $statusPemeriksaan = strtolower(trim((string) $ambil($p, [
+            'status_kesehatan',
+            'status',
+            'status_pemeriksaan',
+        ])));
 
+        $tingkatRisiko = $ambil($p, [
+            'tingkat_risiko',
+            'status_risiko',
+            'risiko_kehamilan',
+        ]);
+
+        if (in_array($statusPemeriksaan, ['normal', 'perlu_perhatian'], true)) {
+            $statusGrafik = $statusPemeriksaan;
+        } else {
+            $risikoNormal = ['normal', 'rendah', 'risiko rendah'];
+
+            $statusGrafik = $tingkatRisiko !== null
+                ? (in_array(strtolower(trim((string) $tingkatRisiko)), $risikoNormal, true)
+                    ? 'normal'
+                    : 'perlu_perhatian')
+                : null;
+        }
+
+        return [
+            'tanggal'            => $p->tgl_pemeriksaan,
+            'usia'               => $ambil($p, ['usia_kehamilan']),
+            'usia_tampilan'      => $formatUsiaKehamilan($p->tgl_pemeriksaan),
+            'bb'                 => $ambil($p, ['berat_badan']),
+            'tinggi_badan'       => $ambil($p, ['tinggi_badan']),
+            'lila'               => $ambil($p, ['lila']),
+            'tekanan_darah'      => $tekananDarah,
+            'proteinuria'        => $ambil($p, ['proteinuria']),
+            'hb'                 => $ambil($p, ['hb']),
+            'gejala_berat'       => $ambil($p, ['gejala_berat']),
+            'keluhan'            => $ambil($p, ['keluhan']),
+            'kondisi_kehamilan'  => $ambil($p, ['kondisi_kehamilan']),
+            'skor_risiko'        => $ambil($p, ['skor_risiko']),
+            'risiko'             => $tingkatRisiko,
+            'faktor_risiko'      => $ambil($p, ['faktor_risiko']),
+            'status_kesehatan'   => $ambil($p, ['status_kesehatan']),
+            'status'             => $statusGrafik,
+        ];
+    })->sortByDesc('tanggal')->values();
 
     $perHalaman = 10;
 
-    // Daftar bulan untuk dropdown filter periode.
     $daftarPeriode = $riwayat
         ->map(fn ($r) => $r['tanggal'] ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m') : null)
         ->filter()
         ->unique()
         ->values();
 
-    // Grafik perkembangan kehamilan tetap ditampilkan,
-    // termasuk untuk ibu yang sudah melahirkan.
     $tampilGrafik = true;
 
     $dataGrafik = $riwayat
@@ -155,7 +176,7 @@ $riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
         ->values();
 
     $adaBB = $dataGrafik->isNotEmpty()
-    && $dataGrafik->contains(fn ($r) => $r['bb'] !== null);
+        && $dataGrafik->contains(fn ($r) => $r['bb'] !== null);
 
     $jumlahGrafik = $dataGrafik->count();
 
@@ -197,14 +218,14 @@ $riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
         ];
     }
 
-    // Data untuk grafik baru: sumbu X = usia kehamilan (minggu), sumbu Y = berat badan (kg)
+    // Grafik tetap menggunakan angka minggu agar sumbu X tetap numerik.
     $titikIbu = $dataGrafik
         ->filter(fn ($r) => $r['bb'] !== null && is_numeric($r['usia']) && is_numeric($r['bb']))
         ->map(fn ($r) => [
             'x'       => (float) $r['usia'],
             'y'       => (float) $r['bb'],
             'warna'   => $warnaStatus($r['status']),
-            'tooltip' => $formatTanggal($r['tanggal']) . ' · minggu ke-' . (int) $r['usia']
+            'tooltip' => $formatTanggal($r['tanggal']) . ' · ' . $r['usia_tampilan']
                 . ' · ' . number_format((float) $r['bb'], 1, ',', '.') . ' kg · ' . $labelStatus($r['status']),
         ])
         ->sortBy('x')
@@ -222,13 +243,14 @@ $riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
         $selisihBB = $akhirIbu['y'] - $awalIbu['y'];
     }
 
-    // Gaya komponen (sama dengan halaman detail lain).
+    // Gaya komponen.
     $kartu = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
 
     $kepala = 'flex flex-wrap items-center justify-between gap-3 border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-3.5';
 
     $ikon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#C9517E] shadow-sm';
 @endphp
+
 
 <div class="space-y-6">
 
@@ -388,7 +410,7 @@ $riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
                 </td>
 
                 <td class="whitespace-nowrap px-5 py-3">
-                    {{ $r['usia'] !== null ? $r['usia'] . ' minggu' : '-' }}
+                    {{ $r['usia_tampilan'] ?? '-' }}
                 </td>
 
                 <td class="whitespace-nowrap px-5 py-3 text-center">
@@ -697,7 +719,7 @@ $riwayat = collect($riwayatPemeriksaanIbu)->map(function ($p) use ($ambil) {
                                 {{ $formatTanggal($r['tanggal']) }}
                             </td>
                             <td class="px-3 py-3 whitespace-nowrap">
-                                {{ $r['usia'] !== null ? $r['usia'] . ' minggu' : '-' }}
+                                {{ $r['usia_tampilan'] ?? '-' }}
                             </td>
                             <td class="px-3 py-3 whitespace-nowrap">
                                 {{ $r['bb'] !== null ? $r['bb'] . ' kg' : '-' }}

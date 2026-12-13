@@ -264,6 +264,9 @@
             'Posyandu'  => $posyanduDari($ibu?->wilayahKerja),
         ];
     }
+        // Vaksin dan vitamin dari Data Anak (dapat dilihat semua role)
+    $dataIdentitas['Vaksin'] = $anak->vaksin ?: '-';
+    $dataIdentitas['Vitamin'] = $anak->vitamin ?: '-';
 
     $dataIbu = [
         'NIK'           => $nikIbu ?: '-',
@@ -406,7 +409,7 @@
         ->values();
 
     $perHalaman  = 10;
-    $jumlahKolom = $isIbu ? 5 : ($isAdmin ? 6 : 7);
+    $jumlahKolom = $isIbu ? 5 : ($isAdmin ? 7 : 8);
 
     $filterPeriode = ! empty($tampilanGabungan);
 
@@ -493,7 +496,7 @@
         <section class="{{ $kartu }}">
             <div class="{{ $kepala }}">
                 <h2 class="text-base font-bold text-[#542D3D]">
-                    {{ $isIbu ? 'Status Stunting' : ($isAdmin ? 'Status Terkini' : 'Status Gizi') }}
+                    {{ $isIbu ? 'Status Stunting' : ($isAdmin ? 'Status Terkini' : 'Status Stunting') }}
                 </h2>
             </div>
 
@@ -727,123 +730,262 @@
     </section>
 
     {{-- Riwayat pemeriksaan (paginasi 10 baris) --}}
-    <section id="riwayat-pemeriksaan" data-pager data-per-page="{{ $perHalaman }}" class="{{ $kartu }}">
-        <div class="{{ $kepala }}">
-            <h2 class="text-base font-bold text-[#542D3D]">{{ $isIbu ? 'Riwayat Pengukuran' : 'Riwayat Pemeriksaan' }}</h2>
+    
+{{-- Riwayat pemeriksaan dengan detail yang bisa dibuka --}}
+<section id="riwayat-pemeriksaan" data-pager data-per-page="{{ $perHalaman }}" class="{{ $kartu }}">
+    <div class="{{ $kepala }}">
+        <h2 class="text-base font-bold text-[#542D3D]">
+            {{ $isIbu ? 'Riwayat Pengukuran' : 'Riwayat Pemeriksaan' }}
+        </h2>
 
-            @if ($filterPeriode && $daftarPeriode->isNotEmpty())
-                <select data-periode-filter aria-label="Filter periode" class="{{ $selectClass }}">
-                    <option value="">Semua Periode</option>
-                    @foreach ($daftarPeriode as $periode)
-                        <option value="{{ $periode }}">{{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode.'-01')->translatedFormat('F Y') }}</option>
-                    @endforeach
-                </select>
-            @endif
-        </div>
+        @if ($filterPeriode && $daftarPeriode->isNotEmpty())
+            <select data-periode-filter aria-label="Filter periode" class="{{ $selectClass }}">
+                <option value="">Semua Periode</option>
+                @foreach ($daftarPeriode as $periode)
+                    <option value="{{ $periode }}">
+                        {{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode.'-01')->translatedFormat('F Y') }}
+                    </option>
+                @endforeach
+            </select>
+        @endif
+    </div>
 
-        @if ($riwayatTerbaru->isNotEmpty())
-            <div class="overflow-x-auto">
-                <table class="w-full min-w-[720px] text-left text-sm">
-                    <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
-                        <tr>
-                            <th class="px-5 py-3">Tanggal</th>
-                            <th class="px-4 py-3 text-center">BB</th>
-                            <th class="px-4 py-3 text-center">TB</th>
-                            @if ($isIbu)
-                                <th class="px-4 py-3 text-center">Z-score</th>
-                            @else
-                                <th class="px-4 py-3 text-center">Lingkar Kepala</th>
-                                @if ($isStaf)
-                                    <th class="px-4 py-3 text-center">LILA</th>
-                                @endif
+    @if ($riwayatTerbaru->isNotEmpty())
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[720px] text-left text-sm">
+                <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
+                    <tr>
+                        <th class="px-5 py-3">Tanggal</th>
+                        <th class="px-4 py-3 text-center">BB</th>
+                        <th class="px-4 py-3 text-center">TB</th>
+
+                        @if ($isIbu)
+                            <th class="px-4 py-3 text-center">Z-score</th>
+                        @else
+                            <th class="px-4 py-3 text-center">Lingkar Kepala</th>
+
+                            @if ($isStaf)
+                                <th class="px-4 py-3 text-center">LILA</th>
                             @endif
-                            <th class="px-4 py-3 text-center">Status</th>
-                            @unless ($isIbu)
-                                <th class="px-4 py-3">Imunisasi / Vitamin</th>
-                            @endunless
-                        </tr>
-                    </thead>
+                        @endif
 
-                    <tbody class="divide-y divide-[#F7E6ED]">
-                        @foreach ($riwayatTerbaru as $item)
-                            @php
-                                $tglRow = $item->kegiatan?->tanggal;
-                                $lk     = $ambil($item, ['lingkar_kepala', 'lk']);
-                                $lila   = $ambil($item, ['lila', 'lingkar_lengan_atas', 'lingkar_lengan']);
-                                $zRow   = $ambil($item, ['z_score_tbu']);
+                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-center">Detail</th>
+                    </tr>
+                </thead>
 
-                                [$statusLabelRow, $statusWarnaRow] = $statusGizi($item);
+                <tbody class="divide-y divide-[#F7E6ED]">
+                    @foreach ($riwayatTerbaru as $item)
+                        @php
+                            $tglRow = $item->tgl_pemeriksaan ?? $item->kegiatan?->tanggal;
 
-                                $imunVitRow = '-';
+                            $lk = $ambil($item, ['lingkar_kepala', 'lk']);
+                            $lila = $ambil($item, ['lila', 'lingkar_lengan_atas', 'lingkar_lengan']);
+                            $zRow = $ambil($item, ['z_score_tbu']);
 
-                                if (! $isIbu) {
-                                    [$imunRow, $vitRow] = $ringkasImunVit($item);
-                                    $imunVitRow = collect([$imunRow, $vitRow])->filter()->implode(' / ') ?: '-';
-                                }
-                            @endphp
+                            [$statusLabelRow, $statusWarnaRow] = $statusGizi($item);
 
-                            <tr data-row
-                                data-periode="{{ $tglRow ? \Carbon\Carbon::parse($tglRow)->format('Y-m') : '' }}"
-                                class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
-                                <td class="whitespace-nowrap px-5 py-3">{{ $formatTanggal($tglRow) }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-center">{{ $satuan($item->berat_badan, 'kg') }}</td>
-                                <td class="whitespace-nowrap px-4 py-3 text-center">{{ $satuan($item->tinggi_badan, 'cm') }}</td>
+                            [$imunRow, $vitRow] = $ringkasImunVit($item);
 
-                                @if ($isIbu)
-                                    <td class="whitespace-nowrap px-4 py-3 text-center">{{ $zRow !== null ? number_format((float) $zRow, 2, '.', '') : '-' }}</td>
-                                @else
-                                    <td class="whitespace-nowrap px-4 py-3 text-center">{{ $satuan($lk, 'cm') }}</td>
-                                    @if ($isStaf)
-                                        <td class="whitespace-nowrap px-4 py-3 text-center">{{ $satuan($lila, 'cm') }}</td>
-                                    @endif
-                                @endif
+                            // Kolom tambahan untuk detail pemeriksaan.
+                            // Nama kolom alternatif diperiksa secara aman.
+                            $dosisImun = $ambil($item, [
+                                'dosis_imunisasi',
+                                'dosis_vaksin',
+                                'dosis'
+                            ]);
 
+                            $dosisVit = $ambil($item, [
+                                'dosis_vitamin',
+                                'jumlah_vitamin'
+                            ]);
+
+                            $catatanRow = $ambil($item, [
+                                'catatan',
+                                'keterangan',
+                                'catatan_pemeriksaan'
+                            ]);
+
+                            $detailId = 'detail-pemeriksaan-' . $item->getKey();
+                        @endphp
+
+                        {{-- Baris utama --}}
+                        <tr
+                            data-row
+                            data-periode="{{ $tglRow ? \Carbon\Carbon::parse($tglRow)->format('Y-m') : '' }}"
+                            class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40"
+                        >
+                            <td class="whitespace-nowrap px-5 py-3">
+                                {{ $formatTanggal($tglRow) }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-4 py-3 text-center">
+                                {{ $satuan($item->berat_badan, 'kg') }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-4 py-3 text-center">
+                                {{ $satuan($item->tinggi_badan, 'cm') }}
+                            </td>
+
+                            @if ($isIbu)
                                 <td class="whitespace-nowrap px-4 py-3 text-center">
-                                    @if ($isIbu)
-                                        @if ($item->status_stunting)
-                                            <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $warnaStunting($item->status_stunting) }}">{{ $labelStunting($item->status_stunting) }}</span>
-                                        @else
-                                            <span class="text-slate-400">-</span>
-                                        @endif
-                                    @else
-                                        @if ($statusLabelRow)
-                                            <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $statusWarnaRow }}">{{ $statusLabelRow }}</span>
-                                        @else
-                                            <span class="text-slate-400">-</span>
-                                        @endif
-                                    @endif
+                                    {{ $zRow !== null ? number_format((float) $zRow, 2, '.', '') : '-' }}
+                                </td>
+                            @else
+                                <td class="whitespace-nowrap px-4 py-3 text-center">
+                                    {{ $satuan($lk, 'cm') }}
                                 </td>
 
-                                @unless ($isIbu)
-                                    <td class="px-4 py-3">{{ $imunVitRow }}</td>
-                                @endunless
-                            </tr>
-                        @endforeach
+                                @if ($isStaf)
+                                    <td class="whitespace-nowrap px-4 py-3 text-center">
+                                        {{ $satuan($lila, 'cm') }}
+                                    </td>
+                                @endif
+                            @endif
 
-                        <tr data-pager-empty class="hidden">
-                            <td colspan="{{ $jumlahKolom }}" class="px-5 py-10 text-center text-sm font-medium text-slate-600">Data tidak ditemukan.</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-center">
+                                @if ($isIbu)
+                                    @if ($item->status_stunting)
+                                        <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $warnaStunting($item->status_stunting) }}">
+                                            {{ $labelStunting($item->status_stunting) }}
+                                        </span>
+                                    @else
+                                        <span class="text-slate-400">-</span>
+                                    @endif
+                                @else
+                                    @if ($statusLabelRow)
+                                        <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $statusWarnaRow }}">
+                                            {{ $statusLabelRow }}
+                                        </span>
+                                    @else
+                                        <span class="text-slate-400">-</span>
+                                    @endif
+                                @endif
+                            </td>
+
+                            <td class="px-4 py-3 text-center">
+                                <button
+                                    type="button"
+                                    data-detail-toggle="{{ $detailId }}"
+                                    aria-expanded="{{ $loop->first ? 'true' : 'false' }}"
+                                    aria-controls="{{ $detailId }}"
+                                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#C9517E] transition hover:bg-[#FCE7F0]"
+                                    title="Lihat detail pemeriksaan"
+                                >
+                                    <svg
+                                        class="h-5 w-5 transition-transform {{ $loop->first ? 'rotate-180' : '' }}"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                    >
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/>
+                                    </svg>
+                                </button>
+                            </td>
                         </tr>
-                    </tbody>
-                </table>
-            </div>
 
-            <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-4 py-3 sm:flex-row">
-                <p data-pager-info class="text-xs font-medium text-slate-600"></p>
-                <div data-pager-nav class="inline-flex items-center gap-1"></div>
-            </div>
-        @else
-            <div class="px-5 py-10 text-center">
-                <p class="text-sm font-semibold text-slate-600">Tidak ada riwayat pemeriksaan anak.</p>
-                <p class="mt-1 text-xs text-slate-500">Data akan ditampilkan setelah pemeriksaan tersimpan.</p>
-            </div>
-        @endif
-    </section>
+                        {{-- Baris detail --}}
+                        <tr
+                            id="{{ $detailId }}"
+                            data-detail-row
+                            data-parent-row
+                            class="{{ $loop->first ? '' : 'hidden' }} bg-[#FFFBFC]"
+                        >
+                            <td colspan="{{ $jumlahKolom }}" class="px-5 py-4">
+                                <div class="rounded-xl border border-[#F1D5E0] bg-white p-4">
+                                    <h3 class="mb-3 text-sm font-bold text-[#542D3D]">
+                                        Detail Pemeriksaan
+                                    </h3>
+
+                                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                        <div>
+                                            <p class="text-xs font-semibold text-slate-500">Imunisasi / Vaksin</p>
+                                            <p class="mt-1 text-sm font-medium text-[#542D3D]">
+                                                {{ $imunRow ?: 'Belum Diberikan' }}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p class="text-xs font-semibold text-slate-500">Dosis Imunisasi</p>
+                                            <p class="mt-1 text-sm font-medium text-[#542D3D]">
+                                                {{ $dosisImun ?: '-' }}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p class="text-xs font-semibold text-slate-500">Vitamin</p>
+                                            <p class="mt-1 text-sm font-medium text-[#542D3D]">
+                                                {{ $vitRow ?: 'Belum Diberikan' }}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p class="text-xs font-semibold text-slate-500">Dosis Vitamin</p>
+                                            <p class="mt-1 text-sm font-medium text-[#542D3D]">
+                                                {{ $dosisVit ?: '-' }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-4 border-t border-[#F7E6ED] pt-3">
+                                        <p class="text-xs font-semibold text-slate-500">Catatan</p>
+                                        <p class="mt-1 whitespace-pre-line text-sm text-slate-700">
+                                            {{ $catatanRow ?: '-' }}
+                                        </p>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+
+                    <tr data-pager-empty class="hidden">
+                        <td colspan="{{ $jumlahKolom }}" class="px-5 py-10 text-center text-sm font-medium text-slate-600">
+                            Data tidak ditemukan.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-4 py-3 sm:flex-row">
+            <p data-pager-info class="text-xs font-medium text-slate-600"></p>
+            <div data-pager-nav class="inline-flex items-center gap-1"></div>
+        </div>
+    @else
+        <div class="px-5 py-10 text-center">
+            <p class="text-sm font-semibold text-slate-600">Tidak ada riwayat pemeriksaan anak.</p>
+            <p class="mt-1 text-xs text-slate-500">Data akan ditampilkan setelah pemeriksaan tersimpan.</p>
+        </div>
+    @endif
+</section>
+
 
 </div>
 
 @once
     @push('scripts')
         <script>
+            // Buka dan tutup detail setiap riwayat pemeriksaan.
+document.addEventListener('click', function (e) {
+    const tombol = e.target.closest('[data-detail-toggle]');
+    if (!tombol) return;
+
+    const id = tombol.dataset.detailToggle;
+    const detail = document.getElementById(id);
+
+    if (!detail) return;
+
+    const sedangTerbuka = tombol.getAttribute('aria-expanded') === 'true';
+
+    detail.classList.toggle('hidden', sedangTerbuka);
+    tombol.setAttribute('aria-expanded', sedangTerbuka ? 'false' : 'true');
+
+    const ikon = tombol.querySelector('svg');
+    if (ikon) {
+        ikon.classList.toggle('rotate-180', !sedangTerbuka);
+    }
+});
             // Pilihan grafik: hanya memengaruhi kartu grafik milik anak yang bersangkutan
             document.addEventListener('change', function (e) {
                 const sel = e.target.closest('[data-pilihan-grafik]');
@@ -883,50 +1025,104 @@
                     var pilih  = box.querySelector('[data-periode-filter]');
                     var state  = { page: 1, filter: '' };
 
-                    function gambar() {
-                        var daftar = rows.filter(function (r) { return state.filter === '' || r.dataset.periode === state.filter; });
-                        var total = daftar.length;
-                        var halaman = Math.max(1, Math.ceil(total / per));
-                        if (state.page > halaman) state.page = halaman;
+                   function gambar() {
+    var daftar = rows.filter(function (r) {
+        return state.filter === '' || r.dataset.periode === state.filter;
+    });
 
-                        var awal = (state.page - 1) * per;
-                        var akhir = Math.min(awal + per, total);
+    var total = daftar.length;
+    var halaman = Math.max(1, Math.ceil(total / per));
 
-                        rows.forEach(function (r) { r.classList.add('hidden'); });
-                        daftar.slice(awal, akhir).forEach(function (r) { r.classList.remove('hidden'); });
+    if (state.page > halaman) state.page = halaman;
 
-                        if (kosong) kosong.classList.toggle('hidden', total > 0);
-                        if (info) info.textContent = total ? 'Menampilkan ' + (awal + 1) + '–' + akhir + ' dari ' + total + ' data' : 'Tidak ada data';
-                        if (!nav) return;
+    var awal = (state.page - 1) * per;
+    var akhir = Math.min(awal + per, total);
 
-                        nav.innerHTML = '';
-                        if (halaman <= 1) return;
+    // Sembunyikan seluruh baris utama dan detail terlebih dahulu.
+    rows.forEach(function (r) {
+        r.classList.add('hidden');
 
-                        var ke = function (p) { return function () { state.page = p; gambar(); }; };
+        var tombolDetail = r.querySelector('[data-detail-toggle]');
 
-                        nav.appendChild(state.page === 1
-                            ? tombol('‹', BTN_OFF)
-                            : tombol('‹', BTN + ' text-lg text-[#C9517E]', ke(state.page - 1), 'Halaman sebelumnya'));
+        if (tombolDetail) {
+            var idDetail = tombolDetail.dataset.detailToggle;
+            var detail = document.getElementById(idDetail);
 
-                        var dari = Math.max(state.page - 1, 1);
-                        var sampai = Math.min(state.page + 1, halaman);
+            if (detail) detail.classList.add('hidden');
+        }
+    });
 
-                        if (dari > 1) {
-                            nav.appendChild(tombol('1', BTN, ke(1)));
-                            if (dari > 2) nav.appendChild(tombol('…', 'px-1 text-slate-400'));
-                        }
-                        for (var i = dari; i <= sampai; i++) {
-                            nav.appendChild(i === state.page ? tombol(String(i), BTN_ON) : tombol(String(i), BTN, ke(i)));
-                        }
-                        if (sampai < halaman) {
-                            if (sampai < halaman - 1) nav.appendChild(tombol('…', 'px-1 text-slate-400'));
-                            nav.appendChild(tombol(String(halaman), BTN, ke(halaman)));
-                        }
+    // Tampilkan baris utama sesuai halaman.
+    daftar.slice(awal, akhir).forEach(function (r) {
+        r.classList.remove('hidden');
 
-                        nav.appendChild(state.page === halaman
-                            ? tombol('›', BTN_OFF)
-                            : tombol('›', BTN + ' text-lg text-[#C9517E]', ke(state.page + 1), 'Halaman berikutnya'));
-                    }
+        // Detail mengikuti status buka/tutup tombolnya.
+        var tombolDetail = r.querySelector('[data-detail-toggle]');
+
+        if (tombolDetail) {
+            var idDetail = tombolDetail.dataset.detailToggle;
+            var detail = document.getElementById(idDetail);
+
+            if (detail) {
+                var terbuka = tombolDetail.getAttribute('aria-expanded') === 'true';
+                detail.classList.toggle('hidden', !terbuka);
+            }
+        }
+    });
+
+    if (kosong) kosong.classList.toggle('hidden', total > 0);
+
+    if (info) {
+        info.textContent = total
+            ? 'Menampilkan ' + (awal + 1) + '–' + akhir + ' dari ' + total + ' data'
+            : 'Tidak ada data';
+    }
+
+    if (!nav) return;
+
+    nav.innerHTML = '';
+
+    if (halaman <= 1) return;
+
+    var ke = function (p) {
+        return function () {
+            state.page = p;
+            gambar();
+        };
+    };
+
+    nav.appendChild(state.page === 1
+        ? tombol('‹', BTN_OFF)
+        : tombol('‹', BTN + ' text-lg text-[#C9517E]', ke(state.page - 1), 'Halaman sebelumnya'));
+
+    var dari = Math.max(state.page - 1, 1);
+    var sampai = Math.min(state.page + 1, halaman);
+
+    if (dari > 1) {
+        nav.appendChild(tombol('1', BTN, ke(1)));
+        if (dari > 2) nav.appendChild(tombol('…', 'px-1 text-slate-400'));
+    }
+
+    for (var i = dari; i <= sampai; i++) {
+        nav.appendChild(
+            i === state.page
+                ? tombol(String(i), BTN_ON)
+                : tombol(String(i), BTN, ke(i))
+        );
+    }
+
+    if (sampai < halaman) {
+        if (sampai < halaman - 1) {
+            nav.appendChild(tombol('…', 'px-1 text-slate-400'));
+        }
+
+        nav.appendChild(tombol(String(halaman), BTN, ke(halaman)));
+    }
+
+    nav.appendChild(state.page === halaman
+        ? tombol('›', BTN_OFF)
+        : tombol('›', BTN + ' text-lg text-[#C9517E]', ke(state.page + 1), 'Halaman berikutnya'));
+}
 
                     if (pilih) {
                         pilih.addEventListener('change', function () { state.filter = pilih.value; state.page = 1; gambar(); });

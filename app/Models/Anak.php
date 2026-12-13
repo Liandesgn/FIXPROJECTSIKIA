@@ -18,6 +18,8 @@ class Anak extends Model
         'tgl_lahir',
         'jenis_kelamin',
         'nama_ayah',
+        'vaksin',
+        'vitamin'
     ];
 
     protected function casts(): array

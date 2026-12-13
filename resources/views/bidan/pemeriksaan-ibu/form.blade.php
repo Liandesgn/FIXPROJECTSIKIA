@@ -67,11 +67,16 @@
                            class="{{ $lockedClass }}">
                 </div>
 
-                <div>
-                    <label for="usia_kehamilan_tampil" class="{{ $labelClass }}">Usia Kehamilan (otomatis)</label>
-                    <input id="usia_kehamilan_tampil" type="text" value="{{ $usiaKehamilan }} minggu" readonly
-                           class="{{ $lockedClass }}">
-                </div>
+              <div>
+                <label for="usia_kehamilan_tampil" class="{{ $labelClass }}">Usia Kehamilan (otomatis)</label>
+                <input
+                    id="usia_kehamilan_tampil"
+                    type="text"
+                    value="{{ $usiaKehamilanTampilan ?? ($usiaKehamilan . ' minggu') }}"
+                    readonly
+                    class="{{ $lockedClass }}"
+                >
+            </div>
 
                 <div>
                     <label for="berat_badan" class="{{ $labelClass }}">Berat Badan (kg) {!! $star !!}</label>

@@ -39,27 +39,93 @@ class DashboardController extends Controller
                 ->first()
             : null;
 
-        // Pemeriksaan Posyandu terakhir untuk setiap anak.
+        // Data awal grafik risiko kehamilan.
+        $grafikRisikoIbu = [
+            ['label' => 'Rendah', 'jumlah' => 0, 'persentase' => 0],
+            ['label' => 'Sedang', 'jumlah' => 0, 'persentase' => 0],
+            ['label' => 'Tinggi', 'jumlah' => 0, 'persentase' => 0],
+        ];
+
+        // Menggunakan hasil pemeriksaan terakhir ibu.
+        $risikoIbu = strtolower(
+            $pemeriksaanIbuTerakhir?->tingkat_risiko ?? ''
+        );
+
+        foreach ($grafikRisikoIbu as $index => $item) {
+            if (strtolower($item['label']) === $risikoIbu) {
+                $grafikRisikoIbu[$index]['jumlah'] = 1;
+                $grafikRisikoIbu[$index]['persentase'] = 100;
+                break;
+            }
+        }
+
+        // Data awal grafik status stunting anak.
+        $grafikStunting = [
+            ['label' => 'Normal', 'jumlah' => 0, 'persentase' => 0],
+            ['label' => 'Normal (waspada)', 'jumlah' => 0, 'persentase' => 0],
+            ['label' => 'Pendek (stunting)', 'jumlah' => 0, 'persentase' => 0],
+            ['label' => 'Sangat pendek (stunting berat)', 'jumlah' => 0, 'persentase' => 0],
+        ];
+
+        // Pemeriksaan terakhir untuk setiap anak.
         $pemeriksaanAnakTerakhir = collect();
 
         if ($anakList->isNotEmpty()) {
-            $pemeriksaanAnakTerakhir = PemeriksaanPosyandu::with('kegiatan')
+            $pemeriksaanAnakTerakhir = PemeriksaanPosyandu::query()
                 ->whereIn('anak_id', $anakList->pluck('id'))
+                ->orderByDesc('tgl_pemeriksaan')
+                ->orderByDesc('id')
                 ->get()
-                ->sortByDesc(function ($pemeriksaan) {
-                    $tanggal = $pemeriksaan->kegiatan?->tanggal;
-
-                    return ($tanggal?->format('Y-m-d') ?? '')
-                        . '-'
-                        . str_pad(
-                            (string) $pemeriksaan->id,
-                            12,
-                            '0',
-                            STR_PAD_LEFT
-                        );
-                })
                 ->groupBy('anak_id')
                 ->map(fn ($riwayat) => $riwayat->first());
+        }
+
+        // Mengelompokkan hasil pemeriksaan terakhir setiap anak.
+        foreach ($pemeriksaanAnakTerakhir as $pemeriksaan) {
+            $status = strtolower($pemeriksaan->status_stunting ?? '');
+            $risiko = strtolower($pemeriksaan->tingkat_risiko ?? '');
+            $zScore = $pemeriksaan->z_score_tbu;
+
+            $indexGrafik = null;
+
+            if (
+                $status === 'normal'
+                && $risiko === 'rendah'
+                && $zScore !== null
+                && $zScore >= -1
+            ) {
+                $indexGrafik = 0;
+            } elseif (
+                $status === 'normal'
+                && $risiko === 'sedang'
+            ) {
+                $indexGrafik = 1;
+            } elseif (
+                $status === 'pendek'
+                && $risiko === 'tinggi'
+            ) {
+                $indexGrafik = 2;
+            } elseif (
+                $status === 'sangat_pendek'
+                && $risiko === 'tinggi'
+            ) {
+                $indexGrafik = 3;
+            }
+
+            if ($indexGrafik !== null) {
+                $grafikStunting[$indexGrafik]['jumlah']++;
+            }
+        }
+
+        // Menghitung persentase status anak.
+        $totalStunting = array_sum(
+            array_column($grafikStunting, 'jumlah')
+        );
+
+        foreach ($grafikStunting as $index => $item) {
+            $grafikStunting[$index]['persentase'] = $totalStunting > 0
+                ? round(($item['jumlah'] / $totalStunting) * 100, 1)
+                : 0;
         }
 
         // Jadwal terdekat mengikuti status kehamilan Ibu.
@@ -123,6 +189,8 @@ class DashboardController extends Controller
             'jadwalTerdekat' => $jadwalTerdekat,
             'pemeriksaanIbuTerakhir' => $pemeriksaanIbuTerakhir,
             'pemeriksaanAnakTerakhir' => $pemeriksaanAnakTerakhir,
+            'grafikRisikoIbu' => $grafikRisikoIbu,
+            'grafikStunting' => $grafikStunting,
         ]);
     }
 }

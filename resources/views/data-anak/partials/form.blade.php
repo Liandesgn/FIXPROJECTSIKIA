@@ -1,3 +1,4 @@
+
 @php
     $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
@@ -105,6 +106,40 @@
         >
 
         @error('nama_ayah')
+            <p class="{{ $errorClass }}">{{ $message }}</p>
+        @enderror
+    </div>
+
+    {{-- Vaksin --}}
+    <div>
+        <label for="vaksin" class="{{ $labelClass }}">Vaksin</label>
+        <input
+            id="vaksin"
+            type="text"
+            name="vaksin"
+            maxlength="255"
+            value="{{ old('vaksin', $anak->vaksin ?? '') }}"
+            placeholder=""
+            class="{{ $fieldClass }}"
+        >
+        @error('vaksin')
+            <p class="{{ $errorClass }}">{{ $message }}</p>
+        @enderror
+    </div>
+
+    {{-- Vitamin --}}
+    <div>
+        <label for="vitamin" class="{{ $labelClass }}">Vitamin</label>
+        <input
+            id="vitamin"
+            type="text"
+            name="vitamin"
+            maxlength="255"
+            value="{{ old('vitamin', $anak->vitamin ?? '') }}"
+            placeholder=""
+            class="{{ $fieldClass }}"
+        >
+        @error('vitamin')
             <p class="{{ $errorClass }}">{{ $message }}</p>
         @enderror
     </div>

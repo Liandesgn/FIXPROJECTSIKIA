@@ -122,53 +122,57 @@ class PemeriksaanIbuController extends Controller
     /**
      * Form pemeriksaan baru.
      */
- public function create(Request $request, Ibu $ibu)
+public function create(Request $request, Ibu $ibu)
 {
     $this->pastikanWilayahBidan($ibu);
 
     abort_unless($ibu->sedangHamil(), 422, 'Ibu tidak sedang hamil.');
 
-    // Jadwal boleh kosong.
-    $jadwal = $request->filled('jadwal_pemeriksaan')
-        ? $this->ambilJadwalPemeriksaan($request->query('jadwal_pemeriksaan'))
-        : null;
+    // Pemeriksaan wajib menggunakan jadwal yang dipilih.
+    abort_unless(
+        $request->filled('jadwal_pemeriksaan'),
+        403,
+        'Pilih jadwal pemeriksaan terlebih dahulu.'
+    );
 
-    $tanggalPemeriksaan = $jadwal
-        ? Carbon::parse($jadwal->jadwal->tanggal)->startOfDay()
-        : Carbon::today();
+    // Jadwal hanya boleh digunakan pada Hari H.
+    $jadwal = $this->ambilJadwalPemeriksaan(
+        $request->query('jadwal_pemeriksaan')
+    );
 
-    // Cek duplikat berdasarkan jadwal, atau berdasarkan tanggal jika tanpa jadwal.
-    $cekPemeriksaan = PemeriksaanIbu::where('ibu_id', $ibu->id);
+    $tanggalPemeriksaan = Carbon::parse(
+        $jadwal->jadwal->tanggal
+    )->startOfDay();
 
-    if ($jadwal) {
-        $cekPemeriksaan->where(
-            'id_jadwal_pemeriksaan',
-            $jadwal->id_jadwal_pemeriksaan
-        );
-    } else {
-        $cekPemeriksaan
-            ->whereNull('id_jadwal_pemeriksaan')
-            ->whereDate('tgl_pemeriksaan', $tanggalPemeriksaan);
-    }
+    $cekPemeriksaan = PemeriksaanIbu::where('ibu_id', $ibu->id)
+        ->where('id_jadwal_pemeriksaan', $jadwal->id_jadwal_pemeriksaan);
 
     if ($cekPemeriksaan->exists()) {
         return redirect()
-            ->route('bidan.pemeriksaan-ibu.index', $jadwal ? [
+            ->route('bidan.pemeriksaan-ibu.index', [
                 'jadwal_pemeriksaan' => $jadwal->id_jadwal_pemeriksaan
-            ] : [])
-            ->with('warning', 'Ibu sudah diperiksa pada jadwal atau tanggal tersebut.');
+            ])
+            ->with('warning', 'Ibu sudah diperiksa pada jadwal tersebut.');
     }
 
-    $usiaKehamilan = $this->pemeriksaanIbuService
-        ->hitungUsiaKehamilan($ibu, $tanggalPemeriksaan);
+   
+$totalHari = $this->pemeriksaanIbuService
+    ->hitungUsiaKehamilanDalamHari($ibu, $tanggalPemeriksaan);
 
-    return view('bidan.pemeriksaan-ibu.form', [
-        'ibu' => $ibu->load('user'),
-        'pemeriksaan' => null,
-        'tanggalPemeriksaan' => $tanggalPemeriksaan,
-        'usiaKehamilan' => $usiaKehamilan,
-        'jadwalPemeriksaanId' => $jadwal?->id_jadwal_pemeriksaan,
-    ]);
+$usiaKehamilan = intdiv($totalHari, 7);
+
+$usiaKehamilanTampilan = $this->pemeriksaanIbuService
+    ->formatUsiaKehamilan($totalHari);
+
+return view('bidan.pemeriksaan-ibu.form', [
+    'ibu' => $ibu->load('user'),
+    'pemeriksaan' => null,
+    'tanggalPemeriksaan' => $tanggalPemeriksaan,
+    'usiaKehamilan' => $usiaKehamilan,
+    'usiaKehamilanTampilan' => $usiaKehamilanTampilan,
+    'jadwalPemeriksaanId' => $jadwal->id_jadwal_pemeriksaan,
+]);
+
 }
 
     /**
@@ -180,22 +184,27 @@ class PemeriksaanIbuController extends Controller
 
     abort_unless($ibu->sedangHamil(), 422, 'Ibu tidak sedang hamil.');
 
+   abort_unless(
+    $request->filled('id_jadwal_pemeriksaan'),
+    403,
+    'Pemeriksaan wajib menggunakan jadwal.'
+    );
+
+    $jadwal = $this->ambilJadwalPemeriksaan(
+        $request->input('id_jadwal_pemeriksaan')
+    );
+
     $data = $this->validasi($request);
 
-    // Jadwal boleh kosong.
-    $jadwal = $request->filled('id_jadwal_pemeriksaan')
-        ? $this->ambilJadwalPemeriksaan($request->input('id_jadwal_pemeriksaan'))
-        : null;
-
-    $tanggal = $jadwal
-        ? Carbon::parse($jadwal->jadwal->tanggal)->startOfDay()
-        : Carbon::today();
+    $tanggal = Carbon::parse($jadwal->jadwal->tanggal)->startOfDay();
 
     $data['tgl_pemeriksaan'] = $tanggal->toDateString();
-    $data['id_jadwal_pemeriksaan'] = $jadwal?->id_jadwal_pemeriksaan;
+    $data['id_jadwal_pemeriksaan'] = $jadwal->id_jadwal_pemeriksaan;
 
-    $usiaKehamilan = $this->pemeriksaanIbuService
-        ->hitungUsiaKehamilan($ibu, $tanggal);
+   $totalHari = $this->pemeriksaanIbuService
+    ->hitungUsiaKehamilanDalamHari($ibu, $tanggal);
+
+$usiaKehamilan = intdiv($totalHari, 7);
 
     $data['usia_kehamilan'] = $usiaKehamilan;
 
@@ -324,24 +333,32 @@ class PemeriksaanIbuController extends Controller
     /**
      * Form edit pemeriksaan.
      */
-    public function edit(Ibu $ibu, PemeriksaanIbu $pemeriksaan)
-    {
-        $this->pastikanWilayahBidan($ibu);
-        $this->pastikanPemeriksaanMilikIbu($ibu, $pemeriksaan);
-        $this->pastikanPemeriksaanHariIni($pemeriksaan);
+   
+public function edit(Ibu $ibu, PemeriksaanIbu $pemeriksaan)
+{
+    $this->pastikanWilayahBidan($ibu);
+    $this->pastikanPemeriksaanMilikIbu($ibu, $pemeriksaan);
+    $this->pastikanPemeriksaanHariIni($pemeriksaan);
 
-        $tanggalPemeriksaan = Carbon::parse($pemeriksaan->tgl_pemeriksaan);
+    $tanggalPemeriksaan = Carbon::parse($pemeriksaan->tgl_pemeriksaan);
 
-        $usiaKehamilan = $this->pemeriksaanIbuService
-            ->hitungUsiaKehamilan($ibu, $tanggalPemeriksaan);
+    $totalHari = $this->pemeriksaanIbuService
+        ->hitungUsiaKehamilanDalamHari($ibu, $tanggalPemeriksaan);
 
-        return view('bidan.pemeriksaan-ibu.form', [
-            'ibu' => $ibu->load('user'),
-            'pemeriksaan' => $pemeriksaan,
-            'tanggalPemeriksaan' => $tanggalPemeriksaan,
-            'usiaKehamilan' => $usiaKehamilan,
-        ]);
-    }
+    $usiaKehamilan = intdiv($totalHari, 7);
+
+    $usiaKehamilanTampilan = $this->pemeriksaanIbuService
+        ->formatUsiaKehamilan($totalHari);
+
+    return view('bidan.pemeriksaan-ibu.form', [
+        'ibu' => $ibu->load('user'),
+        'pemeriksaan' => $pemeriksaan,
+        'tanggalPemeriksaan' => $tanggalPemeriksaan,
+        'usiaKehamilan' => $usiaKehamilan,
+        'usiaKehamilanTampilan' => $usiaKehamilanTampilan,
+    ]);
+}
+
 
     /**
      * Update pemeriksaan dan simpan log perubahan.
@@ -361,10 +378,11 @@ class PemeriksaanIbuController extends Controller
 
         $data['tgl_pemeriksaan'] = $tanggal->toDateString();
 
-        $usiaKehamilan = $this->pemeriksaanIbuService
-            ->hitungUsiaKehamilan($ibu, $tanggal);
+       $totalHari = $this->pemeriksaanIbuService
+    ->hitungUsiaKehamilanDalamHari($ibu, $tanggal);
 
-        $data['usia_kehamilan'] = $usiaKehamilan;
+        $usiaKehamilan = intdiv($totalHari, 7);
+                $data['usia_kehamilan'] = $usiaKehamilan;
 
         $risiko = $this->pemeriksaanIbuService
             ->hitungRisiko($ibu, $data);

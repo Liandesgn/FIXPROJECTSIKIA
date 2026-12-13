@@ -76,59 +76,73 @@
     </div>
 
     {{-- Informasi kegiatan Posyandu hari ini (khusus Kader) --}}
-    @if ($routePrefix === 'kader')
-        <div class="rounded-2xl border border-[#F1D5E0] bg-white px-5 py-4 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
-            @if ($jadwalHariIni)
-                @php
-                    $kegiatan = $jadwalHariIni->jadwalPosyandu?->kegiatan;
-                    $namaKegiatan = $kegiatan?->jenis_kegiatan ?? 'Kegiatan Posyandu';
-                    $lokasi = $jadwalHariIni->lokasi
-                        ?? $kegiatan?->lokasi
-                        ?? '-';
-                @endphp
+@if ($routePrefix === 'kader')
+    <div class="rounded-2xl border border-[#F1D5E0] bg-white px-5 py-4 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
+        @if ($jadwalPosyanduTerpilih)
+            @php
+                $kegiatan = $jadwalPosyanduTerpilih->kegiatan;
+                $jadwal = $jadwalPosyanduTerpilih->jadwal;
 
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h2 class="text-base font-bold text-[#542D3D]">
-                            {{ $namaKegiatan }}
-                        </h2>
+                $namaKegiatan = $kegiatan?->jenis_kegiatan
+                    ?? 'Kegiatan Posyandu';
 
-                        <p class="mt-1 text-sm font-medium text-slate-700">
-                            Kegiatan
-                            {{ \Carbon\Carbon::parse($jadwalHariIni->tanggal)->format('d/m/Y') }}
-                            - {{ $lokasi }}
-                        </p>
+                $lokasi = $jadwal?->lokasi
+                    ?? $kegiatan?->lokasi
+                    ?? '-';
+            @endphp
 
-                        <p class="mt-0.5 text-xs font-medium text-slate-600">
-                            Pukul
-                            {{ $jadwalHariIni->waktu ? \Carbon\Carbon::parse($jadwalHariIni->waktu)->format('H:i') : '-' }}
-                        </p>
-                    </div>
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-[#542D3D]">
+                        {{ $namaKegiatan }}
+                    </h2>
 
-                    <span class="inline-flex w-fit items-center gap-1.5 rounded-full border border-green-300 bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
-                        <span class="h-2 w-2 rounded-full bg-green-500" aria-hidden="true"></span>
-                        Berlangsung
-                    </span>
+                    <p class="mt-1 text-sm font-medium text-slate-700">
+                        Kegiatan
+                        {{ $jadwal?->tanggal ? \Carbon\Carbon::parse($jadwal->tanggal)->format('d/m/Y') : '-' }}
+                        - {{ $lokasi }}
+                    </p>
+
+                    <p class="mt-0.5 text-xs font-medium text-slate-600">
+                        Pukul
+                        {{ $jadwal?->waktu ? \Carbon\Carbon::parse($jadwal->waktu)->format('H:i') : '-' }}
+                    </p>
                 </div>
-            @else
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h2 class="text-base font-bold text-[#542D3D]">
-                            Informasi Kegiatan Posyandu Hari Ini
-                        </h2>
 
-                        <p class="mt-1 text-sm font-medium text-slate-700">
-                            Tidak ada kegiatan Posyandu yang dijadwalkan hari ini.
-                        </p>
-                    </div>
+                <span class="inline-flex w-fit items-center gap-1.5 rounded-full border border-green-300 bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
+                    <span class="h-2 w-2 rounded-full bg-green-500" aria-hidden="true"></span>
+                    Berlangsung
+                </span>
+            </div>
+        @elseif ($kegiatanHariIni->isNotEmpty())
+            <div>
+                <h2 class="text-base font-bold text-[#542D3D]">
+                    Informasi Kegiatan Posyandu Hari Ini
+                </h2>
 
-                    <span class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
-                        Tidak Ada Kegiatan
-                    </span>
+                <p class="mt-1 text-sm font-medium text-slate-700">
+                    Silakan pilih kegiatan Posyandu yang ingin dibuka.
+                </p>
+            </div>
+        @else
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-[#542D3D]">
+                        Informasi Kegiatan Posyandu Hari Ini
+                    </h2>
+
+                    <p class="mt-1 text-sm font-medium text-slate-700">
+                        Tidak ada kegiatan Posyandu yang sedang berlangsung.
+                    </p>
                 </div>
-            @endif
-        </div>
-    @endif
+
+                <span class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
+                    Tidak Ada Kegiatan
+                </span>
+            </div>
+        @endif
+    </div>
+@endif
 
     {{-- Daftar --}}
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
@@ -140,8 +154,8 @@
       method="GET"
       class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
 
-    {{-- Dropdown kegiatan khusus Bidan --}}
-    @if ($routePrefix === 'bidan')
+   {{-- Dropdown kegiatan untuk Bidan dan Kader --}}
+@if (in_array($routePrefix, ['bidan', 'kader'], true))
         <div>
             <label for="filterKegiatan" class="mb-1 block text-sm font-semibold text-[#542D3D]">
                 Pilih Kegiatan Posyandu
@@ -181,20 +195,20 @@
                    placeholder="Masukkan nama atau NIK"
                    class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-3 pr-10 text-sm text-gray-900 focus:border-[#C9517E] focus:outline-none focus:ring-2 focus:ring-[#E99AB7]/40">
 
-            <button type="button"
-                    onclick="document.getElementById('searchInput').value = ''"
-                    aria-label="Hapus pencarian"
-                    title="Hapus pencarian"
-                    class="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-gray-500 transition hover:bg-[#FCE7F0] hover:text-[#C9517E]">
-                <svg xmlns="http://www.w3.org/2000/svg"
-                     class="h-4 w-4"
-                     fill="none"
-                     viewBox="0 0 24 24"
-                     stroke="currentColor"
-                     stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
-                </svg>
-            </button>
+           <button type="button"
+        onclick="window.location.href = '{{ route($routePrefix . '.data-posyandu.index') }}' + (new URLSearchParams({ kegiatan: document.getElementById('filterKegiatan')?.value || '', status: document.getElementById('filterStatus')?.value || '', periode: document.getElementById('filterPeriode')?.value || '' }).toString() ? '?' + new URLSearchParams({ kegiatan: document.getElementById('filterKegiatan')?.value || '', status: document.getElementById('filterStatus')?.value || '', periode: document.getElementById('filterPeriode')?.value || '' }).toString() : '')"
+        aria-label="Reset pencarian"
+        title="Reset pencarian"
+        class="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-gray-500 transition hover:bg-[#FCE7F0] hover:text-[#C9517E]">
+    <svg xmlns="http://www.w3.org/2000/svg"
+         class="h-4 w-4"
+         fill="none"
+         viewBox="0 0 24 24"
+         stroke="currentColor"
+         stroke-width="2.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+            </svg>
+        </button>
         </div>
 
         <button type="submit"
@@ -329,23 +343,23 @@
                             <td class="whitespace-nowrap px-3 py-3.5 sm:px-4">
                                 <div class="flex items-center justify-center gap-2">
 
-                                    @if ($routePrefix === 'bidan')
+                                 @if (in_array($routePrefix, ['bidan', 'kader'], true))
                                         @if ($selectedKegiatanId)
                                             @if ($anak->pemeriksaan_id)
-                                                <a href="{{ route('bidan.data-posyandu.pemeriksaan.edit', [
+                                                <a href="{{ route($routePrefix . '.data-posyandu.pemeriksaan.edit', [
                                                     'kegiatan' => $selectedKegiatanId,
                                                     'anak' => $anak->anak_id,
                                                     'pemeriksaan' => $anak->pemeriksaan_id,
                                                 ]) }}"
-                                                   class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
+                                                class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
                                                     Edit
                                                 </a>
                                             @else
-                                                <a href="{{ route('bidan.data-posyandu.pemeriksaan.create', [
+                                                <a href="{{ route($routePrefix . '.data-posyandu.pemeriksaan.create', [
                                                     'kegiatan' => $selectedKegiatanId,
                                                     'anak' => $anak->anak_id,
                                                 ]) }}"
-                                                   class="{{ $btnAksi }} bg-[#C9517E] text-white hover:bg-[#B7436D]">
+                                                class="{{ $btnAksi }} bg-[#C9517E] text-white hover:bg-[#B7436D]">
                                                     Input
                                                 </a>
                                             @endif

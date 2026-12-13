@@ -21,8 +21,24 @@
             ?? (is_string($wk?->kelurahan) ? $wk->kelurahan : null)
             ?? $wk?->nama_wilayah;
 
+        
+    $namaWilayah = trim((string) ($wk?->nama_wilayah ?? ''));
+    $namaWilayah = preg_replace('/^(Desa\s*)+/i', '', $namaWilayah);
+
+    $wilayahLabel = $wk
+        ? collect([
+            $wk->kelurahanDesa?->nama_kelurahan_desa,
+            $wk->rw?->nomor_rw
+                ? 'RW ' . $wk->rw->nomor_rw
+                : null,
+            $wk->masterKecamatan?->nama_kecamatan,
+        ])->filter()->implode(' ')
+        : null;
+
+        
         $subjudul = $namaKelurahan ?  $namaKelurahan : 'Wilayah belum ditetapkan';
 
+        
         $cards = [
             [
                 'label' => 'Kegiatan Posyandu bulan ini',
@@ -111,90 +127,159 @@
             @endforeach
         </div>
 
-        {{-- ===== JADWAL TERDEKAT DAN NOTIFIKASI TERBARU ===== --}}
-        <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+     
+{{-- ===== JADWAL TERDEKAT DAN GRAFIK ===== --}}
+<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 
-            {{-- Jadwal Terdekat --}}
-            <section>
-                <h2 class="mb-3 text-lg font-bold text-[#542D3D]">Jadwal Terdekat</h2>
+    {{-- SEBELAH KIRI: JADWAL TERDEKAT --}}
+    <section>
+        <h2 class="mb-3 text-lg font-bold text-[#542D3D]">
+            Jadwal Terdekat
+        </h2>
 
-                <div class="{{ $panel }}">
-                    @if ($jadwalList->isNotEmpty())
-                        <div class="overflow-x-auto">
-                            <table class="w-full min-w-[22rem] text-left">
-                                <thead class="border-b border-[#F1D5E0]">
-                                    <tr>
-                                        <th class="{{ $thClass }}">Jadwal</th>
-                                        <th class="{{ $thClass }}">Tanggal</th>
-                                        <th class="{{ $thClass }}">Lokasi</th>
-                                    </tr>
-                                </thead>
+        <div class="{{ $panel }}">
+            @if ($jadwalList->isNotEmpty())
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[22rem] text-left">
+                        <thead class="border-b border-[#F1D5E0]">
+                            <tr>
+                                <th class="{{ $thClass }}">Jadwal</th>
+                                <th class="{{ $thClass }}">Tanggal</th>
+                                <th class="{{ $thClass }}">Lokasi</th>
+                            </tr>
+                        </thead>
 
-                                <tbody class="divide-y divide-[#F7E6ED]">
-                                    @foreach ($jadwalList as $jadwal)
-                                        @php
-                                            $rwLabel = $labelRw($jadwal->rw ?? null);
-                                            $namaJadwal = $jadwal->nama_posyandu
-                                                ?? ($rwLabel ? 'Posyandu ' . $rwLabel : null)
-                                                ?? $jadwal->jenis_kegiatan
-                                                ?? 'Kegiatan Posyandu';
-                                        @endphp
-
-                                        <tr class="transition-colors hover:bg-[#FCE7F0]/40">
-                                            <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $namaJadwal }}</td>
-                                            <td class="{{ $tdClass }} whitespace-nowrap font-semibold">
-                                                {{ $jadwal->tanggal ? \Carbon\Carbon::parse($jadwal->tanggal)->translatedFormat('d M') : '-' }}
-                                            </td>
-                                            <td class="{{ $tdClass }}">{{ $jadwal->lokasi ?? '-' }}</td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    @else
-                        <p class="px-4 py-8 text-center text-sm text-slate-500">Belum ada jadwal Posyandu mendatang.</p>
-                    @endif
-                </div>
-            </section>
-
-            {{-- Notifikasi Terbaru --}}
-            <section>
-                <h2 class="mb-3 text-lg font-bold text-[#542D3D]">Notifikasi Terbaru</h2>
-
-                <div class="{{ $panel }}">
-                    @if ($notifList->isNotEmpty())
-                        <ul class="divide-y divide-[#F7E6ED]">
-                            @foreach ($notifList as $notifikasi)
+                        <tbody class="divide-y divide-[#F7E6ED]">
+                            @foreach ($jadwalList as $jadwal)
                                 @php
-                                    $teksNotif = $notifikasi->pesan
-                                        ?? $notifikasi->judul
-                                        ?? $notifikasi->message
-                                        ?? (isset($notifikasi->anak)
-                                            ? 'Anak perlu perhatian: ' . ($notifikasi->anak?->nama_anak ?? '-')
-                                            : 'Notifikasi');
+                                    $rwLabel = $labelRw($jadwal->rw ?? null);
 
-                                    $tglNotif = $notifikasi->tanggal
-                                        ?? $notifikasi->kegiatan?->tanggal
-                                        ?? $notifikasi->created_at
-                                        ?? null;
+                                    $namaJadwal = $jadwal->nama_posyandu
+                                        ?? ($rwLabel ? 'Posyandu ' . $rwLabel : null)
+                                        ?? $jadwal->jenis_kegiatan
+                                        ?? 'Kegiatan Posyandu';
                                 @endphp
 
-                                <li class="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[#FCE7F0]/40">
-                                    <p class="min-w-0 text-xs text-slate-600">{{ $teksNotif }}</p>
+                                <tr class="transition-colors hover:bg-[#FCE7F0]/40">
+                                    <td class="{{ $tdClass }} font-semibold text-[#542D3D]">
+                                        {{ $namaJadwal }}
+                                    </td>
 
-                                    <span class="shrink-0 text-xs font-bold text-slate-900">
-                                        {{ $tglNotif ? \Carbon\Carbon::parse($tglNotif)->translatedFormat('d M') : '-' }}
-                                    </span>
-                                </li>
+                                    <td class="{{ $tdClass }} whitespace-nowrap font-semibold">
+                                        {{ $jadwal->tanggal ? \Carbon\Carbon::parse($jadwal->tanggal)->translatedFormat('d M') : '-' }}
+                                    </td>
+
+                                    <td class="{{ $tdClass }}">
+                                        {{ $jadwal->lokasi ?? '-' }}
+                                    </td>
+                                </tr>
                             @endforeach
-                        </ul>
-                    @else
-                        <p class="px-4 py-8 text-center text-sm text-slate-500">Belum ada notifikasi.</p>
-                    @endif
+                        </tbody>
+                    </table>
                 </div>
-            </section>
+            @else
+                <p class="px-4 py-8 text-center text-sm text-slate-500">
+                    Belum ada jadwal Posyandu mendatang.
+                </p>
+            @endif
+        </div>
+    </section>
+
+    {{-- SEBELAH KANAN: GRAFIK STATUS KESEHATAN --}}
+    <section>
+        <h2 class="mb-3 text-lg font-bold text-[#542D3D]">
+            Grafik Status Kesehatan
+        </h2>
+
+        <div class="{{ $panel }} space-y-5 p-4">
+
+            {{-- Risiko Kehamilan --}}
+            <div>
+                <h3 class="mb-3 text-sm font-bold text-[#542D3D]">
+                    Status Risiko Kehamilan
+                </h3>
+
+                @php
+                    $warnaRisiko = ['#E99AB7', '#C9517E', '#542D3D'];
+                @endphp
+
+                <div class="space-y-3">
+                    @foreach ($grafikRisikoIbu as $index => $item)
+                        <div>
+                            <div class="mb-1 flex items-center justify-between gap-2 text-xs">
+                                <span class="font-medium text-slate-600">
+                                    {{ $item['label'] }}
+                                </span>
+
+                                <span class="font-bold text-[#542D3D]">
+                                    {{ $item['jumlah'] }}
+                                    ({{ $item['persentase'] }}%)
+                                </span>
+                            </div>
+
+                            <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
+                                <div
+                                    class="h-full rounded-full"
+                                    style="width: {{ $item['persentase'] }}%; background-color: {{ $warnaRisiko[$index] }};"
+                                ></div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="border-t border-[#F1D5E0]"></div>
+
+            {{-- Status Stunting Anak --}}
+            <div>
+                <h3 class="mb-3 text-sm font-bold text-[#542D3D]">
+                    Status Stunting Anak
+                </h3>
+
+                @php
+                    $warnaStunting = [
+                        '#E99AB7',
+                        '#F0B56B',
+                        '#C9517E',
+                        '#542D3D',
+                    ];
+                @endphp
+
+                <div class="space-y-3">
+                    @foreach ($grafikStunting as $index => $item)
+                        <div>
+                            <div class="mb-1 flex items-center justify-between gap-2 text-xs">
+                                <span class="font-medium text-slate-600">
+                                    {{ $item['label'] }}
+                                </span>
+
+                                <span class="font-bold text-[#542D3D]">
+                                    {{ $item['jumlah'] }}
+                                    ({{ $item['persentase'] }}%)
+                                </span>
+                            </div>
+
+                            <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
+                                <div
+                                    class="h-full rounded-full"
+                                    style="width: {{ $item['persentase'] }}%; background-color: {{ $warnaStunting[$index] }};"
+                                ></div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
 
         </div>
+    </section>
+
+</div>
+
+        </div>
+    </section>
+
+</div>
+
 
     </div>
 @endsection

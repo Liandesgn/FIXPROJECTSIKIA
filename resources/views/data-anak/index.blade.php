@@ -18,6 +18,34 @@
     $pg            = $anaks instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $anaks : null;
     $daftarWilayah = collect($wilayahs ?? []);
     $nomorAwal     = $pg ? ($pg->firstItem() ?? 1) : 1;
+    // Menghitung usia anak berdasarkan tanggal lahir sampai hari ini.
+$formatUsia = function ($tanggalLahir) {
+    if (! $tanggalLahir) {
+        return '-';
+    }
+
+    $lahir = \Carbon\Carbon::parse($tanggalLahir)->startOfDay();
+    $sekarang = now()->startOfDay();
+
+    if ($lahir->gt($sekarang)) {
+        return '-';
+    }
+
+    $totalBulan = (int) $lahir->diffInMonths($sekarang);
+
+    $tahun = intdiv($totalBulan, 12);
+    $bulan = $totalBulan % 12;
+
+    if ($tahun > 0 && $bulan > 0) {
+        return $tahun . ' tahun ' . $bulan . ' bulan';
+    }
+
+    if ($tahun > 0) {
+        return $tahun . ' tahun';
+    }
+
+    return $bulan . ' bulan';
+};
 
     if ($pg) { $pg->appends(request()->query()); }
 
@@ -111,6 +139,7 @@
                         <th class="hidden whitespace-nowrap px-4 py-3 md:table-cell">NIK Anak</th>
                         <th class="whitespace-nowrap px-3 py-3 sm:px-4">Nama Anak</th>
                         <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Tempat, Tgl Lahir</th>
+                        <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Usia</th>
                         <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">JK</th>
                         <th class="hidden whitespace-nowrap px-4 py-3 2xl:table-cell">Nama Ayah</th>
                         <th class="hidden whitespace-nowrap px-4 py-3 sm:table-cell">Nama Ibu</th>
@@ -130,8 +159,17 @@
                                 <p class="text-xs text-slate-700 sm:hidden">Ibu: {{ $a->ibu?->user?->name ?? '(belum terhubung)' }}</p>
                             </td>
 
-                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 lg:table-cell">{{ $a->tempat_lahir ?? '-' }}, {{ $a->tgl_lahir?->format('d/m/Y') ?? '-' }}</td>
-                            <td class="hidden px-4 py-3.5 text-sm text-slate-800 lg:table-cell">{{ $a->jenis_kelamin ?? '-' }}</td>
+                           <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 lg:table-cell">
+                                {{ $a->tempat_lahir ?? '-' }}, {{ $a->tgl_lahir?->format('d/m/Y') ?? '-' }}
+                            </td>
+
+                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm font-medium text-slate-800 lg:table-cell">
+                                {{ $formatUsia($a->tgl_lahir) }}
+                            </td>
+
+                            <td class="hidden px-4 py-3.5 text-sm text-slate-800 lg:table-cell">
+                                {{ $a->jenis_kelamin ?? '-' }}
+                            </td>
                             <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 2xl:table-cell">{{ $a->nama_ayah ?? '-' }}</td>
                             <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 sm:table-cell">{{ $a->ibu?->user?->name ?? '(belum terhubung)' }}</td>
 
@@ -152,7 +190,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-5 py-12 text-center">
+                            <td colspan="9" class="px-5 py-12 text-center">
                                 <p class="font-bold text-[#542D3D]">{{ $sedangMencari ? 'Data tidak ditemukan.' : 'Belum ada data anak.' }}</p>
                             </td>
                         </tr>

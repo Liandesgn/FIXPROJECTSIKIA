@@ -20,14 +20,20 @@
             ? 'Desa ' . $bersih($wk->getAttribute('kelurahan'))
             : null);
 
-    $kecRelasi = ($wk && method_exists($wk, 'kecamatan'))
-        ? ($wk->relationLoaded('kecamatan') ? $wk->getRelation('kecamatan') : $wk->kecamatan()->first())
-        : null;
+  
+$kecRelasi = null;
 
-    $kolomKec = $wk?->getAttribute('kecamatan');
+if ($wk && method_exists($wk, 'kecamatan')) {
+    $kecRelasi = $wk->relationLoaded('kecamatan')
+        ? $wk->getRelation('kecamatan')
+        : $wk->kecamatan()->first();
+}
 
-    $namaKec = $kecRelasi?->nama_kecamatan
-        ?? (is_string($kolomKec) && $kolomKec !== '' ? $kolomKec : null);
+$kolomKec = $wk?->getAttribute('kecamatan');
+
+$namaKec = $kecRelasi?->nama_kecamatan
+    ?? (is_string($kolomKec) && $kolomKec !== '' ? $kolomKec : null);
+
 
     $alamatLabel = collect([$namaDesa, $namaKec ?  $namaKec : null])
         ->filter()
@@ -39,7 +45,7 @@
 
     $anakList   = $anakList ?? $profil?->anak ?? collect();
     $jadwalList = collect($jadwalTerdekat ?? [])->take(3);
-    $notifList  = collect($notifikasiTerbaru ?? $notifikasi ?? [])->take(3);
+   
 
     // Kartu ringkasan.
     $usiaKehamilan = $hamil && $profil?->usia_kehamilan_sekarang !== null
@@ -84,6 +90,45 @@
     ];
 
     $thClass = 'whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-slate-500';
+    // Warna grafik.
+$warnaRisiko = ['#E99AB7', '#C9517E', '#542D3D'];
+
+$warnaStunting = [
+    '#E99AB7',
+    '#F0B56B',
+    '#C9517E',
+    '#542D3D',
+];
+
+// Membuat bagian lingkaran berdasarkan persentase.
+$buatPie = function ($data, $warna) {
+    $total = array_sum(array_column($data, 'jumlah'));
+
+    if ($total === 0) {
+        return '#D9D9D9';
+    }
+
+    $bagian = [];
+    $awal = 0;
+
+    foreach ($data as $index => $item) {
+        if ($item['persentase'] <= 0) {
+            continue;
+        }
+
+        $akhir = $awal + $item['persentase'];
+
+        $bagian[] = $warna[$index] . " {$awal}% {$akhir}%";
+
+        $awal = $akhir;
+    }
+
+    return 'conic-gradient(' . implode(', ', $bagian) . ')';
+};
+
+$pieRisikoIbu = $buatPie($grafikRisikoIbu, $warnaRisiko);
+$pieStunting = $buatPie($grafikStunting, $warnaStunting);
+
     $tdClass = 'px-4 py-3 text-sm text-slate-800';
 
     // Gaya bersama (hover wajar dan sama di semua dashboard)
@@ -178,39 +223,92 @@
             </div>
         </section>
 
-        {{-- Notifikasi Terbaru --}}
-        <section>
-            <h2 class="mb-3 text-lg font-bold text-[#542D3D]">Notifikasi Terbaru</h2>
 
-            <div class="{{ $panel }}">
-                @if ($notifList->isNotEmpty())
-                    <ul class="divide-y divide-[#F7E6ED]">
-                        @foreach ($notifList as $notifikasi)
-                            @php
-                                $teksNotif = $notifikasi->pesan
-                                    ?? $notifikasi->judul
-                                    ?? $notifikasi->message
-                                    ?? 'Notifikasi';
+{{-- Grafik Status Kesehatan --}}
+<section>
+    <h2 class="mb-3 text-lg font-bold text-[#542D3D]">
+        Grafik Status Kesehatan
+    </h2>
 
-                                $tglNotif = $notifikasi->tanggal
-                                    ?? $notifikasi->created_at
-                                    ?? null;
-                            @endphp
+    <div class="{{ $panel }} space-y-6 p-4">
 
-                            <li class="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[#FCE7F0]/40">
-                                <p class="min-w-0 text-xs text-slate-600">{{ $teksNotif }}</p>
+        {{-- Grafik Risiko Kehamilan --}}
+        <div>
+            <h3 class="mb-4 text-sm font-bold text-[#542D3D]">
+                Status Risiko Kehamilan
+            </h3>
 
-                                <span class="shrink-0 text-xs font-bold text-slate-900">
-                                    {{ $tglNotif ? \Carbon\Carbon::parse($tglNotif)->translatedFormat('d M') : '-' }}
+            <div class="flex flex-col items-center gap-4">
+                <div
+                    class="h-48 w-48 rounded-full"
+                    style="background: {{ $pieRisikoIbu }};"
+                ></div>
+
+                <div class="w-full space-y-2">
+                    @foreach ($grafikRisikoIbu as $index => $item)
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="h-3 w-3 rounded-full"
+                                    style="background-color: {{ $warnaRisiko[$index] }};"
+                                ></span>
+
+                                <span class="text-slate-600">
+                                    {{ $item['label'] }}
                                 </span>
-                            </li>
-                        @endforeach
-                    </ul>
-                @else
-                    <p class="px-4 py-8 text-center text-sm text-slate-500">Belum ada notifikasi.</p>
-                @endif
+                            </div>
+
+                            <span class="font-bold text-[#542D3D]">
+                                {{ $item['jumlah'] }}
+                                ({{ $item['persentase'] }}%)
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
             </div>
-        </section>
+        </div>
+
+        <div class="border-t border-[#F1D5E0]"></div>
+
+        {{-- Grafik Status Stunting Anak --}}
+        <div>
+            <h3 class="mb-4 text-sm font-bold text-[#542D3D]">
+                Status Stunting Anak
+            </h3>
+
+            <div class="flex flex-col items-center gap-4">
+                <div
+                    class="h-48 w-48 rounded-full"
+                    style="background: {{ $pieStunting }};"
+                ></div>
+
+                <div class="w-full space-y-2">
+                    @foreach ($grafikStunting as $index => $item)
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="h-3 w-3 shrink-0 rounded-full"
+                                    style="background-color: {{ $warnaStunting[$index] }};"
+                                ></span>
+
+                                <span class="text-slate-600">
+                                    {{ $item['label'] }}
+                                </span>
+                            </div>
+
+                            <span class="shrink-0 font-bold text-[#542D3D]">
+                                {{ $item['jumlah'] }}
+                                ({{ $item['persentase'] }}%)
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+
+    </div>
+</section>
+
 
     </div>
 

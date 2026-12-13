@@ -189,41 +189,47 @@ class LaporanController extends Controller
             /*
              * Pemeriksaan terakhir anak pada Puskesmas ini.
              */
-            $latestAnakQuery = function () use (
+          
+$latestAnakQuery = function () use (
+    $idPuskesmas,
+    $mappingType,
+    $periode,
+    $tanggalMulai,
+    $tanggalAkhir
+) {
+    return PemeriksaanPosyandu::query()
+        ->whereIn('pemeriksaan_posyandu.id', function ($subquery) {
+            $subquery->selectRaw('MAX(id)')
+                ->from('pemeriksaan_posyandu')
+                ->groupBy('anak_id');
+        })
+        ->whereHas('anak.ibu.wilayahKerja', function ($q) use (
+            $idPuskesmas,
+            $mappingType
+        ) {
+            $this->applyPuskesmasToWilayah(
+                $q,
                 $idPuskesmas,
-                $mappingType,
-                $periode,
+                $mappingType
+            );
+        })
+        ->whereHas('kegiatan', function ($q) use (
+            $periode,
+            $tanggalMulai,
+            $tanggalAkhir
+        ) {
+            $q->when($periode, function ($kegiatan) use (
                 $tanggalMulai,
                 $tanggalAkhir
             ) {
-                return PemeriksaanPosyandu::query()
-                    ->terakhirPerAnak()
-                    ->whereHas('anak.ibu.wilayahKerja', function ($q) use (
-                        $idPuskesmas,
-                        $mappingType
-                    ) {
-                        $this->applyPuskesmasToWilayah(
-                            $q,
-                            $idPuskesmas,
-                            $mappingType
-                        );
-                    })
-                    ->whereHas('kegiatan', function ($q) use (
-                        $periode,
-                        $tanggalMulai,
-                        $tanggalAkhir
-                    ) {
-                        $q->when($periode, function ($kegiatan) use (
-                            $tanggalMulai,
-                            $tanggalAkhir
-                        ) {
-                            $kegiatan->whereBetween('tanggal', [
-                                $tanggalMulai->toDateString(),
-                                $tanggalAkhir->toDateString(),
-                            ]);
-                        });
-                    });
-            };
+                $kegiatan->whereBetween('tanggal', [
+                    $tanggalMulai->toDateString(),
+                    $tanggalAkhir->toDateString(),
+                ]);
+            });
+        });
+};
+
 
             $anakRisikoRendah = $latestAnakQuery()
                 ->whereRaw(
@@ -738,60 +744,60 @@ class LaporanController extends Controller
         return null;
     }
 
-    /**
-     * Filter pemeriksaan anak yang berstatus stunting.
-     */
-    private function applyStuntingCondition($query, string $column): void
-    {
-        if (in_array($column, ['is_stunting', 'stunting'], true)) {
-            $query->where($column, 1);
+  
+/**
+ * Filter pemeriksaan anak yang berstatus stunting.
+ */
+private function applyStuntingCondition($query, string $column): void
+{
+    if (in_array($column, ['is_stunting', 'stunting'], true)) {
+        $query->where($column, 1);
 
-            return;
-        }
-
-        $query->whereRaw(
-            "LOWER(TRIM(CAST(`{$column}` AS CHAR))) IN (?, ?, ?, ?)",
-            ['stunting', 'ya', 'true', '1']
-        );
+        return;
     }
+
+    $query->whereRaw(
+        "LOWER(TRIM(`{$column}`)) IN (?, ?)",
+        ['pendek', 'sangat_pendek']
+    );
+}
+
 
     /**
      * Label status stunting untuk tabel.
      */
-    private function getStuntingLabel(
-        $pemeriksaan,
-        ?string $column
-    ): string {
-        if (!$column) {
-            return 'Belum dihitung';
-        }
-
-        $value = $pemeriksaan->{$column} ?? null;
-
-        if ($value === null || $value === '') {
-            return 'Belum dihitung';
-        }
-
-        if (in_array($column, ['is_stunting', 'stunting'], true)) {
-            return (bool) $value ? 'Stunting' : 'Tidak Stunting';
-        }
-
-        $normalisasi = strtolower(trim((string) $value));
-
-        if (in_array($normalisasi, ['stunting', 'ya', 'true', '1'], true)) {
-            return 'Stunting';
-        }
-
-        if (in_array(
-            $normalisasi,
-            ['tidak stunting', 'tidak', 'normal', 'false', '0'],
-            true
-        )) {
-            return 'Tidak Stunting';
-        }
-
-        return (string) $value;
+   
+private function getStuntingLabel(
+    $pemeriksaan,
+    ?string $column
+): string {
+    if (!$column) {
+        return 'Belum dihitung';
     }
+
+    $value = $pemeriksaan->{$column} ?? null;
+
+    if ($value === null || $value === '') {
+        return 'Belum dihitung';
+    }
+
+    if (in_array($column, ['is_stunting', 'stunting'], true)) {
+        return (bool) $value ? 'Stunting' : 'Tidak Stunting';
+    }
+
+    $normalisasi = strtolower(trim((string) $value));
+
+    if (in_array($normalisasi, ['pendek', 'sangat_pendek'], true)) {
+        return 'Stunting';
+    }
+
+    if (in_array($normalisasi, ['normal', 'waspada'], true)) {
+        return 'Tidak Stunting';
+    }
+
+    return (string) $value;
+}
+
 
     /**
      * Nama Kelurahan/Desa dari relasi WilayahKerja.
