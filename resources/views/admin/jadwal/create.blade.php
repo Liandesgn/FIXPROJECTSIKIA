@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Tambah Jadwal')
@@ -89,13 +88,13 @@ $dataRws = $rws->map(fn($rw) => [
                         </label>
 
                         <select name="id_wilayah_kerja"
-                                id="id_wilayah_kerja"
+                                id="id_wilayah_kerja" data-pink data-pink-grid
                                 required
                                 class="{{ $fieldClass }}">
 
                             <option value="">Pilih kelurahan/desa</option>
 
-                            @foreach ($wilayahs as $wilayah)
+                            @foreach (collect($wilayahs)->sortBy('kelurahanDesa.nama_kelurahan_desa', SORT_NATURAL) as $wilayah)
                                 <option value="{{ $wilayah->id }}"
                                     @selected((string) old('id_wilayah_kerja') === (string) $wilayah->id)>
                                     {{ $wilayah->kelurahanDesa?->nama_kelurahan_desa ?? '-' }}
@@ -153,7 +152,7 @@ $dataRws = $rws->map(fn($rw) => [
                             Bidan Pemeriksa
                         </label>
 
-                        <select name="id_bidan" id="id_bidan"
+                        <select name="id_bidan" id="id_bidan" data-pink
                                 class="{{ $fieldClass }}">
 
                             <option value="">Pilih bidan pemeriksa</option>
@@ -192,14 +191,14 @@ $dataRws = $rws->map(fn($rw) => [
                             Kelurahan/Desa – Posyandu (RW) {!! $star !!}
                         </label>
 
-                        <select name="rw_id" id="rw_id"
+                        <select name="rw_id" id="rw_id" data-pink data-pink-grid
                                 required class="{{ $fieldClass }}">
 
                             <option value="">
                                 Pilih Kelurahan/Desa
                             </option>
 
-                            @foreach ($kelurahans as $kelurahan)
+                            @foreach (collect($kelurahans)->sortBy('nama_kelurahan_desa', SORT_NATURAL) as $kelurahan)
                                 <option
                                     value="kelurahan:{{ $kelurahan->id }}"
                                     @selected(
@@ -251,8 +250,6 @@ $dataRws = $rws->map(fn($rw) => [
                     </div>
 
                    <div>
-
-<div>
     <label class="{{ $labelClass }}">
         Kader {!! $star !!}
     </label>
@@ -264,12 +261,12 @@ $dataRws = $rws->map(fn($rw) => [
             class="flex w-full items-center justify-between rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-left text-sm text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40"
         >
             <span id="teksKader">Pilih Kader</span>
-            <span class="text-[#542D3D]">▼</span>
+            <svg class="h-4 w-4 shrink-0 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
         </button>
 
         <div
             id="daftarKader"
-            class="absolute z-30 mt-1 hidden max-h-60 w-full overflow-y-auto rounded-xl border border-[#E99AB7] bg-white p-2 shadow-lg"
+            class="mt-2 hidden max-h-64 w-full overflow-y-auto rounded-xl border border-[#E99AB7] bg-white p-1.5 shadow-md"
         >
             @foreach ($kaders as $kader)
                 <label
@@ -301,11 +298,22 @@ $dataRws = $rws->map(fn($rw) => [
 </div>
 
                     <div>
+                        <label for="lokasi" class="{{ $labelClass }}">
+                            Lokasi {!! $star !!}
+                        </label>
+
+                        <input type="text" name="lokasi" id="lokasi"
+                               value="{{ old('lokasi') }}"
+                               placeholder="Lokasi kegiatan"
+                               required class="{{ $fieldClass }}">
+                    </div>
+
+                    <div>
                         <label for="id_bidan" class="{{ $labelClass }}">
                             Bidan Pemeriksa {!! $star !!}
                         </label>
 
-                        <select name="id_bidan" id="id_bidan"
+                        <select name="id_bidan" id="id_bidan" data-pink
                                 required class="{{ $fieldClass }}">
 
                             <option value="">Pilih bidan pemeriksa</option>
@@ -320,16 +328,7 @@ $dataRws = $rws->map(fn($rw) => [
                         </select>
                     </div>
 
-                    <div class="sm:col-span-2">
-                        <label for="lokasi" class="{{ $labelClass }}">
-                            Lokasi {!! $star !!}
-                        </label>
-
-                        <input type="text" name="lokasi" id="lokasi"
-                               value="{{ old('lokasi') }}"
-                               placeholder="Lokasi kegiatan"
-                               required class="{{ $fieldClass }}">
-                    </div>
+                    
 
                 </div>
 
@@ -339,12 +338,12 @@ $dataRws = $rws->map(fn($rw) => [
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
 
                 <a href="{{ route('admin.jadwal.index', ['tab' => $tabKembali]) }}"
-                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">
+                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] active:scale-[0.98] sm:w-auto">
                     Batal
                 </a>
 
                 <button type="submit"
-                        class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
+                        class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:w-auto">
                     Simpan
                 </button>
 
@@ -430,7 +429,7 @@ function filterKader(kelurahanId) {
     const daftarRW = @json($dataRws);
 
     const daftarKelurahan = [
-        @foreach ($kelurahans as $kelurahan)
+        @foreach (collect($kelurahans)->sortBy('nama_kelurahan_desa', SORT_NATURAL) as $kelurahan)
             {
                 id: '{{ $kelurahan->id }}',
                 nama: @json($kelurahan->nama_kelurahan_desa)

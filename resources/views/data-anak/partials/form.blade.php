@@ -1,4 +1,3 @@
-
 @php
     $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
@@ -81,7 +80,7 @@
 
     <div>
         <label for="jenis_kelamin" class="{{ $labelClass }}">Jenis Kelamin <span class="text-[#C9517E]">*</span></label>
-        <select id="jenis_kelamin" name="jenis_kelamin" class="{{ $fieldClass }}">
+        <select id="jenis_kelamin" data-pink name="jenis_kelamin" class="{{ $fieldClass }}">
             <option value="">Pilih</option>
             <option value="L" @selected($jk === 'L')>Laki-laki</option>
             <option value="P" @selected($jk === 'P')>Perempuan</option>

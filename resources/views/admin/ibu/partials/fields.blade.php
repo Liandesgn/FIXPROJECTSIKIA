@@ -128,7 +128,7 @@
 
         <div>
             <label for="status_kehamilan" class="{{ $labelClass }}">Status Kehamilan {!! $star !!}</label>
-            <select id="status_kehamilan" name="status_kehamilan" required class="{{ $fieldClass }}">
+            <select id="status_kehamilan" data-pink name="status_kehamilan" required class="{{ $fieldClass }}">
                 <option value="">-- Pilih Status --</option>
                 @foreach ($statuses as $status)
                     <option value="{{ $status->value }}" @selected($selectedStatus === $status->value)>

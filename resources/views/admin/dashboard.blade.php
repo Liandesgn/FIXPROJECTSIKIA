@@ -111,11 +111,70 @@
         @endforeach
     </div>
 
-    {{-- Tabel bagian bawah --}}
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    @php
+    $warnaStatus = function ($label) {
+        $l = strtolower($label);
+        return match (true) {
+            str_contains($l, 'belum') => '#94a3b8',
+            str_contains($l, 'sangat') => '#991b1b',
+            str_contains($l, 'tinggi') => '#dc2626',
+            str_contains($l, 'sedang') => '#d97706',
+            str_contains($l, 'waspada') => '#eab308',
+            str_contains($l, 'pendek') => '#ea580c',
+            default => '#16a34a',
+        };
+    };
+    $donat = [
+        ['Risiko kehamilan', 'ibu', collect($grafikRisikoIbu)->all()],
+        ['Status stunting anak', 'anak', collect($grafikStunting)->all()],
+    ];
+@endphp
+<section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
+        <h2 class="text-lg font-bold text-[#542D3D]">Grafik status kesehatan</h2>
+        <p class="mt-0.5 text-sm text-slate-600">Berdasarkan pemeriksaan terbaru di wilayah Puskesmas.</p>
+    </div>
+    <div class="grid grid-cols-1 divide-y divide-[#F1D5E0] md:grid-cols-2 md:divide-x md:divide-y-0">
+        @foreach ($donat as [$judul, $satuan, $items])
+            @php
+                $total = collect($items)->sum('jumlah');
+                $awal = 0;
+                $bagian = [];
+                foreach ($items as $item) {
+                    if ($total > 0 && $item['jumlah'] > 0) {
+                        $akhir = $awal + $item['jumlah'] / $total * 100;
+                        $bagian[] = $warnaStatus($item['label']) . " {$awal}% {$akhir}%";
+                        $awal = $akhir;
+                    }
+                }
+                $latar = $bagian ? 'conic-gradient(' . implode(', ', $bagian) . ')' : '#e2e8f0';
+            @endphp
+            <div class="p-5">
+                <h3 class="mb-4 text-center text-sm font-bold text-[#542D3D]">{{ $judul }}</h3>
+                <div class="flex flex-col items-center gap-5 sm:flex-row md:flex-col xl:flex-row">
+                    <div class="relative h-40 w-40 shrink-0 rounded-full" style="background: {{ $latar }}" role="img" aria-label="{{ $judul }}: total {{ $total }} {{ $satuan }}">
+                        <div class="absolute inset-7 flex flex-col items-center justify-center rounded-full bg-white">
+                            <span class="text-2xl font-bold leading-none text-[#542D3D]">{{ $total }}</span>
+                            <span class="mt-1 text-xs text-slate-500">{{ $satuan }}</span>
+                        </div>
+                    </div>
+                    <ul class="w-full min-w-0 space-y-2">
+                        @foreach ($items as $item)
+                            <li class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                                <span class="h-3 w-3 shrink-0 rounded-full" style="background-color: {{ $warnaStatus($item['label']) }}"></span>
+                                <span class="min-w-0 flex-1 text-slate-700">{{ $item['label'] }}</span>
+                                <span class="whitespace-nowrap font-bold text-[#542D3D]">{{ $item['jumlah'] }} ({{ $total > 0 ? round($item['jumlah'] / $total * 100) : 0 }}%)</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+        @endforeach
+    </div>
+</section>
 
-        {{-- Perbandingan per kelurahan --}}
-        <section class="{{ $panel }}">
+    {{-- Perbandingan per kelurahan --}}
+        <section class="{{ str_replace('h-[460px]', 'max-h-[460px]', $panel) }}">
             <div class="shrink-0 border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
                 <h2 class="text-lg font-bold text-[#542D3D]">Perbandingan per kelurahan</h2>
                 <p class="mt-1 text-sm text-slate-600">
@@ -157,102 +216,5 @@
                 </table>
             </div>
         </section>
-
-        {{-- Jadwal terdekat --}}
-       
-{{-- Grafik status risiko dan stunting --}}
-<section class="{{ $panel }}">
-    <div class="shrink-0 border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
-        <h2 class="text-lg font-bold text-[#542D3D]">Grafik Status Kesehatan</h2>
-        <p class="mt-1 text-sm text-slate-600">
-            Berdasarkan pemeriksaan terbaru di wilayah Puskesmas.
-        </p>
-    </div>
-
-    <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-
-        {{-- Grafik risiko kehamilan --}}
-        <div>
-            <h3 class="mb-3 text-sm font-bold text-[#542D3D]">
-                Status Risiko Kehamilan
-            </h3>
-
-            @php
-                $warnaRisiko = ['#E99AB7', '#C9517E', '#542D3D'];
-            @endphp
-
-            <div class="space-y-3">
-                @foreach ($grafikRisikoIbu as $index => $kategori)
-                    <div>
-                        <div class="mb-1 flex items-center justify-between gap-2 text-xs">
-                            <span class="font-semibold text-[#542D3D]">
-                                {{ $kategori['label'] }}
-                            </span>
-
-                            <span class="text-slate-600">
-                                {{ $kategori['jumlah'] }} ibu
-                                ({{ number_format($kategori['persentase'], 1, ',', '.') }}%)
-                            </span>
-                        </div>
-
-                        <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
-                            <div
-                                class="h-full rounded-full"
-                                style="width: {{ $kategori['persentase'] }}%; background-color: {{ $warnaRisiko[$index] }};"
-                            ></div>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-
-        <div class="border-t border-[#F1D5E0]"></div>
-
-        {{-- Grafik status stunting --}}
-        <div>
-            <h3 class="mb-3 text-sm font-bold text-[#542D3D]">
-                Status Stunting Anak
-            </h3>
-
-            @php
-                $warnaStunting = [
-                    '#E99AB7',
-                    '#F0B56B',
-                    '#C9517E',
-                    '#542D3D',
-                ];
-            @endphp
-
-            <div class="space-y-3">
-                @foreach ($grafikStunting as $index => $kategori)
-                    <div>
-                        <div class="mb-1 flex items-center justify-between gap-2 text-xs">
-                            <span class="font-semibold text-[#542D3D]">
-                                {{ $kategori['label'] }}
-                            </span>
-
-                            <span class="text-slate-600">
-                                {{ $kategori['jumlah'] }} anak
-                                ({{ number_format($kategori['persentase'], 1, ',', '.') }}%)
-                            </span>
-                        </div>
-
-                        <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
-                            <div
-                                class="h-full rounded-full"
-                                style="width: {{ $kategori['persentase'] }}%; background-color: {{ $warnaStunting[$index] }};"
-                            ></div>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-
-    </div>
-</section>
-
-
-    </div>
-
 </div>
 @endsection

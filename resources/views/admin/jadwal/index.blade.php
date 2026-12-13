@@ -109,14 +109,10 @@
                 <thead class="bg-[#FCE7F0]">
                     <tr>
                         <th class="{{ $thClass }}">No</th>
-                        <th class="{{ $thClass }}">Jenis Kegiatan</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Hari, Tanggal</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Waktu</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Lokasi</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Kelurahan/Desa</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Posyandu</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Kader</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Bidan</th>
+                        <th class="{{ $thClass }}">Kegiatan</th>
+                        <th class="{{ $thClass }} hidden md:table-cell">Jadwal</th>
+                        <th class="{{ $thClass }} hidden md:table-cell">Wilayah</th>
+                        <th class="{{ $thClass }} hidden md:table-cell">Petugas</th>
                         <th class="{{ $thClass }} text-center">Aksi</th>
                     </tr>
                 </thead>
@@ -149,24 +145,29 @@
                                 {{ $loop->iteration }}
                             </td>
 
-                            <td class="{{ $tdClass }}">
+                            <td class="{{ $tdClass }} align-top">
                                 <p class="font-bold text-[#542D3D]">{{ $jadwal->jenis_kegiatan }}</p>
-
-                                <div class="mt-1 space-y-0.5 text-xs text-slate-700 xl:hidden">
-                                    <p>{{ $hariTanggal }}, {{ $formatWaktu($jadwal->waktu) }}</p>
-                                    <p>{{ $jadwal->lokasi }} · {{ $namaKelurahan }}</p>
-                                    <p>{{ $namaPosyandu }}</p>
-                                    <p>Kader: {{ $namaKader }} · Bidan: {{ $namaBidan }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">{{ $jadwal->lokasi }}</p>
+                                <div class="mt-2 space-y-0.5 text-xs text-slate-700 md:hidden">
+                                    <p class="font-semibold">{{ $hariTanggal }}, {{ $formatWaktu($jadwal->waktu) }}</p>
+                                    <p>{{ $namaKelurahan }}, {{ $namaPosyandu }}</p>
+                                    <p>Kader: {{ $namaKader }}</p>
+                                    <p>Bidan: {{ $namaBidan }}</p>
                                 </div>
                             </td>
 
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">{{ $hariTanggal }}</td>
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">{{ $formatWaktu($jadwal->waktu) }}</td>
-                            <td class="{{ $tdClass }} hidden xl:table-cell">{{ $jadwal->lokasi }}</td>
-                            <td class="{{ $tdClass }} hidden xl:table-cell">{{ $namaKelurahan }}</td>
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">{{ $namaPosyandu }}</td>
-                            <td class="{{ $tdClass }} hidden xl:table-cell">{{ $namaKader }}</td>
-                            <td class="{{ $tdClass }} hidden xl:table-cell">{{ $namaBidan }}</td>
+                            <td class="{{ $tdClass }} hidden whitespace-nowrap align-top md:table-cell">
+                                <p class="font-semibold">{{ $hariTanggal }}</p>
+                                <span class="mt-1 inline-block rounded-full bg-[#FCE7F0] px-2.5 py-0.5 text-xs font-bold text-[#C9517E]">{{ $formatWaktu($jadwal->waktu) }}</span>
+                            </td>
+                            <td class="{{ $tdClass }} hidden align-top md:table-cell">
+                                <p class="font-semibold">{{ $namaKelurahan }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">{{ $namaPosyandu }}</p>
+                            </td>
+                            <td class="{{ $tdClass }} hidden align-top md:table-cell">
+                                <p class="font-semibold">{{ $namaBidan }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">Bidan &middot; Kader: {{ $namaKader }}</p>
+                            </td>
 
                             <td class="px-3 py-3.5 sm:px-4">
                                 <div class="flex flex-wrap items-center justify-center gap-2">
@@ -194,14 +195,14 @@
 
                     @empty
                         <tr class="empty-row">
-                            <td colspan="10" class="px-5 py-12 text-center">
+                            <td colspan="6" class="px-5 py-12 text-center">
                                 <p class="font-bold text-[#542D3D]">Belum ada jadwal Posyandu.</p>
                             </td>
                         </tr>
                     @endforelse
 
                     <tr id="posyandu-no-result" class="hidden">
-                        <td colspan="10" class="px-5 py-12 text-center">
+                        <td colspan="6" class="px-5 py-12 text-center">
                             <p class="font-bold text-[#542D3D]">Jadwal Posyandu tidak ditemukan.</p>
                         </td>
                     </tr>
@@ -217,13 +218,10 @@
                 <thead class="bg-[#FCE7F0]">
                     <tr>
                         <th class="{{ $thClass }}">No</th>
-                        <th class="{{ $thClass }}">Jenis Kegiatan</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Hari, Tanggal</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Waktu</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Lokasi</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Kelurahan/Desa</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Bidan Pemeriksa</th>
-                        <th class="{{ $thClass }} hidden xl:table-cell">Catatan</th>
+                        <th class="{{ $thClass }}">Kegiatan</th>
+                        <th class="{{ $thClass }} hidden md:table-cell">Jadwal</th>
+                        <th class="{{ $thClass }} hidden md:table-cell">Kelurahan/Desa</th>
+                        <th class="{{ $thClass }} hidden md:table-cell">Bidan Pemeriksa</th>
                         <th class="{{ $thClass }} text-center">Aksi</th>
                     </tr>
                 </thead>
@@ -257,26 +255,28 @@
                                 {{ $loop->iteration }}
                             </td>
 
-                            <td class="{{ $tdClass }}">
+                            <td class="{{ $tdClass }} align-top">
                                 <p class="font-bold text-[#542D3D]">{{ $jadwal->jenis_kegiatan }}</p>
-
-                                <div class="mt-1 space-y-0.5 text-xs text-slate-700 xl:hidden">
-                                    <p>{{ $hariTanggal }}, {{ $formatWaktu($jadwal->waktu) }}</p>
-                                    <p>{{ $jadwal->lokasi }} · {{ $namaKelurahan }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">{{ $jadwal->lokasi }}</p>
+                                <div class="mt-2 space-y-0.5 text-xs text-slate-700 md:hidden">
+                                    <p class="font-semibold">{{ $hariTanggal }}, {{ $formatWaktu($jadwal->waktu) }}</p>
+                                    <p>{{ $namaKelurahan }}</p>
                                     <p>Bidan: {{ $namaBidan }}</p>
-
-                                    @if ($catatan !== '-')
-                                        <p>Catatan: {{ $catatan }}</p>
-                                    @endif
+                                    @if ($catatan !== '-') <p>Catatan: {{ $catatan }}</p> @endif
                                 </div>
                             </td>
 
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">{{ $hariTanggal }}</td>
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap xl:table-cell">{{ $formatWaktu($jadwal->waktu) }}</td>
-                            <td class="{{ $tdClass }} hidden xl:table-cell">{{ $jadwal->lokasi }}</td>
-                            <td class="{{ $tdClass }} hidden xl:table-cell">{{ $namaKelurahan }}</td>
-                            <td class="{{ $tdClass }} hidden xl:table-cell">{{ $namaBidan }}</td>
-                            <td class="{{ $tdClass }} hidden xl:table-cell">{{ $catatan }}</td>
+                            <td class="{{ $tdClass }} hidden whitespace-nowrap align-top md:table-cell">
+                                <p class="font-semibold">{{ $hariTanggal }}</p>
+                                <span class="mt-1 inline-block rounded-full bg-[#FCE7F0] px-2.5 py-0.5 text-xs font-bold text-[#C9517E]">{{ $formatWaktu($jadwal->waktu) }}</span>
+                            </td>
+                            <td class="{{ $tdClass }} hidden align-top md:table-cell">
+                                <p class="font-semibold">{{ $namaKelurahan }}</p>
+                            </td>
+                            <td class="{{ $tdClass }} hidden align-top md:table-cell">
+                                <p class="font-semibold">{{ $namaBidan }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">{{ $catatan !== '-' ? 'Catatan: ' . $catatan : '' }}</p>
+                            </td>
 
                             <td class="px-3 py-3.5 sm:px-4">
                                 <div class="flex flex-wrap items-center justify-center gap-2">
@@ -304,14 +304,14 @@
 
                     @empty
                         <tr class="empty-row">
-                            <td colspan="9" class="px-5 py-12 text-center">
+                            <td colspan="6" class="px-5 py-12 text-center">
                                 <p class="font-bold text-[#542D3D]">Belum ada jadwal pemeriksaan ibu hamil.</p>
                             </td>
                         </tr>
                     @endforelse
 
                     <tr id="pemeriksaan-no-result" class="hidden">
-                        <td colspan="9" class="px-5 py-12 text-center">
+                        <td colspan="6" class="px-5 py-12 text-center">
                             <p class="font-bold text-[#542D3D]">Jadwal pemeriksaan tidak ditemukan.</p>
                         </td>
                     </tr>

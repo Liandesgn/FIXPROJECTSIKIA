@@ -181,10 +181,69 @@ $pieStunting = $buatPie($grafikStunting, $warnaStunting);
         @endforeach
     </div>
 
-    {{-- Jadwal Terdekat dan Notifikasi Terbaru --}}
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    @php
+    $warnaStatus = function ($label) {
+        $l = strtolower($label);
+        return match (true) {
+            str_contains($l, 'belum') => '#94a3b8',
+            str_contains($l, 'sangat') => '#991b1b',
+            str_contains($l, 'tinggi') => '#dc2626',
+            str_contains($l, 'sedang') => '#d97706',
+            str_contains($l, 'waspada') => '#eab308',
+            str_contains($l, 'pendek') => '#ea580c',
+            default => '#16a34a',
+        };
+    };
+    $donat = [
+        ['Status risiko kehamilan (ibu)', 'data', collect($grafikRisikoIbu)->all()],
+        ['Status stunting anak', 'anak', collect($grafikStunting)->all()],
+    ];
+@endphp
+<section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
+        <h2 class="text-lg font-bold text-[#542D3D]">Grafik status kesehatan</h2>
+        <p class="mt-0.5 text-sm text-slate-600">Kesehatan Ibu dan anak Ibu.</p>
+    </div>
+    <div class="grid grid-cols-1 divide-y divide-[#F1D5E0] md:grid-cols-2 md:divide-x md:divide-y-0">
+        @foreach ($donat as [$judul, $satuan, $items])
+            @php
+                $total = collect($items)->sum('jumlah');
+                $awal = 0;
+                $bagian = [];
+                foreach ($items as $item) {
+                    if ($total > 0 && $item['jumlah'] > 0) {
+                        $akhir = $awal + $item['jumlah'] / $total * 100;
+                        $bagian[] = $warnaStatus($item['label']) . " {$awal}% {$akhir}%";
+                        $awal = $akhir;
+                    }
+                }
+                $latar = $bagian ? 'conic-gradient(' . implode(', ', $bagian) . ')' : '#e2e8f0';
+            @endphp
+            <div class="p-5">
+                <h3 class="mb-4 text-center text-sm font-bold text-[#542D3D]">{{ $judul }}</h3>
+                <div class="flex flex-col items-center gap-5 sm:flex-row md:flex-col xl:flex-row">
+                    <div class="relative h-40 w-40 shrink-0 rounded-full" style="background: {{ $latar }}" role="img" aria-label="{{ $judul }}: total {{ $total }} {{ $satuan }}">
+                        <div class="absolute inset-7 flex flex-col items-center justify-center rounded-full bg-white">
+                            <span class="text-2xl font-bold leading-none text-[#542D3D]">{{ $total }}</span>
+                            <span class="mt-1 text-xs text-slate-500">{{ $satuan }}</span>
+                        </div>
+                    </div>
+                    <ul class="w-full min-w-0 space-y-2">
+                        @foreach ($items as $item)
+                            <li class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                                <span class="h-3 w-3 shrink-0 rounded-full" style="background-color: {{ $warnaStatus($item['label']) }}"></span>
+                                <span class="min-w-0 flex-1 text-slate-700">{{ $item['label'] }}</span>
+                                <span class="whitespace-nowrap font-bold text-[#542D3D]">{{ $item['jumlah'] }} ({{ $total > 0 ? round($item['jumlah'] / $total * 100) : 0 }}%)</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+        @endforeach
+    </div>
+</section>
 
-        {{-- Jadwal Terdekat --}}
+    {{-- Jadwal Terdekat --}}
         <section>
             <h2 class="mb-3 text-lg font-bold text-[#542D3D]">Jadwal Terdekat</h2>
 
@@ -222,95 +281,6 @@ $pieStunting = $buatPie($grafikStunting, $warnaStunting);
                 @endif
             </div>
         </section>
-
-
-{{-- Grafik Status Kesehatan --}}
-<section>
-    <h2 class="mb-3 text-lg font-bold text-[#542D3D]">
-        Grafik Status Kesehatan
-    </h2>
-
-    <div class="{{ $panel }} space-y-6 p-4">
-
-        {{-- Grafik Risiko Kehamilan --}}
-        <div>
-            <h3 class="mb-4 text-sm font-bold text-[#542D3D]">
-                Status Risiko Kehamilan
-            </h3>
-
-            <div class="flex flex-col items-center gap-4">
-                <div
-                    class="h-48 w-48 rounded-full"
-                    style="background: {{ $pieRisikoIbu }};"
-                ></div>
-
-                <div class="w-full space-y-2">
-                    @foreach ($grafikRisikoIbu as $index => $item)
-                        <div class="flex items-center justify-between gap-2 text-xs">
-                            <div class="flex items-center gap-2">
-                                <span
-                                    class="h-3 w-3 rounded-full"
-                                    style="background-color: {{ $warnaRisiko[$index] }};"
-                                ></span>
-
-                                <span class="text-slate-600">
-                                    {{ $item['label'] }}
-                                </span>
-                            </div>
-
-                            <span class="font-bold text-[#542D3D]">
-                                {{ $item['jumlah'] }}
-                                ({{ $item['persentase'] }}%)
-                            </span>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-
-        <div class="border-t border-[#F1D5E0]"></div>
-
-        {{-- Grafik Status Stunting Anak --}}
-        <div>
-            <h3 class="mb-4 text-sm font-bold text-[#542D3D]">
-                Status Stunting Anak
-            </h3>
-
-            <div class="flex flex-col items-center gap-4">
-                <div
-                    class="h-48 w-48 rounded-full"
-                    style="background: {{ $pieStunting }};"
-                ></div>
-
-                <div class="w-full space-y-2">
-                    @foreach ($grafikStunting as $index => $item)
-                        <div class="flex items-center justify-between gap-2 text-xs">
-                            <div class="flex items-center gap-2">
-                                <span
-                                    class="h-3 w-3 shrink-0 rounded-full"
-                                    style="background-color: {{ $warnaStunting[$index] }};"
-                                ></span>
-
-                                <span class="text-slate-600">
-                                    {{ $item['label'] }}
-                                </span>
-                            </div>
-
-                            <span class="shrink-0 font-bold text-[#542D3D]">
-                                {{ $item['jumlah'] }}
-                                ({{ $item['persentase'] }}%)
-                            </span>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-
-    </div>
-</section>
-
-
-    </div>
 
 </div>
 @endsection

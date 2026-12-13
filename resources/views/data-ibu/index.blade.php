@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Data Ibu')
@@ -167,7 +166,6 @@
             <tr>
                 <th class="whitespace-nowrap px-4 py-3">No</th>
                 <th class="whitespace-nowrap px-4 py-3">Nama Ibu</th>
-                <th class="whitespace-nowrap px-4 py-3">NIK</th>
                 <th class="whitespace-nowrap px-4 py-3">Alamat</th>
                 <th class="whitespace-nowrap px-4 py-3">Status Kehamilan</th>
                 <th class="whitespace-nowrap px-4 py-3">Nama Anak</th>
@@ -191,10 +189,7 @@
 
                     <td class="px-4 py-3.5 text-sm font-bold text-[#542D3D]">
                         {{ $ibu->user?->name ?? '-' }}
-                    </td>
-
-                    <td class="whitespace-nowrap px-4 py-3.5 text-sm text-slate-800">
-                        {{ $ibu->nik ?? '-' }}
+                        <span class="mt-0.5 block whitespace-nowrap text-xs font-normal text-slate-500">NIK {{ $ibu->nik ?? '-' }}</span>
                     </td>
 
                     <td class="px-4 py-3.5 text-sm text-slate-800">
@@ -253,7 +248,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="9" class="px-5 py-12 text-center">
+                    <td colspan="8" class="px-5 py-12 text-center">
                         <p class="font-bold text-[#542D3D]">
                             {{ $sedangMencari ? 'Data tidak ditemukan.' : 'Belum ada data ibu.' }}
                         </p>

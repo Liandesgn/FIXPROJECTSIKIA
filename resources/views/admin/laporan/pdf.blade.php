@@ -273,7 +273,7 @@
                 <tr>
                     <th>No</th>
                     <th>Nama</th>
-                    <th>Jenis</th>
+                    <th>Kategori</th>
                     <th>Wilayah</th>
                     <th>Tanggal Pemeriksaan</th>
                     <th>Indikator</th>

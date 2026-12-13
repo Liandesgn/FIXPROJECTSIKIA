@@ -264,7 +264,7 @@
             <thead>
                 <tr>
                     <th>Nama</th>
-                    <th>Jenis</th>
+                    <th>Kategori</th>
                     <th>Puskesmas</th>
                     <th>Kelurahan/Desa</th>
                     <th>Risiko</th>

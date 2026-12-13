@@ -456,7 +456,7 @@
                         <thead class="border-b border-[#F1D5E0]">
                             <tr>
                                 <th class="{{ $thClass }}">Nama</th>
-                                <th class="{{ $thClass }}">Jenis</th>
+                                <th class="{{ $thClass }}">Kategori</th>
                                 <th class="{{ $thClass }}">Kelurahan/Desa</th>
                                 <th class="{{ $thClass }}">Posyandu</th>
                                 <th class="{{ $thClass }}">Risiko</th>

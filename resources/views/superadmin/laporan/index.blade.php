@@ -507,7 +507,7 @@
                     <thead class="bg-[#FCE7F0]">
                         <tr>
                             <th class="{{ $thClass }}">Nama</th>
-                            <th class="{{ $thClass }}">Jenis</th>
+                            <th class="{{ $thClass }}">Kategori</th>
                             <th class="{{ $thClass }}">Puskesmas</th>
                             <th class="{{ $thClass }}">Kecamatan</th>
                             <th class="{{ $thClass }}">Kelurahan/Desa</th>

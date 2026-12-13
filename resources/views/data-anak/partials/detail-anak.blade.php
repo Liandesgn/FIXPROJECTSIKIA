@@ -493,71 +493,71 @@
             </dl>
         </section>
 
-        <section class="{{ $kartu }}">
+        <section class="{{ $kartu }} flex flex-col">
             <div class="{{ $kepala }}">
                 <h2 class="text-base font-bold text-[#542D3D]">
                     {{ $isIbu ? 'Status Stunting' : ($isAdmin ? 'Status Terkini' : 'Status Stunting') }}
                 </h2>
             </div>
 
-            <div class="space-y-4 p-5 text-sm">
+            <div class="flex flex-1 flex-col gap-3 p-5 text-sm">
                 @if ($isIbu)
                     <div class="flex flex-wrap gap-2">
-                        <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $warnaStunting($statusStunting) }}">{{ $labelStunting($statusStunting) }}</span>
+                        <span class="inline-flex justify-center rounded-xl px-3 py-2 text-sm font-bold {{ $warnaStunting($statusStunting) }}">{{ $labelStunting($statusStunting) }}</span>
 
                         @if ($labelRisiko($risikoTerakhir))
-                            <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $warnaRisiko($risikoTerakhir) }}">{{ $labelRisiko($risikoTerakhir) }}</span>
+                            <span class="inline-flex justify-center rounded-xl px-3 py-2 text-sm font-bold {{ $warnaRisiko($risikoTerakhir) }}">{{ $labelRisiko($risikoTerakhir) }}</span>
                         @endif
                     </div>
 
-                    <dl class="space-y-2.5 text-slate-700">
-                        <div class="flex justify-between gap-3">
+                    <dl class="grid flex-1 auto-rows-fr grid-cols-2 gap-2 text-slate-600">
+                        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
                             <dt>Z-score TBU</dt>
-                            <dd class="font-semibold text-[#542D3D]">{{ $zScoreTbu !== null ? number_format((float) $zScoreTbu, 2, '.', '') : '-' }}</dd>
+                            <dd class="break-words text-base font-bold text-[#542D3D]">{{ $zScoreTbu !== null ? number_format((float) $zScoreTbu, 2, '.', '') : '-' }}</dd>
                         </div>
-                        <div class="flex justify-between gap-3">
+                        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
                             <dt>Pemeriksaan terakhir</dt>
-                            <dd class="font-semibold text-[#542D3D]">{{ $formatTanggal($tanggalTerakhir) }}</dd>
+                            <dd class="break-words text-base font-bold text-[#542D3D]">{{ $formatTanggal($tanggalTerakhir) }}</dd>
                         </div>
                     </dl>
                 @else
                     @if ($isAdmin)
                         @if ($statusGiziLabel)
-                            <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $statusGiziWarna }}">{{ $statusGiziLabel }}</span>
+                            <span class="inline-flex justify-center rounded-xl px-3 py-2 text-sm font-bold {{ $statusGiziWarna }}">{{ $statusGiziLabel }}</span>
                         @else
-                            <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $badge($statusTerakhir) }}">{{ $labelStatus($statusTerakhir) }}</span>
+                            <span class="inline-flex justify-center rounded-xl px-3 py-2 text-sm font-bold {{ $badge($statusTerakhir) }}">{{ $labelStatus($statusTerakhir) }}</span>
                         @endif
                     @endif
 
-                    <dl class="space-y-2.5 text-slate-700">
-                        <div class="flex justify-between gap-3">
+                    <dl class="grid flex-1 auto-rows-fr grid-cols-2 gap-2 text-slate-600">
+                        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
                             <dt>Berat badan</dt>
-                            <dd class="font-semibold text-[#542D3D]">{{ $satuan($beratTerakhir, 'kg') }}</dd>
+                            <dd class="break-words text-base font-bold text-[#542D3D]">{{ $satuan($beratTerakhir, 'kg') }}</dd>
                         </div>
-                        <div class="flex justify-between gap-3">
+                        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
                             <dt>Tinggi badan</dt>
-                            <dd class="font-semibold text-[#542D3D]">{{ $satuan($tinggiTerakhir, 'cm') }}</dd>
+                            <dd class="break-words text-base font-bold text-[#542D3D]">{{ $satuan($tinggiTerakhir, 'cm') }}</dd>
                         </div>
-                        <div class="flex justify-between gap-3">
+                        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
                             <dt>{{ $isAdmin ? 'Pemeriksaan' : 'Pengukuran terakhir' }}</dt>
-                            <dd class="font-semibold text-[#542D3D]">{{ $formatTanggal($tanggalTerakhir) }}</dd>
+                            <dd class="break-words text-base font-bold text-[#542D3D]">{{ $formatTanggal($tanggalTerakhir) }}</dd>
                         </div>
 
                         @if ($isStaf)
-                            <div class="flex justify-between gap-3">
+                            <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
                                 <dt>Imunisasi</dt>
-                                <dd class="text-right font-semibold text-[#542D3D]">{{ $imunTerakhir ?: 'Belum Diberikan' }}</dd>
+                                <dd class="break-words text-sm font-bold text-[#542D3D]">{{ $imunTerakhir ?: 'Belum Diberikan' }}</dd>
                             </div>
-                            <div class="flex justify-between gap-3">
+                            <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
                                 <dt>Pemberian vitamin</dt>
-                                <dd class="text-right font-semibold text-[#542D3D]">{{ $vitTerakhir ?: 'Belum Diberikan' }}</dd>
+                                <dd class="break-words text-sm font-bold text-[#542D3D]">{{ $vitTerakhir ?: 'Belum Diberikan' }}</dd>
                             </div>
                         @endif
                     </dl>
                 @endif
 
                 <a href="{{ $urlDetailStatus }}"
-                   class="inline-flex w-full items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-4 py-2 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
+                   class="mt-auto inline-flex w-full items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-4 py-2 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
                     Lihat Detail Status
                 </a>
             </div>

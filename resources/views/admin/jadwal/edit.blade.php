@@ -52,13 +52,13 @@
                 {{-- FORM JADWAL POSYANDU --}}
                 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
-                    <div>
+                    <div class="sm:col-span-2">
                         <label for="rw_id" class="{{ $labelClass }}">Posyandu (RW) {!! $star !!}</label>
 
-                        <select name="rw_id" id="rw_id" required class="{{ $fieldClass }}">
+                        <select name="rw_id" id="rw_id" data-pink data-pink-grid required class="{{ $fieldClass }}">
                             <option value="">Pilih Posyandu (RW)</option>
 
-                            @foreach ($rws as $rw)
+                            @foreach (collect($rws)->sortBy(fn ($r) => ($r->kelurahanDesa?->nama_kelurahan_desa ?? '') . ' ' . str_pad($r->nomor_rw, 3, '0', STR_PAD_LEFT)) as $rw)
                                 <option value="{{ $rw->id }}"
                                     @selected((string) old('rw_id', $detail['rw_id']) === (string) $rw->id)>
                                     Posyandu RW {{ $rw->nomor_rw }}
@@ -103,7 +103,7 @@
         $kaderTerpilih = array_map('strval', $kaderTerpilih);
     @endphp
 
-    <select name="id_kader[]" id="id_kader"
+    <select name="id_kader[]" id="id_kader" data-pink
             multiple required class="{{ $fieldClass }}">
 
         @foreach ($kaders as $kader)
@@ -121,9 +121,18 @@
 </div>
 
                     <div>
+                        <label for="lokasi" class="{{ $labelClass }}">Lokasi {!! $star !!}</label>
+
+                        <input type="text" name="lokasi" id="lokasi"
+                               value="{{ old('lokasi', $jadwal->lokasi) }}"
+                               placeholder="Lokasi kegiatan"
+                               required class="{{ $fieldClass }}">
+                    </div>
+
+                    <div>
                         <label for="id_bidan" class="{{ $labelClass }}">Bidan Pemeriksa {!! $star !!}</label>
 
-                        <select name="id_bidan" id="id_bidan" required class="{{ $fieldClass }}">
+                        <select name="id_bidan" id="id_bidan" data-pink required class="{{ $fieldClass }}">
                             <option value="">Pilih bidan pemeriksa</option>
 
                             @foreach ($bidans as $bidan)
@@ -135,14 +144,7 @@
                         </select>
                     </div>
 
-                    <div class="sm:col-span-2">
-                        <label for="lokasi" class="{{ $labelClass }}">Lokasi {!! $star !!}</label>
-
-                        <input type="text" name="lokasi" id="lokasi"
-                               value="{{ old('lokasi', $jadwal->lokasi) }}"
-                               placeholder="Lokasi kegiatan"
-                               required class="{{ $fieldClass }}">
-                    </div>
+                    
 
                 </div>
 
@@ -154,10 +156,10 @@
                     <div>
                         <label for="id_wilayah_kerja" class="{{ $labelClass }}">Kelurahan/desa {!! $star !!}</label>
 
-                        <select name="id_wilayah_kerja" id="id_wilayah_kerja" required class="{{ $fieldClass }}">
+                        <select name="id_wilayah_kerja" id="id_wilayah_kerja" data-pink data-pink-grid required class="{{ $fieldClass }}">
                             <option value="">Pilih kelurahan/desa</option>
 
-@foreach ($wilayahs as $wilayah)
+@foreach (collect($wilayahs)->sortBy('kelurahanDesa.nama_kelurahan_desa', SORT_NATURAL) as $wilayah)
     <option value="{{ $wilayah->id }}"
         @selected((string) old('id_wilayah_kerja', $detail['id_wilayah_kerja']) === (string) $wilayah->id)>
         {{ $wilayah->kelurahanDesa?->nama_kelurahan_desa ?? '-' }}
@@ -203,7 +205,7 @@
                     <div>
                         <label for="id_bidan" class="{{ $labelClass }}">Bidan Pemeriksa {!! $star !!}</label>
 
-                        <select name="id_bidan" id="id_bidan" required class="{{ $fieldClass }}">
+                        <select name="id_bidan" id="id_bidan" data-pink required class="{{ $fieldClass }}">
                             <option value="">Pilih bidan pemeriksa</option>
 
                             @foreach ($bidans as $bidan)
@@ -230,12 +232,12 @@
             {{-- Tombol --}}
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
                 <a href="{{ route('admin.jadwal.index', ['tab' => $detail['tipe_jadwal']]) }}"
-                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">
+                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] active:scale-[0.98] sm:w-auto">
                     Batal
                 </a>
 
                 <button type="submit"
-                        class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
+                        class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:w-auto">
                     Simpan
                 </button>
             </div>

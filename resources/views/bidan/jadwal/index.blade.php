@@ -93,6 +93,10 @@ $jadwalPosyandu = collect($jadwalPosyandu ?? [])
         </div>
 
         <div class="space-y-3 sm:space-y-4">
+            <div class="overflow-x-auto rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+            <table class="w-full text-left text-sm max-md:block">
+                <thead class="bg-[#FCE7F0] text-xs font-bold text-[#542D3D] max-md:hidden"><tr><th class="px-4 py-3">Kegiatan</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Lokasi</th><th class="px-4 py-3">Bidan pemeriksa</th><th class="px-4 py-3">Catatan</th><th class="px-4 py-3">Aksi</th></tr></thead>
+                <tbody class="divide-y divide-[#F1D5E0] max-md:block">
             @foreach ($jadwalPemeriksaan as $jadwal)
                 @php
                     $detail    = $jadwal->jadwalPemeriksaan;
@@ -112,26 +116,20 @@ $jadwalPosyandu = collect($jadwalPosyandu ?? [])
                     );
                 @endphp
 
-                <article data-item
+                <tr data-item
                          data-cari="{{ $teksCari }}"
                          data-tanggal="{{ $jadwal->tanggal ? \Carbon\Carbon::parse($jadwal->tanggal)->format('Y-m-d') : '' }}"
-                         class="{{ $kartu }}">
-                    <header class="{{ $kepala }}">
-                        <h3 class="text-sm font-bold text-[#542D3D] sm:text-base">
-                            {{ $jadwal->jenis_kegiatan ?? 'Pemeriksaan Ibu Hamil' }}
-                        </h3>
-                    </header>
-
-                    <dl class="divide-y divide-[#F7E6ED] px-4 sm:px-5">
-                        @foreach ($baris as $label => $nilai)
-                            <div class="flex flex-col gap-0.5 py-2.5 text-sm sm:flex-row sm:gap-4 sm:py-3">
-                                <dt class="shrink-0 font-semibold text-slate-600 sm:w-2/5">{{ $label }}</dt>
-                                <dd class="min-w-0 break-words font-semibold text-[#542D3D] sm:w-3/5">{{ $nilai }}</dd>
-                            </div>
-                        @endforeach
-                    </dl>
+                         class="align-top transition hover:bg-[#FCE7F0]/40 max-md:block max-md:py-2">
+                    <td class="px-4 py-2 font-bold text-[#542D3D] max-md:block md:py-3">{{ $jadwal->jenis_kegiatan ?? 'Pemeriksaan Ibu Hamil' }}</td>
+                    @foreach ($baris as $label => $nilai)
+                        <td class="px-4 py-1.5 text-slate-700 max-md:flex max-md:justify-between max-md:gap-4 md:py-3">
+                            <span class="shrink-0 font-semibold text-slate-500 md:hidden">{{ $label }}</span>
+                            <span class="break-words max-md:text-right">{{ $nilai }}</span>
+                        </td>
+                    @endforeach
+                    <td class="px-4 py-2 max-md:block md:py-3">
                     @if ($detail)
-    <div class="border-t border-[#F1D5E0] px-4 py-3 sm:px-5">
+    <div class="">
 
         @if (\Carbon\Carbon::parse($jadwal->tanggal)->isToday())
             <a href="{{ route('bidan.pemeriksaan-ibu.index', [
@@ -148,8 +146,12 @@ $jadwalPosyandu = collect($jadwalPosyandu ?? [])
 
     </div>
 @endif
-                </article>
+                    </td>
+                </tr>
             @endforeach
+                </tbody>
+            </table>
+            </div>
 
             <div data-kosong class="{{ $kartu }} px-4 py-10 text-center sm:py-12 {{ $jadwalPemeriksaan->isEmpty() ? '' : 'hidden' }}">
                 {!! $ikonKosong !!}
@@ -188,6 +190,10 @@ $jadwalPosyandu = collect($jadwalPosyandu ?? [])
         </div>
 
         <div class="space-y-3 sm:space-y-4">
+            <div class="overflow-x-auto rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+            <table class="w-full text-left text-sm max-md:block">
+                <thead class="bg-[#FCE7F0] text-xs font-bold text-[#542D3D] max-md:hidden"><tr><th class="px-4 py-3">Kegiatan</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Lokasi</th><th class="px-4 py-3">Kader</th><th class="px-4 py-3">Bidan pemeriksa</th><th class="px-4 py-3">RW</th></tr></thead>
+                <tbody class="divide-y divide-[#F1D5E0] max-md:block">
             @foreach ($jadwalPosyandu as $jadwal)
                 @php
                     $detail    = $jadwal->jadwalPosyandu;
@@ -209,27 +215,23 @@ $jadwalPosyandu = collect($jadwalPosyandu ?? [])
                     );
                 @endphp
 
-                <article data-item
+                <tr data-item
                          data-cari="{{ $teksCari }}"
                          data-rw="{{ $rw?->nomor_rw ?? '' }}"
                          data-tanggal="{{ $jadwal->tanggal ? \Carbon\Carbon::parse($jadwal->tanggal)->format('Y-m-d') : '' }}"
-                         class="{{ $kartu }}">
-                    <header class="{{ $kepala }}">
-                        <h3 class="text-sm font-bold text-[#542D3D] sm:text-base">
-                            {{ $jadwal->jenis_kegiatan ?? 'Kegiatan Posyandu' }}
-                        </h3>
-                    </header>
-
-                    <dl class="divide-y divide-[#F7E6ED] px-4 sm:px-5">
-                        @foreach ($baris as $label => $nilai)
-                            <div class="flex flex-col gap-0.5 py-2.5 text-sm sm:flex-row sm:gap-4 sm:py-3">
-                                <dt class="shrink-0 font-semibold text-slate-600 sm:w-2/5">{{ $label }}</dt>
-                                <dd class="min-w-0 break-words font-semibold text-[#542D3D] sm:w-3/5">{{ $nilai }}</dd>
-                            </div>
-                        @endforeach
-                    </dl>
-                </article>
+                         class="align-top transition hover:bg-[#FCE7F0]/40 max-md:block max-md:py-2">
+                    <td class="px-4 py-2 font-bold text-[#542D3D] max-md:block md:py-3">{{ $jadwal->jenis_kegiatan ?? 'Kegiatan Posyandu' }}</td>
+                    @foreach ($baris as $label => $nilai)
+                        <td class="px-4 py-1.5 text-slate-700 max-md:flex max-md:justify-between max-md:gap-4 md:py-3">
+                            <span class="shrink-0 font-semibold text-slate-500 md:hidden">{{ $label }}</span>
+                            <span class="break-words max-md:text-right">{{ $nilai }}</span>
+                        </td>
+                    @endforeach
+                </tr>
             @endforeach
+                </tbody>
+            </table>
+            </div>
 
             <div data-kosong class="{{ $kartu }} px-4 py-10 text-center sm:py-12 {{ $jadwalPosyandu->isEmpty() ? '' : 'hidden' }}">
                 {!! $ikonKosong !!}
@@ -280,7 +282,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 && (!rw || el.dataset.rw === rw)
                 && (!tgl || el.dataset.tanggal === tgl);
 
-            el.classList.toggle('hidden', !cocok);
+            el.style.display = cocok ? '' : 'none';
             if (cocok) tampil++;
         });
 

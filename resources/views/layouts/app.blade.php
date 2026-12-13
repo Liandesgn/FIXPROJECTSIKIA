@@ -922,6 +922,90 @@
 
     });
 </script>
+    {{-- DROPDOWN PINK: hanya tampilan, <select> asli tetap dipakai form --}}
+    <script>
+    (function () {
+        function pasang(sel) {
+            const wrap = document.createElement('div');
+            wrap.className = 'relative mt-1.5';
+            sel.parentNode.insertBefore(wrap, sel);
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('aria-haspopup', 'listbox');
+            btn.className = 'flex w-full items-center justify-between gap-3 rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-left text-sm font-medium outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40 disabled:cursor-not-allowed disabled:bg-slate-100';
+            btn.innerHTML = '<span class="min-w-0 flex-1 truncate"></span><svg class="h-4 w-4 shrink-0 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>';
+
+            const panel = document.createElement('div');
+            panel.className = 'mt-2 hidden overflow-hidden rounded-xl border border-[#E99AB7] bg-white shadow-md';
+            panel.innerHTML = '<p class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-3 py-2 text-sm font-bold text-[#542D3D]"></p><ul role="listbox" class="max-h-64 overflow-y-auto p-1.5"></ul>';
+
+            wrap.append(btn, panel, sel);
+            sel.className = 'pointer-events-none absolute bottom-0 left-0 h-px w-full opacity-0';
+            sel.tabIndex = -1;
+
+            const teks = btn.firstElementChild, judul = panel.firstElementChild, list = panel.lastElementChild;
+            if (sel.hasAttribute('data-pink-grid')) list.classList.add('grid', 'gap-1', 'sm:grid-cols-2');
+
+            function tutup() { panel.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); }
+
+            function gambar() {
+                const semua = Array.from(sel.options);
+                const dipilih = semua.filter(o => o.selected && o.value !== '');
+                const kosong = semua.find(o => o.value === '');
+                const awal = kosong ? kosong.text.trim() : 'Pilih';
+
+                teks.textContent = dipilih.length ? dipilih.map(o => o.text.trim()).join(', ') : awal;
+                teks.className = 'min-w-0 flex-1 truncate ' + (dipilih.length ? 'text-[#542D3D]' : 'text-slate-400');
+                btn.disabled = sel.disabled;
+                judul.textContent = sel.multiple ? 'Pilih beberapa' : awal.replace(/-/g, '').trim();
+                list.innerHTML = '';
+
+                semua.filter(o => o.value !== '' && !o.hidden).forEach(function (o) {
+                    const li = document.createElement('li');
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.disabled = o.disabled;
+                    b.setAttribute('role', 'option');
+                    b.setAttribute('aria-selected', String(o.selected));
+                    b.className = 'flex h-full w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-[#542D3D] transition hover:bg-[#FCE7F0] focus-visible:ring-2 focus-visible:ring-[#C9517E] ' + (o.selected ? 'bg-[#FCE7F0] font-bold' : 'font-medium');
+                    b.textContent = o.text.trim();
+                    if (o.selected) b.insertAdjacentHTML('beforeend', '<span class="text-[#C9517E]">✓</span>');
+                    b.addEventListener('click', function () {
+                        if (sel.multiple) o.selected = !o.selected; else sel.value = o.value;
+                        const bertahap = o.value.startsWith('kelurahan:') || o.value === 'ganti_kelurahan';
+                        sel.dispatchEvent(new Event('change', { bubbles: true }));
+                        gambar();
+                        if (!sel.multiple && !bertahap) tutup();
+                    });
+                    li.appendChild(b);
+                    list.appendChild(li);
+                });
+            }
+
+            btn.addEventListener('click', function () {
+                if (!panel.classList.contains('hidden')) return tutup();
+                gambar();
+                panel.classList.remove('hidden');
+                btn.setAttribute('aria-expanded', 'true');
+            });
+            sel.labels.forEach(l => l.addEventListener('click', e => { e.preventDefault(); btn.click(); }));
+            document.addEventListener('click', e => {
+                const jalur = e.composedPath();
+                if (!jalur.includes(wrap) && !Array.from(sel.labels).some(l => jalur.includes(l))) tutup();
+            });
+            wrap.addEventListener('keydown', e => { if (e.key === 'Escape') { tutup(); btn.focus(); } });
+            sel.addEventListener('change', gambar);
+            new MutationObserver(gambar).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'selected'] });
+            gambar();
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('select[data-pink]').forEach(pasang);
+        });
+    })();
+    </script>
+
     @stack('scripts')
 
 </body>
