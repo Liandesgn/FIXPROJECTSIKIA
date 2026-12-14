@@ -90,7 +90,7 @@
 
     <div>
         <label for="nama_ayah" class="{{ $labelClass }}">
-            Nama Ayah <span class="text-[#C9517E]">*</span>
+            Nama Ayah
         </label>
 
         <input

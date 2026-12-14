@@ -143,17 +143,18 @@
         @endif
     </div>
 @endif
+{{-- Daftar --}}
+<div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
-    {{-- Daftar --}}
-    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    {{-- Pencarian + filter --}}
+    <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
 
-        {{-- Pencarian + filter --}}
-        <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
-          
-<form action="{{ route($routePrefix . '.data-posyandu.index') }}"
-      method="GET"
-      class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
-
+        <form
+            action="{{ route($routePrefix . '.data-posyandu.index') }}"
+            method="GET"
+            class="grid w-full grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.2fr_2fr_1.3fr_1.3fr]"
+        >
+        
    {{-- Dropdown kegiatan untuk Bidan dan Kader --}}
 @if (in_array($routePrefix, ['bidan', 'kader'], true))
         <div>
@@ -186,7 +187,7 @@
         Cari nama / NIK
     </label>
 
-    <div class="flex gap-2">
+    <div class="flex gap-1">
         <div class="relative min-w-0 flex-1">
             <input id="searchInput"
                    type="text"

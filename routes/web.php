@@ -275,6 +275,12 @@ Route::patch('notifikasi/baca-semua', [NotifikasiController::class, 'markAllAsRe
                 ->middleware('can:ibu.view')
                 ->name('data-ibu.show');
 
+
+                Route::get('/data-ibu/{ibu}/status-kehamilan', [
+            DataIbuController::class,
+            'statusKehamilan'
+        ])->name('data-ibu.status-kehamilan');
+
             Route::get('data-ibu/{ibu}/edit', [DataIbuController::class, 'edit'])
                 ->middleware('can:ibu.update')
                 ->name('data-ibu.edit');
@@ -502,6 +508,12 @@ Route::prefix('edukasi')
             Route::get('data-ibu/{ibu}', [DataIbuController::class, 'show'])
                 ->name('data-ibu.show');
 
+
+                Route::get('/data-ibu/{ibu}/status-kehamilan', [
+    DataIbuController::class,
+    'statusKehamilan'
+])->name('data-ibu.status-kehamilan');
+
             Route::get('data-anak', [DataAnakController::class, 'index'])
                 ->name('data-anak.index');
 
@@ -640,6 +652,11 @@ Route::prefix('konsultasi')
             Route::get('data-ibu/{ibu}', [DataIbuController::class, 'show'])
                 ->name('data-ibu.show');
 
+                Route::get('/data-ibu/{ibu}/status-kehamilan', [
+    DataIbuController::class,
+    'statusKehamilan'
+])->name('data-ibu.status-kehamilan');
+
             Route::get('data-anak', [DataAnakController::class, 'index'])
                 ->name('data-anak.index');
 
@@ -705,6 +722,10 @@ Route::put(
             Route::get('data-ibu/{ibu}', [DataIbuController::class, 'show'])
                 ->name('data-ibu.show');
 
+                Route::get('/data-ibu/{ibu}/status-kehamilan', [
+    DataIbuController::class,
+    'statusKehamilan'
+])->name('data-ibu.status-kehamilan');
             Route::get('data-anak', [DataAnakController::class, 'index'])
                 ->name('data-anak.index');
 

@@ -32,7 +32,7 @@ class AnakRequest extends FormRequest
             'tgl_lahir' => ['required', 'date', 'before_or_equal:today'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'nama_ayah' => [
-                'required',
+                'nullable',
                 'string',
                 'max:100',
                 'regex:/^[\pL]+(?:[ ]+[\pL]+)*$/u',
@@ -61,8 +61,6 @@ class AnakRequest extends FormRequest
             'tgl_lahir.required' => 'Tanggal lahir wajib diisi.',
             'tgl_lahir.before_or_equal' => 'Tanggal lahir tidak boleh setelah hari ini.',
             'jenis_kelamin.required' => 'Jenis kelamin wajib dipilih.',
-            'nama_ayah.required' => 'Nama ayah wajib diisi.',
-            'nama_ayah.regex' => 'Nama ayah hanya boleh berisi huruf dan spasi.',
             'vaksin.string' => 'Vaksin harus berupa teks.',
             'vaksin.max' => 'Vaksin maksimal 255 karakter.',
             'vitamin.string' => 'Vitamin harus berupa teks.',

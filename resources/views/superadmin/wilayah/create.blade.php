@@ -191,6 +191,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const urlPuskesmas = @json(route('superadmin.wilayah-kerja.dropdown.puskesmas'));
     const urlDesa = @json(route('superadmin.wilayah-kerja.dropdown.kelurahan-desa'));
     const urlRw = @json(route('superadmin.wilayah-kerja.dropdown.rw'));
+    const urlRt = @json(route('superadmin.wilayah-kerja.dropdown.rt'));
 
     let nomor = 0;
 
@@ -297,23 +298,34 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            data.forEach(item => {
-                const label = document.createElement('label');
-                label.className = 'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-[#FFF1F6]';
+                data.forEach(item => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'rounded-lg px-3 py-2 hover:bg-[#FFF1F6]';
 
-                const checkbox = document.createElement('input');
-                checkbox.type = 'checkbox';
-                checkbox.value = item.id;
-                checkbox.name = `desa[${index}][rw_ids][]`;
-                checkbox.className = 'h-4 w-4 rounded border-[#E9C5D4] text-[#C9517E] focus:ring-[#C9517E]';
+            const label = document.createElement('label');
+            label.className = 'flex cursor-pointer items-center gap-3 text-sm text-slate-700';
 
-                const teks = document.createElement('span');
-                teks.textContent = 'RW ' + item.nomor_rw;
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = item.id;
+            checkbox.name = `desa[${index}][rw_ids][]`;
+            checkbox.className = 'h-4 w-4 rounded border-[#E9C5D4] text-[#C9517E] focus:ring-[#C9517E]';
 
-                label.appendChild(checkbox);
-                label.appendChild(teks);
-                menuRw.appendChild(label);
-            });
+            const teks = document.createElement('span');
+            teks.textContent = 'RW ' + item.nomor_rw;
+
+           const daftarRt = document.createElement('div');
+            daftarRt.className = 'ml-7 mt-1 hidden text-xs text-slate-500';
+            daftarRt.setAttribute('data-rt-list', '');
+
+            label.appendChild(checkbox);
+            label.appendChild(teks);
+
+            wrapper.appendChild(label);
+            wrapper.appendChild(daftarRt);
+
+            menuRw.appendChild(wrapper);
+        });
 
             tombolRw.disabled = false;
             labelRw.textContent = 'Pilih RW';
@@ -323,6 +335,45 @@ document.addEventListener('DOMContentLoaded', function () {
             alert(error.message);
         }
     }
+
+    async function muatRt(checkbox) {
+    const wrapper = checkbox.closest('div.rounded-lg');
+    const daftarRt = wrapper.querySelector('[data-rt-list]');
+
+    if (!checkbox.checked) {
+        daftarRt.innerHTML = '';
+        daftarRt.classList.add('hidden');
+        return;
+    }
+
+    daftarRt.textContent = 'Memuat RT...';
+    daftarRt.classList.remove('hidden');
+
+    try {
+        const data = await ambilData(
+            buatUrl(urlRt, 'rw_id', checkbox.value)
+        );
+
+        if (!checkbox.checked) {
+            daftarRt.innerHTML = '';
+            daftarRt.classList.add('hidden');
+            return;
+        }
+
+        if (data.length === 0) {
+            daftarRt.textContent = 'Belum ada RT terdaftar.';
+            return;
+        }
+
+        daftarRt.textContent = 'RT: ' + data
+            .map(item => item.nomor_rt)
+            .join(', ');
+
+    } catch (error) {
+        daftarRt.textContent = 'Gagal memuat daftar RT.';
+    }
+}
+
 
     function perbaruiPilihanRw(card) {
         const pilihan = card.querySelectorAll('[data-rw-options] input:checked');
@@ -381,15 +432,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
     tombolTambah.addEventListener('click', tambahDesa);
 
-    daftarDesa.addEventListener('change', async function (event) {
-        if (event.target.matches('[data-desa]')) {
-            await muatRw(event.target.closest('.desa-card'));
-        }
+   daftarDesa.addEventListener('change', async function (event) {
 
-        if (event.target.matches('[data-rw-options] input[type="checkbox"]')) {
-            perbaruiPilihanRw(event.target.closest('.desa-card'));
-        }
-    });
+    // Ketika Desa/Kelurahan dipilih, muat daftar RW.
+    if (event.target.matches('[data-desa]')) {
+        const card = event.target.closest('.desa-card');
+
+        await muatRw(card);
+        return;
+    }
+
+    // Ketika RW dicentang, tampilkan daftar RT.
+    if (event.target.matches('[data-rw-options] input[type="checkbox"]')) {
+        const card = event.target.closest('.desa-card');
+
+        perbaruiPilihanRw(card);
+        await muatRt(event.target);
+    }
+});
 
     daftarDesa.addEventListener('click', function (event) {
         const tombolHapus = event.target.closest('[data-hapus-desa]');

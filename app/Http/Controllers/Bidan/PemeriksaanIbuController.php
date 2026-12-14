@@ -122,89 +122,95 @@ class PemeriksaanIbuController extends Controller
     /**
      * Form pemeriksaan baru.
      */
+
 public function create(Request $request, Ibu $ibu)
 {
     $this->pastikanWilayahBidan($ibu);
 
     abort_unless($ibu->sedangHamil(), 422, 'Ibu tidak sedang hamil.');
 
-    // Pemeriksaan wajib menggunakan jadwal yang dipilih.
-    abort_unless(
-        $request->filled('jadwal_pemeriksaan'),
-        403,
-        'Pilih jadwal pemeriksaan terlebih dahulu.'
-    );
+    // Jadwal bersifat opsional.
+    $jadwal = $request->filled('jadwal_pemeriksaan')
+        ? $this->ambilJadwalPemeriksaan($request->query('jadwal_pemeriksaan'))
+        : null;
 
-    // Jadwal hanya boleh digunakan pada Hari H.
-    $jadwal = $this->ambilJadwalPemeriksaan(
-        $request->query('jadwal_pemeriksaan')
-    );
+    // Jika menggunakan jadwal, gunakan tanggal jadwal.
+    // Jika tanpa jadwal, gunakan tanggal hari ini.
+    $tanggalPemeriksaan = $jadwal
+        ? Carbon::parse($jadwal->jadwal->tanggal)->startOfDay()
+        : Carbon::today()->startOfDay();
 
-    $tanggalPemeriksaan = Carbon::parse(
-        $jadwal->jadwal->tanggal
-    )->startOfDay();
+    $cekPemeriksaan = PemeriksaanIbu::where('ibu_id', $ibu->id);
 
-    $cekPemeriksaan = PemeriksaanIbu::where('ibu_id', $ibu->id)
-        ->where('id_jadwal_pemeriksaan', $jadwal->id_jadwal_pemeriksaan);
+    if ($jadwal) {
+        // Satu jadwal hanya boleh digunakan sekali untuk ibu yang sama.
+        $cekPemeriksaan->where(
+            'id_jadwal_pemeriksaan',
+            $jadwal->id_jadwal_pemeriksaan
+        );
+    } else {
+        // Tanpa jadwal, maksimal satu pemeriksaan per ibu per hari.
+        $cekPemeriksaan
+            ->whereNull('id_jadwal_pemeriksaan')
+            ->whereDate('tgl_pemeriksaan', $tanggalPemeriksaan);
+    }
 
     if ($cekPemeriksaan->exists()) {
         return redirect()
-            ->route('bidan.pemeriksaan-ibu.index', [
+            ->route('bidan.pemeriksaan-ibu.index', $jadwal ? [
                 'jadwal_pemeriksaan' => $jadwal->id_jadwal_pemeriksaan
-            ])
-            ->with('warning', 'Ibu sudah diperiksa pada jadwal tersebut.');
+            ] : [])
+            ->with('warning', 'Ibu sudah diperiksa pada jadwal atau tanggal tersebut.');
     }
 
-   
-$totalHari = $this->pemeriksaanIbuService
-    ->hitungUsiaKehamilanDalamHari($ibu, $tanggalPemeriksaan);
+    $totalHari = $this->pemeriksaanIbuService
+        ->hitungUsiaKehamilanDalamHari($ibu, $tanggalPemeriksaan);
 
-$usiaKehamilan = intdiv($totalHari, 7);
+    $usiaKehamilan = intdiv($totalHari, 7);
 
-$usiaKehamilanTampilan = $this->pemeriksaanIbuService
-    ->formatUsiaKehamilan($totalHari);
+    $usiaKehamilanTampilan = $this->pemeriksaanIbuService
+        ->formatUsiaKehamilan($totalHari);
 
-return view('bidan.pemeriksaan-ibu.form', [
-    'ibu' => $ibu->load('user'),
-    'pemeriksaan' => null,
-    'tanggalPemeriksaan' => $tanggalPemeriksaan,
-    'usiaKehamilan' => $usiaKehamilan,
-    'usiaKehamilanTampilan' => $usiaKehamilanTampilan,
-    'jadwalPemeriksaanId' => $jadwal->id_jadwal_pemeriksaan,
-]);
-
+    return view('bidan.pemeriksaan-ibu.form', [
+        'ibu' => $ibu->load('user'),
+        'pemeriksaan' => null,
+        'tanggalPemeriksaan' => $tanggalPemeriksaan,
+        'usiaKehamilan' => $usiaKehamilan,
+        'usiaKehamilanTampilan' => $usiaKehamilanTampilan,
+        'jadwalPemeriksaanId' => $jadwal?->id_jadwal_pemeriksaan,
+    ]);
 }
+
 
     /**
      * Simpan pemeriksaan baru.
      */
- public function store(Request $request, Ibu $ibu)
+
+public function store(Request $request, Ibu $ibu)
 {
     $this->pastikanWilayahBidan($ibu);
 
     abort_unless($ibu->sedangHamil(), 422, 'Ibu tidak sedang hamil.');
 
-   abort_unless(
-    $request->filled('id_jadwal_pemeriksaan'),
-    403,
-    'Pemeriksaan wajib menggunakan jadwal.'
-    );
-
-    $jadwal = $this->ambilJadwalPemeriksaan(
-        $request->input('id_jadwal_pemeriksaan')
-    );
+    // Jadwal bersifat opsional.
+    $jadwal = $request->filled('id_jadwal_pemeriksaan')
+        ? $this->ambilJadwalPemeriksaan($request->input('id_jadwal_pemeriksaan'))
+        : null;
 
     $data = $this->validasi($request);
 
-    $tanggal = Carbon::parse($jadwal->jadwal->tanggal)->startOfDay();
+    // Gunakan tanggal jadwal atau tanggal hari ini.
+    $tanggal = $jadwal
+        ? Carbon::parse($jadwal->jadwal->tanggal)->startOfDay()
+        : Carbon::today()->startOfDay();
 
     $data['tgl_pemeriksaan'] = $tanggal->toDateString();
-    $data['id_jadwal_pemeriksaan'] = $jadwal->id_jadwal_pemeriksaan;
+    $data['id_jadwal_pemeriksaan'] = $jadwal?->id_jadwal_pemeriksaan;
 
-   $totalHari = $this->pemeriksaanIbuService
-    ->hitungUsiaKehamilanDalamHari($ibu, $tanggal);
+    $totalHari = $this->pemeriksaanIbuService
+        ->hitungUsiaKehamilanDalamHari($ibu, $tanggal);
 
-$usiaKehamilan = intdiv($totalHari, 7);
+    $usiaKehamilan = intdiv($totalHari, 7);
 
     $data['usia_kehamilan'] = $usiaKehamilan;
 
@@ -220,16 +226,18 @@ $usiaKehamilan = intdiv($totalHari, 7);
         $risiko,
         $hpl,
         $jadwal,
-        $tanggal
+        $tanggal,
     ) {
         $cekPemeriksaan = PemeriksaanIbu::where('ibu_id', $ibu->id);
 
         if ($jadwal) {
+            // Cek berdasarkan ID jadwal.
             $cekPemeriksaan->where(
                 'id_jadwal_pemeriksaan',
                 $jadwal->id_jadwal_pemeriksaan
             );
         } else {
+            // Cek pemeriksaan tanpa jadwal pada tanggal yang sama.
             $cekPemeriksaan
                 ->whereNull('id_jadwal_pemeriksaan')
                 ->whereDate('tgl_pemeriksaan', $tanggal);
@@ -297,10 +305,11 @@ $usiaKehamilan = intdiv($totalHari, 7);
         );
     }
 
-   return redirect()
-    ->route('bidan.pemeriksaan-ibu.show', $ibu->id)
-    ->with('success', 'Pemeriksaan ibu hamil berhasil disimpan.');
+    return redirect()
+        ->route('bidan.pemeriksaan-ibu.show', $ibu->id)
+        ->with('success', 'Pemeriksaan ibu hamil berhasil disimpan.');
 }
+
 
 
     private function ambilJadwalPemeriksaan($id): JadwalPemeriksaan

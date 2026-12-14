@@ -114,6 +114,57 @@ class DataIbuController extends Controller
         ]);
     }
 
+
+
+    /**
+ * Menampilkan detail status risiko kehamilan.
+ */
+public function statusKehamilan(Request $request, Ibu $ibu): View
+{
+    $user = $request->user();
+
+    if ($user->isOrangTua()) {
+        abort_unless(
+            (int) $ibu->user_id === (int) $user->id,
+            403,
+            'Akses ditolak.'
+        );
+    } else {
+        abort_unless(
+            Ibu::visibleTo($user)
+                ->whereKey($ibu->id)
+                ->exists(),
+            403,
+            'Akses ditolak.'
+        );
+    }
+
+    abort_unless(
+        $ibu->sedangHamil(),
+        403,
+        'Detail status risiko hanya tersedia untuk ibu yang sedang hamil.'
+    );
+
+    $ibu->load('user');
+
+    $pemeriksaan = PemeriksaanIbu::where('ibu_id', $ibu->id)
+        ->orderByDesc('tgl_pemeriksaan')
+        ->orderByDesc('id')
+        ->first();
+
+    if (!$pemeriksaan) {
+        return redirect()
+            ->route($this->base($request) . '.data-ibu.show', $ibu->id)
+            ->with('warning', 'Belum ada data pemeriksaan ibu hamil.');
+    }
+
+    return view('bidan.pemeriksaan-ibu.status', [
+        'ibu' => $ibu,
+        'pemeriksaan' => $pemeriksaan,
+        'base' => $this->base($request),
+    ]);
+}
+
     /**
      * Menampilkan form edit data Ibu.
      */

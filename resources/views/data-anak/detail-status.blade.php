@@ -1,6 +1,7 @@
+
 @extends('layouts.app')
 
-@section('title', 'Detail Status Gizi')
+@section('title', 'Detail Status Anak')
 
 @section('content')
 @php
@@ -14,27 +15,37 @@
         ? \Carbon\Carbon::parse($nilai)->format('d/m/Y')
         : '-';
 
-    // Ringkasan pemeriksaan terakhir.
+    // Data pemeriksaan terakhir.
     $berat = $pemeriksaan?->berat_badan;
     $tinggi = $pemeriksaan?->tinggi_badan;
 
-    $imunisasi = $pemeriksaan?->imunisasiAnak
-        ? $pemeriksaan->imunisasiAnak
-            ->map(fn ($item) => $item->jadwalImunisasi?->jenis_vaksin)
-            ->filter()
-            ->unique()
-            ->implode(', ')
-        : '';
+    // Vaksin dan vitamin berasal dari tabel anak.
+    $imunisasi = filled($anak->vaksin)
+        ? $anak->vaksin
+        : 'Belum diberikan';
 
-    $vitamin = $pemeriksaan?->jadwalVitamin?->jenis_vitamin;
+    $vitamin = filled($anak->vitamin)
+        ? $anak->vitamin
+        : 'Belum diberikan';
 
-    $imunisasi = filled($imunisasi) ? $imunisasi : 'Belum diberikan';
-    $vitamin = filled($vitamin) ? $vitamin : 'Belum diberikan';
+    // Format umur dalam tahun dan bulan.
+    $umurBulan = $pemeriksaan?->umur_bulan;
+
+    if ($umurBulan !== null) {
+        $tahun = intdiv((int) $umurBulan, 12);
+        $bulan = (int) $umurBulan % 12;
+
+        $umur = $tahun > 0
+            ? $tahun . ' tahun' . ($bulan > 0 ? ' ' . $bulan . ' bulan' : '')
+            : $bulan . ' bulan';
+    } else {
+        $umur = '-';
+    }
 
     $labelStunting = match ($pemeriksaan?->status_stunting) {
         'normal' => 'Normal',
-        'pendek' => 'Pendek (stunting)',
-        'sangat_pendek' => 'Sangat Pendek (stunting)',
+        'pendek' => 'Pendek (Stunting)',
+        'sangat_pendek' => 'Sangat Pendek (Stunting Berat)',
         default => 'Belum diperiksa',
     };
 
@@ -63,28 +74,38 @@
         && $pemeriksaan->z_score_tbu !== null
         && $pemeriksaan->status_stunting !== null;
 
+    // Faktor stunting dihitung berdasarkan Z-score TB/U.
+    $faktorStunting = $pemeriksaan?->z_score_tbu !== null
+        ? 'Z-score TB/U: ' . $formatAngka($pemeriksaan->z_score_tbu, 2)
+        : 'Belum tersedia';
 
     $saran = match ($pemeriksaan?->status_stunting) {
         'sangat_pendek' => 'Segera konsultasikan hasil pertumbuhan anak dengan bidan atau tenaga kesehatan untuk mendapatkan pemeriksaan dan tindak lanjut.',
         'pendek' => 'Konsultasikan hasil pertumbuhan anak dengan bidan dan lakukan pemantauan pertumbuhan secara berkala.',
         'normal' => 'Tetap jaga asupan gizi seimbang dan lakukan pemantauan pertumbuhan anak secara rutin.',
-        default => 'Belum ada saran karena data pemeriksaan status gizi belum tersedia.',
+        default => 'Belum ada saran karena data pemeriksaan status stunting belum tersedia.',
     };
 
     $baris = [
         'Pemeriksaan terakhir' => $formatTanggal($tanggal),
-        'Umur / TB' => ($pemeriksaan?->umur_bulan ?? '-') . ' bulan / ' . $formatAngka($tinggi) . ' cm',
+        'Umur' => $umur,
+        'BB / TB' => $formatAngka($berat) . ' kg / ' . $formatAngka($tinggi) . ' cm',
+        'Vaksin' => $imunisasi,
+        'Vitamin' => $vitamin,
+     
         'Saran' => $saran,
     ];
 
     $kembaliDiAtas = ($base ?? 'admin') !== 'ibu';
 
-    // Konteks asal (khusus Bidan): dari fitur Posyandu atau dari Data Anak
-    $dariPosyandu = ($base ?? 'admin') === 'bidan' && request('dari') === 'posyandu';
+    // Konteks asal khusus Bidan.
+    $dariPosyandu = ($base ?? 'admin') === 'bidan'
+        && request('dari') === 'posyandu';
 
     $remahRoti = $dariPosyandu ? 'Posyandu Anak' : 'Data Anak';
 
-    $urlKembali = route($base . '.data-anak.show', $anak) . ($dariPosyandu ? '?dari=posyandu' : '');
+    $urlKembali = route($base . '.data-anak.show', $anak)
+        . ($dariPosyandu ? '?dari=posyandu' : '');
 
     $btnKembali = 'inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30';
 @endphp
@@ -95,10 +116,11 @@
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
-                Detail Status Gizi
+                Detail Status {{ $anak->nama_anak }}
             </h1>
+
             <p class="mt-1 text-sm font-medium text-slate-600">
-                {{ $remahRoti }} / Detail / Detail Status
+                {{ $remahRoti }} / Detail / {{ $anak->nama_anak }}
             </p>
         </div>
 
@@ -109,86 +131,72 @@
         @endif
     </div>
 
-    {{-- Satu form detail status anak --}}
-    <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none">
+    {{-- Kartu Detail Status Anak --}}
+    <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
-        {{-- Header form --}}
-        <div class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-4">
-            <h2 class="text-base font-bold text-[#542D3D]">
-                Detail Status – {{ $anak->nama_anak }} 
+        <div class="px-5 py-5">
+
+            {{-- Judul status --}}
+            <h2 class="text-lg font-bold text-[#542D3D]">
+                Status Anak - {{ $anak->nama_anak }}
             </h2>
-        </div>
 
-        {{-- Ringkasan pemeriksaan --}}
-        <div class="px-5 pt-5">
-            <h3 class="mb-2 text-sm font-bold text-[#C9517E]">
-                Ringkasan Pemeriksaan
-            </h3>
+            {{-- Badge status --}}
+            <div class="mt-3 flex flex-wrap gap-2">
+                <span class="rounded-full px-4 py-2 text-xs font-bold {{ $warnaStunting }}">
+                    {{ $labelStunting }}
+                </span>
 
-            <dl class="divide-y divide-[#F7E6ED]">
-                @foreach ([
-                    'Berat Badan' => $formatAngka($berat) . ' kg',
-                    'Tinggi Badan' => $formatAngka($tinggi) . ' cm',
-                    'Pengukuran Terakhir' => $formatTanggal($tanggal),
-                    'Imunisasi' => $imunisasi,
-                    'Pemberian Vitamin' => $vitamin,
-                ] as $label => $nilai)
-                    <div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[210px_1fr] sm:gap-4">
-                        <dt class="text-sm font-semibold text-slate-600">
-                            {{ $label }}
-                        </dt>
-                        <dd class="break-words text-sm font-semibold text-[#542D3D]">
-                            {{ $nilai }}
-                        </dd>
-                    </div>
-                @endforeach
-            </dl>
-        </div>
+                <span class="rounded-full px-4 py-2 text-xs font-bold {{ $warnaRisiko }}">
+                    {{ $labelRisiko }}
+                </span>
+            </div>
 
-        {{-- Status gizi --}}
-        <div class="border-t border-[#F1D5E0] px-5 pt-5">
-            <h3 class="mb-3 text-sm font-bold text-[#C9517E]">
-                Status Gizi Anak
-            </h3>
+            <div class="my-4 border-t border-[#F1D5E0]"></div>
 
+            {{-- Informasi status anak --}}
             @if ($statusTersedia)
-                <div class="mb-4 flex flex-wrap gap-2">
-                    <span class="rounded-full px-3 py-1 text-xs font-bold {{ $warnaStunting }}">
-                        {{ $labelStunting }}
-                    </span>
-
-                    @if ($pemeriksaan->tingkat_risiko)
-                        <span class="rounded-full px-3 py-1 text-xs font-bold {{ $warnaRisiko }}">
-                            {{ $labelRisiko }}
-                        </span>
-                    @endif
-                </div>
-
                 <dl class="divide-y divide-[#F7E6ED]">
                     @foreach ($baris as $label => $nilai)
-                        <div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[210px_1fr] sm:gap-4">
-                            <dt class="text-sm font-semibold text-slate-600">
+                        <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+
+                            <dt class="text-sm font-medium text-slate-700">
                                 {{ $label }}
                             </dt>
-                            <dd class="break-words text-sm font-semibold text-[#542D3D]">
+
+                            <dd class="break-words text-sm font-medium text-[#542D3D]">
                                 {{ $nilai }}
                             </dd>
+
                         </div>
                     @endforeach
                 </dl>
             @else
                 <div class="py-8 text-center">
                     <p class="text-sm font-semibold text-slate-600">
-                        Belum ada data status gizi anak.
+                        Belum ada data status stunting anak.
                     </p>
+
                     <p class="mt-1 text-xs text-slate-500">
                         Detail status akan ditampilkan setelah hasil pemeriksaan tersimpan.
                     </p>
                 </div>
-            @endif
-        </div>
 
-        <div class="px-5 pb-5"></div>
+                {{-- Tetap tampilkan vaksin dan vitamin dari data anak --}}
+                <dl class="mt-3 divide-y divide-[#F7E6ED]">
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Vaksin</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $imunisasi }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Vitamin</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $vitamin }}</dd>
+                    </div>
+                </dl>
+            @endif
+
+        </div>
     </section>
 
     {{-- Tombol kembali untuk Ibu --}}

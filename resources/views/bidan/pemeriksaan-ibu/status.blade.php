@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Detail Status Kehamilan')
@@ -36,7 +37,7 @@
 
     $namaIbu = $ibu->user?->name ?? 'Ibu';
 
-    // Menentukan asal halaman.
+    // Menentukan asal halaman dan tombol kembali.
     $base = $base ?? 'bidan';
     $dariDataIbu = request('dari') === 'data-ibu';
 
@@ -52,10 +53,9 @@
             . ($dariDataIbu ? '?dari=data-ibu' : '');
     }
 
-    // Isian yang sama dengan kartu Status Kehamilan.
     $usiaKehamilanTeks = $ibu->usia_kehamilan_sekarang !== null
         ? $ibu->usia_kehamilan_sekarang . ' minggu'
-        : '0 minggu';
+        : '-';
 
     $hplTeks = $formatTanggal($ibu->hpl);
 
@@ -80,25 +80,24 @@
                 : 'Lakukan pemeriksaan lebih lanjut kepada Bidan'));
 
     $baris = [
-        'Usia Kehamilan'       => $usiaKehamilanTeks,
-        'HPL'                  => $hplTeks,
-        'Tingkat Risiko'       => $labelRisiko,
-        'Penyebab'             => $teksFaktor,
         'Pemeriksaan terakhir' => $formatTanggal($pemeriksaan->tgl_pemeriksaan),
-        'Faktor Risiko'        => $teksFaktor,
-        'Aturan'               => $aturan,
-        'Saran'                => $saran,
+        'Usia Kehamilan' => $usiaKehamilanTeks,
+        'HPL' => $hplTeks,
+        'Faktor Risiko' => $teksFaktor,
+        'Aturan' => $aturan,
+        'Saran' => $saran,
     ];
 @endphp
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
 
-    {{-- Judul + tombol Kembali (kanan atas) --}}
+    {{-- Judul halaman --}}
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
                 Detail Status {{ $namaIbu }}
             </h1>
+
             <p class="mt-1 text-sm font-medium text-slate-700">
                 {{ $remahRoti }}
             </p>
@@ -112,7 +111,9 @@
 
     {{-- Kartu status risiko --}}
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none">
+
         <div class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-4 sm:px-6">
+
             <h2 class="text-lg font-bold text-[#542D3D]">
                 Status Risiko Kehamilan - {{ $namaIbu }}
             </h2>
@@ -131,14 +132,15 @@
         <dl class="divide-y divide-[#F7E6ED] px-5 sm:px-6">
             @foreach ($baris as $label => $nilai)
                 <div class="grid grid-cols-1 gap-1 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
-                    <dt class="font-semibold text-slate-600">{{ $label }}</dt>
+
+                    <dt class="font-semibold text-slate-600">
+                        {{ $label }}
+                    </dt>
+
                     <dd class="break-words font-bold text-[#542D3D]">
-                        @if ($label === 'Tingkat Risiko')
-                            <span class="inline-flex rounded-full px-3 py-0.5 text-xs font-bold {{ $warnaRisiko }}">{{ $nilai }}</span>
-                        @else
-                            {{ $nilai }}
-                        @endif
+                        {{ $nilai }}
                     </dd>
+
                 </div>
             @endforeach
         </dl>
