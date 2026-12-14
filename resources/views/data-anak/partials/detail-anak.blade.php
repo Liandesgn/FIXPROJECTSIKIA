@@ -285,20 +285,18 @@
         'tinggi_badan' => ['label' => 'Tinggi Badan', 'satuan' => 'cm', 'warna' => '#3F8F8B'],
     ];
 
-    // Grafik Lingkar Kepala hanya untuk Ibu, Bidan, dan Kader.
-    if (! $isAdmin) {
-        $kolomGrafik['lingkar_kepala'] = [
-            'label' => 'Lingkar Kepala',
-            'satuan' => 'cm',
-            'warna' => '#8B6BB5',
-        ];
-    }
+    // Grafik Lingkar Kepala tersedia untuk semua role.
+    $kolomGrafik['lingkar_kepala'] = [
+        'label' => 'Lingkar Kepala',
+        'satuan' => 'cm',
+        'warna' => '#8B6BB5',
+    ];
 
     $adaPengukuran = $riwayatPemeriksaan->contains(
         fn ($item) =>
             $item->berat_badan !== null
             || $item->tinggi_badan !== null
-            || (! $isAdmin && $item->lingkar_kepala !== null)
+            || $item->lingkar_kepala !== null
     );
 
     $dataGrafik = [];
@@ -598,12 +596,9 @@
                 aria-label="Pilih indikator grafik"
                 class="{{ $selectClass }}"
             >
-                <option value="berat_badan">Berat Badan (kg)</option>
+               <option value="berat_badan">Berat Badan (kg)</option>
                 <option value="tinggi_badan">Tinggi Badan (cm)</option>
-
-                @if (! $isAdmin)
-                    <option value="lingkar_kepala">Lingkar Kepala (cm)</option>
-                @endif
+                <option value="lingkar_kepala">Lingkar Kepala (cm)</option>
             </select>
         </div>
 

@@ -471,6 +471,13 @@
                             </span>
                         </div>
 
+                        <div class="pt-2">
+                        <a href="{{ route($base . '.data-ibu.status-kehamilan', $ibu->id) }}"
+                        class="inline-flex w-full items-center justify-center rounded-xl bg-[#C9517E] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                            Detail Status
+                        </a>
+                    </div>
+
                     </div>
                 @else
                     <p class="text-sm font-semibold text-[#542D3D]">
