@@ -549,6 +549,21 @@ public function update(Request $request, $id)
             }
         }
 
+        // Jadwal pemeriksaan ibu yang sudah punya data tidak boleh dihapus.
+        $sudahDiperiksa = DB::table('pemeriksaan_ibu')
+            ->whereIn(
+                'id_jadwal_pemeriksaan',
+                JadwalPemeriksaan::where('id_jadwal', $jadwal->id_jadwal)
+                    ->pluck('id_jadwal_pemeriksaan')
+            )
+            ->exists();
+
+        if ($sudahDiperiksa) {
+            return redirect()
+                ->route('admin.jadwal.index')
+                ->with('error', 'Jadwal tidak dapat dihapus karena sudah memiliki data pemeriksaan ibu hamil.');
+        }
+
         DB::transaction(function () use ($jadwal, $posyandu) {
             Notifikasi::where('id_jadwal', $jadwal->id_jadwal)->delete();
 

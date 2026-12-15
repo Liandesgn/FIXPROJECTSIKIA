@@ -8,6 +8,7 @@ use App\Models\Jadwal;
 use App\Models\KegiatanPosyandu;
 use App\Models\PemeriksaanPosyandu;
 use App\Models\WilayahKerja;
+use App\Services\NotifikasiRisikoService;
 use App\Services\StuntingCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -104,7 +105,8 @@ if (
         fn ($kegiatan) => (int) $kegiatan->id === (int) $selectedKegiatanId
     )
 ) {
-    $selectedKegiatanId = null;
+    // Otomatis pilih kegiatan yang sedang berlangsung.
+    $selectedKegiatanId = $kegiatanHariIni->first()?->id;
 }
 
 // Ambil jadwal sesuai kegiatan yang dipilih.
@@ -172,6 +174,7 @@ $query = DB::table('anak as a')
         'pp.id as pemeriksaan_id',
         'pp.kegiatan_posyandu_id',
         'pp.kader_id',
+        'pp.bidan_id',
         'pp.tgl_pemeriksaan',
         'pp.berat_badan',
         'pp.tinggi_badan',
@@ -197,6 +200,12 @@ $query->when($request->filled('status'), function ($q) use ($request) {
 
     if ($status === 'belum_diperiksa') {
         $q->whereNull('pp.id');
+    } elseif ($status === 'waspada') {
+        $q->where('pp.status_stunting', 'normal')
+            ->where('pp.tingkat_risiko', 'sedang');
+    } elseif ($status === 'normal') {
+        $q->where('pp.status_stunting', 'normal')
+            ->where('pp.tingkat_risiko', 'rendah');
     } else {
         $q->where('pp.status_stunting', $status);
     }
@@ -501,7 +510,6 @@ public function storePemeriksaan(
         'tinggi_badan' => ['required', 'numeric', 'min:1', 'max:200'],
         'lingkar_kepala' => ['nullable', 'numeric', 'min:1', 'max:100'],
         'lila' => ['nullable', 'numeric', 'min:1', 'max:100'],
-        'jadwal_vitamin' => ['nullable', 'string', 'max:255'],
         'catatan' => ['nullable', 'string', 'max:5000'],
     ]);
 
@@ -544,16 +552,9 @@ public function storePemeriksaan(
         abort(403, 'Profil Kader tidak ditemukan.');
     }
 
-    $calculator = new StuntingCalculator();
+    $hasil = $this->hitungStunting($anak, $data);
 
-    $hasil = $calculator->hitung(
-        $anak->jenis_kelamin,
-        $anak->tgl_lahir,
-        $data['tgl_pemeriksaan'],
-        (float) $data['tinggi_badan']
-    );
-
-    DB::transaction(function () use (
+    $pemeriksaan = DB::transaction(function () use (
         $data,
         $hasil,
         $anak,
@@ -575,7 +576,7 @@ public function storePemeriksaan(
             ]);
         }
 
-        PemeriksaanPosyandu::create([
+        return PemeriksaanPosyandu::create([
             'anak_id' => $anakTerkunci->id,
             'kegiatan_posyandu_id' => $kegiatan->id,
 
@@ -587,8 +588,6 @@ public function storePemeriksaan(
             'tinggi_badan' => $data['tinggi_badan'],
             'lingkar_kepala' => $data['lingkar_kepala'] ?? null,
             'lila' => $data['lila'] ?? null,
-
-            'jadwal_vitamin' => $data['jadwal_vitamin'] ?? null,
             'catatan' => $data['catatan'] ?? null,
 
             'umur_bulan' => $hasil['umur_bulan'],
@@ -604,8 +603,13 @@ public function storePemeriksaan(
         ]);
     });
 
+    if ($hasil['tingkat_risiko'] === 'tinggi') {
+        app(NotifikasiRisikoService::class)
+            ->kirimRisikoAnak($anak, $hasil, $pemeriksaan->id);
+    }
+
     return redirect()
-        ->route('kader.data-posyandu.show', $kegiatan->id)
+        ->route('kader.data-posyandu.index', ['kegiatan' => $kegiatan->id])
         ->with('success', 'Pemeriksaan anak berhasil disimpan.');
 }
 
@@ -693,7 +697,6 @@ public function storePemeriksaan(
         'tinggi_badan' => ['required', 'numeric', 'min:1', 'max:200'],
         'lingkar_kepala' => ['nullable', 'numeric', 'min:1', 'max:100'],
         'lila' => ['nullable', 'numeric', 'min:1', 'max:100'],
-        'jadwal_vitamin' => ['nullable', 'string', 'max:255'],
         'catatan' => ['nullable', 'string', 'max:5000'],
     ]);
 
@@ -718,20 +721,15 @@ public function storePemeriksaan(
         ]);
     }
 
-    $calculator = new StuntingCalculator();
-
-    $hasil = $calculator->hitung(
-        $anak->jenis_kelamin,
-        $anak->tgl_lahir,
-        $data['tgl_pemeriksaan'],
-        (float) $data['tinggi_badan']
-    );
+    $hasil = $this->hitungStunting($anak, $data);
 
     $user = $request->user()->loadMissing('kader');
 
     if (! $user->kader) {
         abort(403, 'Profil Kader tidak ditemukan.');
     }
+
+    $risikoSebelumnya = $pemeriksaan->tingkat_risiko;
 
     DB::transaction(function () use (
         $pemeriksaan,
@@ -745,8 +743,6 @@ public function storePemeriksaan(
             'tinggi_badan' => $data['tinggi_badan'],
             'lingkar_kepala' => $data['lingkar_kepala'] ?? null,
             'lila' => $data['lila'] ?? null,
-
-            'jadwal_vitamin' => $data['jadwal_vitamin'] ?? null,
             'catatan' => $data['catatan'] ?? null,
 
             'umur_bulan' => $hasil['umur_bulan'],
@@ -761,8 +757,13 @@ public function storePemeriksaan(
         ]);
     });
 
+    if ($risikoSebelumnya !== 'tinggi' && $hasil['tingkat_risiko'] === 'tinggi') {
+        app(NotifikasiRisikoService::class)
+            ->kirimRisikoAnak($anak, $hasil, $pemeriksaan->id);
+    }
+
     return redirect()
-        ->route('kader.data-posyandu.show', $kegiatan->id)
+        ->route('kader.data-posyandu.index', ['kegiatan' => $kegiatan->id])
         ->with('success', 'Pemeriksaan anak berhasil diperbarui.');
 }
 
@@ -962,6 +963,15 @@ public function storePemeriksaan(
         if (! in_array($base, ['kader', 'bidan'], true)) {
             abort(403);
         }
+
+        // Modul 3 R3.10: Kader hanya mengedit data yang ia input sendiri.
+        if ($base === 'kader') {
+            abort_unless(
+                (int) $pemeriksaan->kader_id === (int) $request->user()->kader?->id,
+                403,
+                'Data ini diinput oleh Kader lain.'
+            );
+        }
     }
 
    
@@ -1041,6 +1051,36 @@ private function kegiatanTerjadwalUntukAnak(
         ->exists();
 }
 
+
+    /**
+     * Z-score TB/U ditambah aturan Modul 3: TB tidak bertambah = Sedang.
+     */
+    private function hitungStunting(Anak $anak, array $data): array
+    {
+        $hasil = (new StuntingCalculator())->hitung(
+            $anak->jenis_kelamin,
+            $anak->tgl_lahir,
+            $data['tgl_pemeriksaan'],
+            (float) $data['tinggi_badan']
+        );
+
+        $sebelumnya = PemeriksaanPosyandu::query()
+            ->where('anak_id', $anak->id)
+            ->whereDate('tgl_pemeriksaan', '<', $data['tgl_pemeriksaan'])
+            ->orderByDesc('tgl_pemeriksaan')
+            ->orderByDesc('id')
+            ->first();
+
+        if (
+            $hasil['tingkat_risiko'] === 'rendah'
+            && $sebelumnya
+            && (float) $data['tinggi_badan'] <= (float) $sebelumnya->tinggi_badan
+        ) {
+            $hasil['tingkat_risiko'] = 'sedang';
+        }
+
+        return $hasil;
+    }
 
     private function base(Request $request): string
     {

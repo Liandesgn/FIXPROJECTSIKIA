@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Pendataan Anak')
@@ -34,10 +33,10 @@
 
     // Pilihan status
     $opsiStatus = [
-        'Normal'           => 'Normal',
-        'Normal (Waspada)' => 'Normal (Waspada)',
-        'Pendek'           => 'Pendek (Stunting)',
-        'Sangat Pendek'    => 'Sangat Pendek (Stunting Berat)',
+        'normal'        => 'Normal',
+        'waspada'       => 'Normal (Waspada)',
+        'pendek'        => 'Pendek (Stunting)',
+        'sangat_pendek' => 'Sangat Pendek (Stunting Berat)',
     ];
 
     // Samakan penulisan status dari server
@@ -75,8 +74,16 @@
         </p>
     </div>
 
-    {{-- Informasi kegiatan Posyandu hari ini (khusus Kader) --}}
-@if ($routePrefix === 'kader')
+    @foreach (['success' => 'border-green-200 bg-green-50 text-green-800', 'warning' => 'border-amber-200 bg-amber-50 text-amber-800'] as $tipe => $warnaPesan)
+        @if (session($tipe))
+            <div class="rounded-xl border px-4 py-3 text-sm font-medium {{ $warnaPesan }}">
+                {{ session($tipe) }}
+            </div>
+        @endif
+    @endforeach
+
+    {{-- Informasi kegiatan Posyandu hari ini --}}
+@if (in_array($routePrefix, ['bidan', 'kader'], true))
     <div class="rounded-2xl border border-[#F1D5E0] bg-white px-5 py-4 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
         @if ($jadwalPosyanduTerpilih)
             @php
@@ -291,6 +298,10 @@
 
                             $kunci = $kunciStatus($anak->status_stunting);
 
+                            if ($kunci === 'normal' && $anak->tingkat_risiko === 'sedang') {
+                                $kunci = 'waspada';
+                            }
+
                             [$labelStatus, $warnaStatus] = $infoStatus[$kunci]
                                 ?? [
                                     ($anak->status_stunting ?: 'Sudah Diperiksa'),
@@ -344,29 +355,53 @@
                             <td class="whitespace-nowrap px-3 py-3.5 sm:px-4">
                                 <div class="flex items-center justify-center gap-2">
 
-                                 @if (in_array($routePrefix, ['bidan', 'kader'], true))
-                                        @if ($selectedKegiatanId)
-                                            @if ($anak->pemeriksaan_id)
-                                                <a href="{{ route($routePrefix . '.data-posyandu.pemeriksaan.edit', [
-                                                    'kegiatan' => $selectedKegiatanId,
-                                                    'anak' => $anak->anak_id,
-                                                    'pemeriksaan' => $anak->pemeriksaan_id,
-                                                ]) }}"
-                                                class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
-                                                    Edit
-                                                </a>
-                                            @else
-                                                <a href="{{ route($routePrefix . '.data-posyandu.pemeriksaan.create', [
-                                                    'kegiatan' => $selectedKegiatanId,
-                                                    'anak' => $anak->anak_id,
-                                                ]) }}"
-                                                class="{{ $btnAksi }} bg-[#C9517E] text-white hover:bg-[#B7436D]">
-                                                    Input
-                                                </a>
-                                            @endif
+                                    @if (in_array($routePrefix, ['bidan', 'kader'], true))
+                                        @php
+                                            $aksi = null;
+                                            $keterangan = null;
+
+                                            if (! $selectedKegiatanId) {
+                                                $keterangan = 'Tidak Ada Kegiatan';
+                                            } elseif ($routePrefix === 'kader') {
+                                                if (! $anak->pemeriksaan_id) {
+                                                    $aksi = 'Input';
+                                                } elseif ((int) $anak->kader_id === (int) auth()->user()->kader?->id) {
+                                                    $aksi = 'Edit';
+                                                } else {
+                                                    $keterangan = 'Sudah Diinput';
+                                                }
+                                            } else {
+                                                if (! $anak->pemeriksaan_id) {
+                                                    $keterangan = 'Menunggu Kader';
+                                                } else {
+                                                    $aksi = $anak->bidan_id ? 'Edit' : 'Input';
+                                                }
+                                            }
+
+                                            $url = null;
+
+                                            if ($aksi) {
+                                                $url = $anak->pemeriksaan_id
+                                                    ? route($routePrefix . '.data-posyandu.pemeriksaan.edit', [
+                                                        'kegiatan' => $selectedKegiatanId,
+                                                        'anak' => $anak->anak_id,
+                                                        'pemeriksaan' => $anak->pemeriksaan_id,
+                                                    ])
+                                                    : route($routePrefix . '.data-posyandu.pemeriksaan.create', [
+                                                        'kegiatan' => $selectedKegiatanId,
+                                                        'anak' => $anak->anak_id,
+                                                    ]);
+                                            }
+                                        @endphp
+
+                                        @if ($aksi)
+                                            <a href="{{ $url }}"
+                                               class="{{ $btnAksi }} {{ $aksi === 'Edit' ? 'bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]' : 'bg-[#C9517E] text-white hover:bg-[#B7436D]' }}">
+                                                {{ $aksi }}
+                                            </a>
                                         @else
                                             <span class="{{ $btnAksi }} cursor-not-allowed bg-slate-100 text-slate-400">
-                                                Pilih Kegiatan
+                                                {{ $keterangan }}
                                             </span>
                                         @endif
                                     @endif

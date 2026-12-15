@@ -23,43 +23,46 @@ use Illuminate\View\View;
 
 class WilayahKerjaController extends Controller
 {
-    public function index(Request $request): View
-    {
-        $wilayahs = WilayahKerja::query()
-            ->with([
-                'masterKecamatan',
-                'puskesmas',
-                'kelurahanDesa',
-                'rw',
-            ])
-            ->withCount('admins')
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $search = '%' . $request->search . '%';
+   
 
-                $query->where(function ($q) use ($search) {
-                    $q->where('nama_wilayah', 'like', $search)
-                        ->orWhereHas('kelurahanDesa', function ($desa) use ($search) {
-                            $desa->where('nama_kelurahan_desa', 'like', $search);
-                        })
-                        ->orWhereHas('masterKecamatan', function ($kecamatan) use ($search) {
-                            $kecamatan->where('nama_kecamatan', 'like', $search);
-                        });
-                });
-            })
-            ->when($request->filled('puskesmas_id'), function ($query) use ($request) {
-                $query->where('puskesmas_id', $request->puskesmas_id);
-            })
-            ->orderByDesc('id')
-            ->get();
+// Menampilkan Puskesmas yang sudah memiliki Wilayah Kerja.
+public function index(Request $request): View
+{
+    $wilayahs = Puskesmas::with([
+        'kecamatan',
+        'wilayahKerja.rw.rt',
+    ])
+        ->whereHas('wilayahKerja')
+        ->when($request->filled('search'), function ($query) use ($request) {
+            $search = '%' . $request->search . '%';
 
-        $puskesmasList = Puskesmas::orderBy('nama_puskesmas')->get();
+            $query->where(function ($q) use ($search) {
+                $q->where('nama_puskesmas', 'like', $search)
+                    ->orWhereHas('kecamatan', function ($kecamatan) use ($search) {
+                        $kecamatan->where('nama_kecamatan', 'like', $search);
+                    });
+            });
+        })
+        ->when($request->filled('puskesmas_id'), function ($query) use ($request) {
+            $query->where('id', $request->puskesmas_id);
+        })
+        ->orderBy('nama_puskesmas')
+        ->paginate(10)
+        ->withQueryString();
 
-        return view('superadmin.wilayah.index', compact(
-            'wilayahs',
-            'puskesmasList'
-        ));
-    }
+    $puskesmasList = Puskesmas::whereHas('wilayahKerja')
+        ->orderBy('nama_puskesmas')
+        ->get();
 
+    return view('superadmin.wilayah.index', compact(
+        'wilayahs',
+        'puskesmasList'
+    ));
+}
+
+
+
+    // Form tambah wilayah.
     public function create(): View
     {
         $kecamatans = Kecamatan::orderBy('nama_kecamatan')->get();
@@ -141,6 +144,7 @@ class WilayahKerjaController extends Controller
         ];
     }
 
+    // Simpan wilayah baru. Proses lama tetap dipertahankan.
     public function store(WilayahKerjaRequest $request): RedirectResponse
     {
         $data = $request->validated();
@@ -174,148 +178,175 @@ class WilayahKerjaController extends Controller
             ->with('success', 'Data wilayah berhasil ditambahkan.');
     }
 
-    public function edit(WilayahKerja $wilayah): View
-    {
-        $kecamatans = Kecamatan::orderBy('nama_kecamatan')->get();
+   // Detail Puskesmas hanya menampilkan wilayah yang sudah terdaftar.
+public function show(Puskesmas $puskesmas): View
+{
+    $puskesmas->load('kecamatan');
 
-        $wilayahs = WilayahKerja::with(['kelurahanDesa', 'rw'])
-            ->where('puskesmas_id', $wilayah->puskesmas_id)
-            ->orderBy('kelurahan_desa_id')
-            ->orderBy('rw_id')
+    $daftarWilayah = WilayahKerja::with([
+        'kelurahanDesa',
+        'rw.rt',
+    ])
+        ->where('puskesmas_id', $puskesmas->id)
+        ->get()
+        ->groupBy('kelurahan_desa_id');
+
+    return view('superadmin.wilayah.show', compact(
+        'puskesmas',
+        'daftarWilayah'
+    ));
+}
+
+   // Form edit wilayah kerja Puskesmas.
+public function edit(Puskesmas $puskesmas): View
+{
+    $puskesmas->load('kecamatan');
+
+    $wilayahTerdaftar = WilayahKerja::with([
+        'kelurahanDesa',
+        'rw.rt',
+    ])
+        ->where('puskesmas_id', $puskesmas->id)
+        ->get()
+        ->map(function ($wilayah) {
+            return [
+                'kelurahan_desa_id' => $wilayah->kelurahan_desa_id,
+                'jenis' => $wilayah->kelurahanDesa->jenis,
+                'nama_kelurahan_desa' => $wilayah->kelurahanDesa->nama_kelurahan_desa,
+                'rw_id' => $wilayah->rw_id,
+            ];
+        })
+        ->values();
+
+    return view('superadmin.wilayah.edit', compact(
+        'puskesmas',
+        'wilayahTerdaftar'
+    ));
+}
+
+   // Perbarui daftar wilayah kerja Puskesmas.
+public function update(
+    WilayahKerjaRequest $request,
+    Puskesmas $puskesmas
+): RedirectResponse {
+    $data = $request->validated();
+
+    // Puskesmas dan Kecamatan tidak boleh diganti.
+    if (
+        (int) $data['puskesmas_id'] !== (int) $puskesmas->id ||
+        (int) $data['kecamatan_id'] !== (int) $puskesmas->kecamatan_id
+    ) {
+        throw ValidationException::withMessages([
+            'puskesmas_id' => 'Puskesmas dan Kecamatan tidak boleh diubah.',
+        ]);
+    }
+
+    $daftarRw = $this->ambilDaftarRw($data);
+
+    $this->validasiRwBerulang($daftarRw);
+
+    DB::transaction(function () use ($data, $daftarRw, $puskesmas) {
+
+        $wilayahLama = WilayahKerja::where('puskesmas_id', $puskesmas->id)
+            ->lockForUpdate()
             ->get();
 
-        $desaTerpilih = $wilayahs
-            ->groupBy('kelurahan_desa_id')
-            ->map(function ($items) {
-                return [
-                    'kelurahan_desa_id' => $items->first()->kelurahan_desa_id,
-                    'rw_ids' => $items->pluck('rw_id')->values()->all(),
-                ];
-            })
-            ->values();
+        $rwLama = $wilayahLama->keyBy('rw_id');
 
-        return view('superadmin.wilayah.edit', compact(
-            'wilayah',
-            'wilayahs',
-            'desaTerpilih',
-            'kecamatans'
-        ));
-    }
+        $rwDipilih = collect($daftarRw)->pluck('rw_id')->map(fn ($id) => (int) $id);
 
-    public function update(
-        WilayahKerjaRequest $request,
-        WilayahKerja $wilayah
-    ): RedirectResponse {
-        $data = $request->validated();
-
-        if ((int) $data['puskesmas_id'] !== (int) $wilayah->puskesmas_id) {
-            throw ValidationException::withMessages([
-                'puskesmas_id' => 'Puskesmas pada data yang sudah dibuat tidak dapat diganti melalui Edit wilayah.',
-            ]);
-        }
-
-        $daftarRw = $this->ambilDaftarRw($data);
-        $this->validasiRwBerulang($daftarRw);
-
-        $semuaRw = collect($daftarRw)->pluck('rw_id');
-
-        DB::transaction(function () use (
-            $wilayah,
-            $data,
-            $daftarRw,
-            $semuaRw
-        ) {
-            $wilayahLama = WilayahKerja::where(
-                'puskesmas_id',
-                $wilayah->puskesmas_id
-            )
-                ->lockForUpdate()
-                ->get();
-
-            $idWilayahLama = $wilayahLama->pluck('id');
-
-            $rwMilikWilayahLain = WilayahKerja::whereIn('rw_id', $semuaRw)
-                ->whereNotIn('id', $idWilayahLama)
-                ->exists();
-
-            if ($rwMilikWilayahLain) {
-                throw ValidationException::withMessages([
-                    'desa' => 'Salah satu RW sudah terdaftar pada wilayah kerja lain.',
-                ]);
-            }
-
-            $rwTerpilih = $semuaRw->all();
-
-            // Cegah penghapusan wilayah yang masih digunakan.
-            foreach ($wilayahLama as $dataLama) {
-                if (
-                    !in_array($dataLama->rw_id, $rwTerpilih)
-                    && $this->wilayahMasihDigunakan($dataLama)
-                ) {
-                    throw ValidationException::withMessages([
-                        'desa' => 'Ada RW yang masih digunakan oleh pengguna atau kegiatan. RW tersebut tidak dapat dihapus dari pilihan.',
-                    ]);
-                }
-            }
-
-            // Perbarui RW yang sudah ada dan tambahkan RW baru.
-            foreach ($daftarRw as $item) {
-                $dataWilayah = $this->buatDataWilayah($item, $data);
-
-                $dataLama = $wilayahLama->firstWhere(
-                    'rw_id',
-                    $item['rw_id']
-                );
-
-                if ($dataLama) {
-                    $dataLama->update($dataWilayah);
-                } else {
-                    WilayahKerja::create($dataWilayah);
-                }
-            }
-
-            // Hapus hanya RW lama yang tidak lagi dipilih dan tidak digunakan.
-            foreach ($wilayahLama as $dataLama) {
-                if (!in_array($dataLama->rw_id, $rwTerpilih)) {
-                    $dataLama->delete();
-                }
-            }
+        // Cari RW lama yang dilepas dari pilihan.
+        $rwDihapus = $wilayahLama->filter(function ($wilayah) use ($rwDipilih) {
+            return !$rwDipilih->contains((int) $wilayah->rw_id);
         });
 
-        return redirect()
-            ->route('superadmin.wilayah-kerja.index')
-            ->with('success', 'Data wilayah berhasil diperbarui.');
-    }
+        // RW yang masih digunakan tidak boleh dihapus.
+        foreach ($rwDihapus as $wilayah) {
+            if ($this->wilayahMasihDigunakan($wilayah)) {
+                throw ValidationException::withMessages([
+                    'desa' => 'RW ' . $wilayah->rw->nomor_rw .
+                        ' masih digunakan oleh data lain sehingga tidak dapat dihapus.',
+                ]);
+            }
+        }
 
-    public function destroy(WilayahKerja $wilayah): RedirectResponse
+        // Periksa apakah RW baru sudah terdaftar di Puskesmas lain.
+        $rwBaru = $rwDipilih->diff($wilayahLama->pluck('rw_id')->map(fn ($id) => (int) $id));
+
+        if ($rwBaru->isNotEmpty()) {
+            $sudahTerdaftar = WilayahKerja::whereIn('rw_id', $rwBaru)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($sudahTerdaftar) {
+                throw ValidationException::withMessages([
+                    'desa' => 'Salah satu RW sudah terdaftar sebagai wilayah kerja.',
+                ]);
+            }
+        }
+
+        // Hapus RW lama yang sudah tidak dipilih.
+        foreach ($rwDihapus as $wilayah) {
+            $wilayah->delete();
+        }
+
+        // Simpan RW yang dipilih.
+        foreach ($daftarRw as $item) {
+            $dataWilayah = $this->buatDataWilayah($item, $data);
+
+            $rwId = (int) $item['rw_id'];
+
+            if ($rwLama->has($rwId)) {
+                // RW lama diperbarui, bukan dibuat ulang.
+                $rwLama[$rwId]->update($dataWilayah);
+            } else {
+                // RW baru ditambahkan.
+                WilayahKerja::create($dataWilayah);
+            }
+        }
+    });
+
+    return redirect()
+        ->route('superadmin.wilayah-kerja.index')
+        ->with('success', 'Wilayah kerja berhasil diperbarui.');
+}
+
+    // Hapus Puskesmas hanya jika belum memiliki data terkait.
+    public function destroy(Puskesmas $puskesmas): RedirectResponse
     {
-        if ($this->wilayahMasihDigunakan($wilayah)) {
+        $masihDigunakan = $puskesmas->admin()->exists()
+            || $puskesmas->kelurahanDesa()->exists()
+            || $puskesmas->wilayahKerja()->exists();
+
+        if ($masihDigunakan) {
             return back()->with(
                 'error',
-                'Data wilayah tidak dapat dihapus karena masih digunakan oleh data pengguna, kegiatan Posyandu, atau jadwal pemeriksaan.'
+                'Puskesmas tidak dapat dihapus karena masih memiliki data Admin, Desa/Kelurahan, atau Wilayah Kerja.'
             );
         }
 
-        $wilayah->delete();
+        $puskesmas->delete();
 
         return redirect()
             ->route('superadmin.wilayah-kerja.index')
-            ->with('success', 'Data wilayah berhasil dihapus.');
+            ->with('success', 'Data Puskesmas berhasil dihapus.');
     }
 
-    public function getPuskesmas(Request $request): JsonResponse
-    {
-        $request->validate([
-            'kecamatan_id' => ['required', 'exists:kecamatan,id'],
-        ]);
+  // Mengambil Puskesmas berdasarkan Kecamatan.
+public function getPuskesmas(Request $request): JsonResponse
+{
+    $request->validate([
+        'kecamatan_id' => ['required', 'exists:kecamatan,id'],
+    ]);
 
-        return response()->json(
-            Puskesmas::where('kecamatan_id', $request->kecamatan_id)
-                ->orderBy('nama_puskesmas')
-                ->get(['id', 'nama_puskesmas'])
-        );
-    }
+    return response()->json(
+        Puskesmas::where('kecamatan_id', $request->kecamatan_id)
+            ->orderBy('nama_puskesmas')
+            ->get(['id', 'nama_puskesmas'])
+    );
+}
 
+    // Dropdown Desa/Kelurahan.
     public function getKelurahanDesa(Request $request): JsonResponse
     {
         $request->validate([
@@ -329,6 +360,7 @@ class WilayahKerjaController extends Controller
         );
     }
 
+    // Dropdown RW.
     public function getRw(Request $request): JsonResponse
     {
         $request->validate([
@@ -342,6 +374,7 @@ class WilayahKerjaController extends Controller
         );
     }
 
+    // Dropdown RT.
     public function getRt(Request $request): JsonResponse
     {
         $request->validate([

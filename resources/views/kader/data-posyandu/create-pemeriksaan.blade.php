@@ -68,6 +68,9 @@
                 <span class="mx-1.5 text-slate-400">-</span>
                 <span class="font-semibold text-slate-600">Ibu:</span>
                 <span class="ml-1 font-bold text-[#542D3D]">{{ $namaIbu }}</span>
+                <span class="mx-3 text-[#E99AB7]">|</span>
+                <span class="font-semibold text-slate-600">Jenis Kegiatan :</span>
+                <span class="ml-1 font-bold uppercase text-[#542D3D]">{{ $kegiatan?->jenis_kegiatan ?? '-' }}</span>
             </div>
 
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -164,16 +167,17 @@
                 </div>
             </div>
 
-            {{-- Imunisasi dan vitamin: hanya Bidan --}}
-            @if ($untukBidan && isset($jadwalImunisasi, $jadwalVitamin))
-                <div class="border-t border-[#F1D5E0] pt-5">
-                    @include('bidan.pemeriksaan-anak.partials.imunisasi')
+            {{-- Vaksin dan vitamin: diisi Bidan --}}
+            <div class="grid grid-cols-1 gap-5 border-t border-[#F1D5E0] pt-5 sm:grid-cols-2">
+                <div>
+                    <span class="{{ $labelClass }}">Vaksin</span>
+                    <input type="text" disabled value="Belum diisi" class="{{ $lockedClass }}">
                 </div>
-
-                <div class="border-t border-[#F1D5E0] pt-5">
-                    @include('bidan.pemeriksaan-anak.partials.vitamin')
+                <div>
+                    <span class="{{ $labelClass }}">Vitamin</span>
+                    <input type="text" disabled value="Belum diisi" class="{{ $lockedClass }}">
                 </div>
-            @endif
+            </div>
 
             {{-- Tombol --}}
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">

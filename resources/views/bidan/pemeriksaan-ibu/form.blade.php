@@ -57,6 +57,9 @@
             <div class="border-b border-[#F1D5E0] pb-4 text-sm">
                 <span class="font-semibold text-slate-600">Nama :</span>
                 <span class="ml-1 font-bold text-[#542D3D]">{{ $ibu->user?->name ?? '-' }}</span>
+                <span class="mx-3 text-[#E99AB7]">|</span>
+                <span class="font-semibold text-slate-600">Jenis Kegiatan :</span>
+                <span class="ml-1 font-bold uppercase text-[#542D3D]">{{ $jenisKegiatan ?? '-' }}</span>
             </div>
 
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
@@ -154,8 +157,8 @@
                 <span>Gejala berat: sakit kepala hebat / pandangan kabur / nyeri ulu hati</span>
             </label>
 
-            {{-- Keluhan dan kondisi kehamilan --}}
-            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            {{-- Keluhan --}}
+            <div>
 
                 <div>
                     <label for="keluhan" class="{{ $labelClass }}">Keluhan</label>
@@ -165,13 +168,6 @@
                     @error('keluhan') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
                 </div>
 
-                <div>
-                    <label for="kondisi_kehamilan" class="{{ $labelClass }}">Kondisi Kehamilan</label>
-                    <textarea id="kondisi_kehamilan" name="kondisi_kehamilan" rows="2"
-                              placeholder="Catatan kondisi"
-                              class="{{ $field('kondisi_kehamilan') }}">{{ old('kondisi_kehamilan', $pemeriksaan?->kondisi_kehamilan) }}</textarea>
-                    @error('kondisi_kehamilan') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
-                </div>
 
             </div>
 

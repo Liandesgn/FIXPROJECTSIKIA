@@ -1,43 +1,38 @@
-
 @extends('layouts.app')
 
 @section('title', 'Edit Wilayah Kerja')
 
 @section('content')
+@php
+    $terkunci = true;
+    $listKecamatan = [];
+    $kecamatanId = $puskesmas->kecamatan_id;
+    $puskesmasId = $puskesmas->id;
+    $desaAwal = old('desa', collect($wilayahTerdaftar)->groupBy('kelurahan_desa_id')
+        ->map(fn ($baris, $id) => ['kelurahan_desa_id' => $id, 'rw_ids' => $baris->pluck('rw_id')->filter()->values()])
+        ->values());
+    $teksWilayah = ($puskesmas->kecamatan?->nama_kecamatan ?? '-') . ' - ' . $puskesmas->nama_puskesmas;
+    $pemicu = 'flex w-full items-center justify-between gap-3 rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-left text-sm font-medium text-[#542D3D] outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40 disabled:cursor-not-allowed disabled:bg-slate-100';
+@endphp
 <div class="mx-auto w-full max-w-3xl space-y-5">
-
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
-            Kelola Wilayah
-        </h1>
-        <p class="mt-1 text-sm font-medium text-slate-700">
-            Kelola Wilayah / Edit
-        </p>
+        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Kelola Wilayah</h1>
+        <p class="mt-1 text-sm font-medium text-slate-700">Kelola Wilayah / Edit</p>
     </div>
 
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
-
-        <div class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-6 py-4">
-            <h2 class="text-lg font-bold text-[#542D3D]">
-                Edit Wilayah Kerja
-            </h2>
-            <p class="mt-0.5 text-sm text-slate-600">
-                Ubah daftar Desa/Kelurahan dan RW pada Puskesmas ini.
-            </p>
+        <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-6 py-4">
+            <h2 class="text-lg font-bold text-[#542D3D]">Edit Wilayah Kerja</h2>
+            <p class="mt-0.5 text-sm text-slate-600">Pilih Puskesmas, lalu Desa/Kelurahan beserta RW-nya.</p>
         </div>
 
-        <form action="{{ route('superadmin.wilayah-kerja.update', $wilayah) }}"
-              method="POST"
-              id="form-wilayah"
-              class="space-y-5 p-4 sm:p-6">
-
+        <form id="formWilayah" action="{{ route('superadmin.wilayah-kerja.update', $puskesmas) }}" method="POST" class="space-y-5 p-4 sm:p-6">
             @csrf
             @method('PUT')
 
             @if ($errors->any())
-                <div class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                    <p class="font-bold">Periksa kembali data wilayah:</p>
-                    <ul class="mt-1 list-inside list-disc">
+                <div class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+                    <ul class="list-inside list-disc">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
                         @endforeach
@@ -45,309 +40,241 @@
                 </div>
             @endif
 
-            <div>
-                <label class="mb-2 block text-sm font-semibold text-[#542D3D]">
-                    Kecamatan
-                </label>
-
-                <select name="kecamatan_id"
-                        id="kecamatan_id"
-                        required
-                        class="w-full rounded-xl border border-[#E9C5D4] px-4 py-3 text-sm focus:border-[#C9517E] focus:outline-none">
-
-                    @foreach ($kecamatans as $kecamatan)
-                        <option value="{{ $kecamatan->id }}"
-                            @selected(
-                                old('kecamatan_id', $wilayah->kecamatan_id) == $kecamatan->id
-                            )>
-                            {{ $kecamatan->nama_kecamatan }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div>
-                <label class="mb-2 block text-sm font-semibold text-[#542D3D]">
-                    Puskesmas
-                </label>
-
-                <select name="puskesmas_id"
-                        id="puskesmas_id"
-                        required
-                        disabled
-                        class="w-full rounded-xl border border-[#E9C5D4] bg-slate-100 px-4 py-3 text-sm">
-
-                    <option value="{{ $wilayah->puskesmas_id }}">
-                        {{ $wilayah->puskesmas?->nama_puskesmas ?? 'Puskesmas' }}
-                    </option>
-                </select>
-
-                <input type="hidden"
-                       name="puskesmas_id"
-                       value="{{ $wilayah->puskesmas_id }}">
-            </div>
-
-            <div class="border-t border-[#F1D5E0] pt-5">
-
-                <div class="mb-4">
-                    <h3 class="font-bold text-[#542D3D]">
-                        Desa/Kelurahan dan RW
-                    </h3>
-                    <p class="text-xs text-slate-500">
-                        Data awal dari Puskesmas ini sudah dimuat. Kamu bisa menambah atau menghapus pilihan.
-                    </p>
+            @foreach (['wilayah' => 'Kecamatan dan Puskesmas', 'desa' => 'Desa/Kelurahan dan RW'] as $id => $label)
+                <div data-dd="{{ $id }}">
+                    <span class="mb-1.5 block text-sm font-semibold text-[#542D3D]">{{ $label }} <span class="text-[#C9517E]">*</span></span>
+                    <button type="button" data-pemicu class="{{ $pemicu }}" aria-expanded="false">
+                        <span data-teks class="min-w-0 flex-1 truncate">Pilih</span>
+                        <svg class="h-4 w-4 shrink-0 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div data-panel class="mt-2 hidden overflow-hidden rounded-xl border border-[#E99AB7] bg-white shadow-md">
+                        <div class="flex items-center gap-2 border-b border-[#F1D5E0] bg-[#FCE7F0] px-3 py-2">
+                            <button type="button" data-kembali class="hidden shrink-0 rounded-lg border border-[#E99AB7] bg-white px-2.5 py-1 text-xs font-bold text-[#C9517E] hover:bg-[#FFF7FA]">‹ Kembali</button>
+                            <p data-judul class="truncate text-sm font-bold text-[#542D3D]"></p>
+                        </div>
+                        <ul data-daftar class="max-h-72 space-y-1 overflow-y-auto p-1.5"></ul>
+                    </div>
                 </div>
+            @endforeach
 
-                <div id="daftar-desa" class="space-y-4"></div>
-
-                <button type="button"
-                        id="tambah-desa"
-                        class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#E99AB7] bg-[#FFF7FA] px-4 py-3 text-sm font-bold text-[#C9517E] transition hover:bg-[#FCE7F0]">
-                    <span class="text-lg">+</span>
-                    Tambah Desa/Kelurahan
-                </button>
-
-            </div>
+            <div id="ringkasan" class="flex flex-wrap gap-2"></div>
+            <div id="inputDinamis"></div>
+            <input type="hidden" name="kecamatan_id" id="inputKecamatan" value="{{ $kecamatanId }}">
+            <input type="hidden" name="puskesmas_id" id="inputPuskesmas" value="{{ $puskesmasId }}">
 
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
-
-                <a href="{{ route('superadmin.wilayah-kerja.index') }}"
-                   class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">
-                    Kembali
-                </a>
-
-                <button type="submit"
-                        class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] sm:w-auto">
-                    Simpan Perubahan
-                </button>
-
+                <a href="{{ route('superadmin.wilayah-kerja.index') }}" class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">Batal</a>
+                <button type="submit" class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-8 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">Simpan</button>
             </div>
-
         </form>
     </div>
 </div>
 
-<template id="template-desa">
-    <div class="desa-card rounded-xl border border-[#F1D5E0] bg-[#FFF9FB] p-4">
-
-        <div class="mb-3 flex items-center justify-between gap-3">
-            <h4 class="font-bold text-[#542D3D]" data-judul-desa>
-                Desa/Kelurahan
-            </h4>
-
-            <button type="button"
-                    data-hapus-desa
-                    class="rounded-lg px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">
-                Hapus
-            </button>
-        </div>
-
-        <div>
-            <label class="mb-2 block text-sm font-semibold text-[#542D3D]">
-                Pilih Desa/Kelurahan
-            </label>
-
-            <select data-desa
-                    required
-                    class="w-full rounded-xl border border-[#E9C5D4] bg-white px-4 py-3 text-sm focus:border-[#C9517E] focus:outline-none">
-                <option value="">Pilih Desa/Kelurahan</option>
-            </select>
-        </div>
-
-        <div class="mt-4">
-            <label class="mb-2 block text-sm font-semibold text-[#542D3D]">
-                Pilih RW
-            </label>
-
-            <select data-rw
-                    multiple
-                    required
-                    disabled
-                    class="min-h-28 w-full rounded-xl border border-[#E9C5D4] bg-white px-4 py-3 text-sm focus:border-[#C9517E] focus:outline-none">
-            </select>
-
-            <p class="mt-1 text-xs text-slate-500">
-                Pilih beberapa RW dengan menekan Ctrl (Windows) atau Command (Mac).
-            </p>
-        </div>
-    </div>
-</template>
-
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const url = {
+        puskesmas: @json(route('superadmin.wilayah-kerja.dropdown.puskesmas')),
+        desa: @json(route('superadmin.wilayah-kerja.dropdown.kelurahan-desa')),
+        rw: @json(route('superadmin.wilayah-kerja.dropdown.rw')),
+        rt: @json(route('superadmin.wilayah-kerja.dropdown.rt'))
+    };
+    const terkunci = @json($terkunci);
+    const kecamatans = @json($listKecamatan);
+    const inKec = document.getElementById('inputKecamatan');
+    const inPus = document.getElementById('inputPuskesmas');
+    const pilihan = {}; // { idDesa: { nama, rw: Set } }
+    const simpanan = {};
 
-    const kecamatan = document.getElementById('kecamatan_id');
-    const puskesmas = document.getElementById('puskesmas_id');
-    const daftarDesa = document.getElementById('daftar-desa');
-    const tombolTambah = document.getElementById('tambah-desa');
-    const template = document.getElementById('template-desa');
-    const form = document.getElementById('form-wilayah');
-
-    const urlDesa = @json(route('superadmin.wilayah-kerja.dropdown.kelurahan-desa'));
-    const urlRw = @json(route('superadmin.wilayah-kerja.dropdown.rw'));
-
-    const dataAwal = @json($desaTerpilih);
-
-    let nomor = 0;
-
-    async function ambilData(url) {
-        const response = await fetch(url, {
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        });
-
-        if (!response.ok) {
-            throw new Error('Gagal mengambil data wilayah.');
-        }
-
-        return await response.json();
-    }
-
-    function buatUrl(url, parameter, nilai) {
-        const hasil = new URL(url, window.location.origin);
-        hasil.searchParams.set(parameter, nilai);
-        return hasil.toString();
-    }
-
-    async function muatDesa(card, pilihan = '') {
-        const desa = card.querySelector('[data-desa]');
-
-        desa.innerHTML = '<option value="">Pilih Desa/Kelurahan</option>';
-
-        const data = await ambilData(
-            buatUrl(urlDesa, 'puskesmas_id', puskesmas.value)
-        );
-
-        data.forEach(item => {
-            const option = document.createElement('option');
-            option.value = item.id;
-            option.textContent = item.nama_kelurahan_desa;
-            option.selected = String(item.id) === String(pilihan);
-            desa.appendChild(option);
-        });
-
-        desa.disabled = false;
-    }
-
-    async function muatRw(card, pilihan = []) {
-        const desa = card.querySelector('[data-desa]');
-        const rw = card.querySelector('[data-rw]');
-
-        rw.innerHTML = '';
-        rw.disabled = true;
-
-        if (!desa.value) return;
-
-        const data = await ambilData(
-            buatUrl(urlRw, 'kelurahan_desa_id', desa.value)
-        );
-
-        data.forEach(item => {
-            const option = document.createElement('option');
-            option.value = item.id;
-            option.textContent = 'RW ' + item.nomor_rw;
-            option.selected = pilihan.map(String).includes(String(item.id));
-            rw.appendChild(option);
-        });
-
-        rw.disabled = false;
-    }
-
-    function perbaruiNomor() {
-        daftarDesa.querySelectorAll('.desa-card').forEach((card, index) => {
-            card.querySelector('[data-judul-desa]').textContent =
-                'Desa/Kelurahan ' + (index + 1);
-        });
-    }
-
-    async function tambahDesa(pilihan = null) {
-        const card = template.content.firstElementChild.cloneNode(true);
-        const index = nomor++;
-
-        card.querySelector('[data-desa]').name =
-            `desa[${index}][kelurahan_desa_id]`;
-
-        card.querySelector('[data-rw]').name =
-            `desa[${index}][rw_ids][]`;
-
-        daftarDesa.appendChild(card);
-
-        try {
-            await muatDesa(
-                card,
-                pilihan?.kelurahan_desa_id ?? ''
-            );
-
-            if (pilihan) {
-                await muatRw(card, pilihan.rw_ids ?? []);
-            }
-        } catch (error) {
-            alert(error.message);
-        }
-
-        perbaruiNomor();
-    }
-
-    tombolTambah.addEventListener('click', function () {
-        tambahDesa();
+    Object.values(@json($desaAwal)).forEach(d => {
+        const p = pilihan[d.kelurahan_desa_id] ??= { nama: '', rw: new Set() };
+        (d.rw_ids ?? []).forEach(id => p.rw.add(Number(id)));
     });
 
-    daftarDesa.addEventListener('change', async function (event) {
-        if (event.target.matches('[data-desa]')) {
-            const card = event.target.closest('.desa-card');
+    async function ambil(jenis, kunci, id) {
+        const alamat = `${url[jenis]}?${new URLSearchParams({ [kunci]: id })}`;
+        if (!simpanan[alamat]) {
+            const res = await fetch(alamat, { headers: { Accept: 'application/json' } });
+            if (!res.ok) throw new Error('Gagal memuat data.');
+            const hasil = await res.json();
+            simpanan[alamat] = Array.isArray(hasil) ? hasil : (hasil.data ?? []);
+        }
+        return simpanan[alamat];
+    }
 
+    function namaDesa(d) {
+        const nama = (d.nama_kelurahan_desa || '').replace(/^(?:(?:desa|kelurahan)\s+)+/i, '').trim();
+        const jenis = (d.jenis || '').toLowerCase() === 'kelurahan' ? 'Kelurahan' : (d.jenis ? 'Desa' : '');
+        return `${jenis} ${nama}`.trim();
+    }
+
+    function buatDropdown(id) {
+        const akar = document.querySelector(`[data-dd="${id}"]`);
+        const q = s => akar.querySelector(`[data-${s}]`);
+        const dd = { akar, pemicu: q('pemicu'), teks: q('teks'), panel: q('panel'), kembali: q('kembali'), judul: q('judul'), daftar: q('daftar'), urut: 0 };
+
+        dd.tutup = () => { dd.panel.classList.add('hidden'); dd.pemicu.setAttribute('aria-expanded', 'false'); };
+        dd.layar = function (judul, mundur) {
+            dd.urut++;
+            dd.judul.textContent = judul;
+            dd.kembali.classList.toggle('hidden', !mundur);
+            dd.kembali.onclick = mundur || null;
+            dd.daftar.innerHTML = '';
+            return dd.urut;
+        };
+        dd.pesan = teks => {
+            const li = document.createElement('li');
+            li.className = 'px-3 py-3 text-sm text-slate-500';
+            li.textContent = teks;
+            dd.daftar.replaceChildren(li);
+        };
+        dd.baris = function (teks, info, aksi) {
+            const li = document.createElement('li');
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[#542D3D] hover:bg-[#FCE7F0]';
+            const kiri = document.createElement('span');
+            kiri.textContent = teks;
+            const kanan = document.createElement('span');
+            kanan.className = 'shrink-0 text-xs font-bold text-[#C9517E]';
+            kanan.textContent = `${info} ›`;
+            b.append(kiri, kanan);
+            b.onclick = aksi;
+            li.appendChild(b);
+            dd.daftar.appendChild(li);
+        };
+        // Muat data; hasil lama diabaikan bila layar sudah berganti
+        dd.muat = async function (judul, mundur, janji, isi) {
+            const no = dd.layar(judul, mundur);
+            dd.pesan('Memuat...');
             try {
-                await muatRw(card);
-            } catch (error) {
-                alert(error.message);
+                const data = await janji();
+                if (no !== dd.urut) return;
+                dd.daftar.innerHTML = '';
+                data.length ? data.forEach(isi) : dd.pesan('Belum ada data.');
+            } catch (e) {
+                if (no === dd.urut) dd.pesan('Gagal memuat. Tutup lalu buka lagi.');
             }
-        }
-    });
+        };
+        document.addEventListener('click', e => { if (!e.composedPath().includes(akar)) dd.tutup(); });
+        return dd;
+    }
 
-    daftarDesa.addEventListener('click', function (event) {
-        const tombol = event.target.closest('[data-hapus-desa]');
+    const wil = buatDropdown('wilayah');
+    const desa = buatDropdown('desa');
 
-        if (!tombol) return;
-
-        tombol.closest('.desa-card').remove();
-        perbaruiNomor();
-    });
-
-    form.addEventListener('submit', function (event) {
-        const cards = daftarDesa.querySelectorAll('.desa-card');
-
-        if (cards.length === 0) {
-            event.preventDefault();
-            alert('Pilih minimal satu Desa/Kelurahan.');
-            return;
-        }
-
-        let tidakLengkap = false;
-
-        cards.forEach(card => {
-            const desa = card.querySelector('[data-desa]');
-            const rw = card.querySelector('[data-rw]');
-
-            if (!desa.value || rw.selectedOptions.length === 0) {
-                tidakLengkap = true;
-            }
+    function buka(dd, isi) {
+        dd.pemicu.addEventListener('click', () => {
+            if (!dd.panel.classList.contains('hidden')) return dd.tutup();
+            dd.panel.classList.remove('hidden');
+            dd.pemicu.setAttribute('aria-expanded', 'true');
+            isi();
         });
+    }
 
-        if (tidakLengkap) {
-            event.preventDefault();
-            alert('Setiap Desa/Kelurahan harus memiliki minimal satu RW.');
+    function layarKecamatan() {
+        wil.layar('Pilih Kecamatan');
+        kecamatans.forEach(k => wil.baris(k.nama, '', () => layarPuskesmas(k)));
+    }
+
+    function layarPuskesmas(k) {
+        wil.muat(`Puskesmas di ${k.nama}`, layarKecamatan, () => ambil('puskesmas', 'kecamatan_id', k.id), p =>
+            wil.baris(p.nama_puskesmas, '', () => {
+                if (inPus.value !== String(p.id)) Object.keys(pilihan).forEach(x => delete pilihan[x]);
+                inKec.value = k.id;
+                inPus.value = p.id;
+                wil.teks.textContent = `${k.nama} - ${p.nama_puskesmas}`;
+                wil.tutup();
+                perbarui();
+            }));
+    }
+
+    function layarDesa() {
+        desa.muat('Pilih Desa/Kelurahan', null, () => ambil('desa', 'puskesmas_id', inPus.value), d => {
+            const n = pilihan[d.id]?.rw.size;
+            desa.baris(namaDesa(d), n ? `${n} RW` : '', () => layarRw(d));
+        });
+    }
+
+    function layarRw(d) {
+        desa.muat(namaDesa(d), layarDesa, () => ambil('rw', 'kelurahan_desa_id', d.id), rw => {
+            const li = document.createElement('li');
+            const label = document.createElement('label');
+            label.className = 'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#542D3D] hover:bg-[#FCE7F0]';
+            const cek = document.createElement('input');
+            cek.type = 'checkbox';
+            cek.className = 'h-4 w-4 accent-[#C9517E]';
+            cek.checked = !!pilihan[d.id]?.rw.has(Number(rw.id));
+            label.append(cek, `RW ${rw.nomor_rw}`);
+            const rt = document.createElement('p');
+            rt.className = 'ml-10 pb-2 text-xs text-slate-600';
+            li.append(label, rt);
+            desa.daftar.appendChild(li);
+
+            async function tampilRt() {
+                if (!cek.checked) return (rt.textContent = '');
+                rt.textContent = 'Memuat RT...';
+                try {
+                    const data = await ambil('rt', 'rw_id', rw.id);
+                    if (cek.checked) rt.textContent = data.length ? data.map(x => `RT ${x.nomor_rt}`).join(', ') : 'Belum ada RT.';
+                } catch (e) { rt.textContent = 'Gagal memuat RT.'; }
+            }
+
+            cek.addEventListener('change', () => {
+                const p = pilihan[d.id] ??= { nama: namaDesa(d), rw: new Set() };
+                cek.checked ? p.rw.add(Number(rw.id)) : p.rw.delete(Number(rw.id));
+                if (!p.rw.size) delete pilihan[d.id];
+                tampilRt();
+                perbarui();
+            });
+            tampilRt();
+        });
+    }
+
+    function perbarui() {
+        const dinamis = document.getElementById('inputDinamis');
+        const ringkasan = document.getElementById('ringkasan');
+        dinamis.innerHTML = '';
+        ringkasan.innerHTML = '';
+        const tambah = (name, value) => dinamis.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
+        const semua = Object.entries(pilihan).filter(([, p]) => p.rw.size);
+
+        semua.forEach(([id, p], i) => {
+            tambah(`desa[${i}][kelurahan_desa_id]`, id);
+            p.rw.forEach(rw => tambah(`desa[${i}][rw_ids][]`, rw));
+            const chip = document.createElement('span');
+            chip.className = 'rounded-full bg-[#FCE7F0] px-3 py-1 text-xs font-bold text-[#542D3D]';
+            chip.textContent = `${p.nama || 'Desa/Kelurahan'}: ${p.rw.size} RW`;
+            ringkasan.appendChild(chip);
+        });
+        desa.pemicu.disabled = !inPus.value;
+        desa.teks.textContent = semua.length ? `${semua.length} Desa/Kelurahan dipilih` : (inPus.value ? 'Pilih Desa/Kelurahan' : 'Pilih Puskesmas terlebih dahulu');
+    }
+
+    buka(wil, layarKecamatan);
+    buka(desa, layarDesa);
+    wil.pemicu.disabled = terkunci;
+    wil.teks.textContent = @json($teksWilayah);
+    perbarui();
+
+    // Lengkapi nama pada ringkasan dan pilihan sebelumnya
+    if (inPus.value) {
+        ambil('desa', 'puskesmas_id', inPus.value).then(data => {
+            data.forEach(d => { if (pilihan[d.id]) pilihan[d.id].nama = namaDesa(d); });
+            perbarui();
+        }).catch(() => {});
+        if (!terkunci) ambil('puskesmas', 'kecamatan_id', inKec.value).then(data => {
+            const p = data.find(x => String(x.id) === inPus.value);
+            const k = kecamatans.find(x => String(x.id) === inKec.value);
+            if (p && k) wil.teks.textContent = `${k.nama} - ${p.nama_puskesmas}`;
+        }).catch(() => {});
+    }
+
+    document.getElementById('formWilayah').addEventListener('submit', e => {
+        if (!inPus.value || !document.querySelector('#inputDinamis input')) {
+            e.preventDefault();
+            alert('Silakan pilih Puskesmas dan minimal satu RW.');
         }
     });
-
-    // Muat seluruh data lama dari Puskesmas.
-    (async function () {
-        for (const item of dataAwal) {
-            await tambahDesa(item);
-        }
-    })();
-
 });
 </script>
 @endsection

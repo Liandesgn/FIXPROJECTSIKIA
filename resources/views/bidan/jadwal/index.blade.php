@@ -95,7 +95,8 @@ $jadwalPosyandu = collect($jadwalPosyandu ?? [])
         <div class="space-y-3 sm:space-y-4">
             <div class="overflow-x-auto rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
             <table class="w-full text-left text-sm max-md:block">
-                <thead class="bg-[#FCE7F0] text-xs font-bold text-[#542D3D] max-md:hidden"><tr><th class="px-4 py-3">Kegiatan</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Lokasi</th><th class="px-4 py-3">Bidan pemeriksa</th><th class="px-4 py-3">Catatan</th><th class="px-4 py-3">Aksi</th></tr></thead>
+                <thead class="bg-[#FCE7F0] text-xs font-bold text-[#542D3D] max-md:hidden">
+                <tr><th class="px-4 py-3">Kegiatan</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Lokasi</th><th class="px-4 py-3">Bidan pemeriksa</th><th class="px-4 py-3">Catatan</th></tr></thead>
                 <tbody class="divide-y divide-[#F1D5E0] max-md:block">
             @foreach ($jadwalPemeriksaan as $jadwal)
                 @php
@@ -127,25 +128,7 @@ $jadwalPosyandu = collect($jadwalPosyandu ?? [])
                             <span class="break-words max-md:text-right">{{ $nilai }}</span>
                         </td>
                     @endforeach
-                    <td class="px-4 py-2 max-md:block md:py-3">
-                    @if ($detail)
-    <div class="">
-
-        @if (\Carbon\Carbon::parse($jadwal->tanggal)->isToday())
-            <a href="{{ route('bidan.pemeriksaan-ibu.index', [
-                'jadwal_pemeriksaan' => $detail->id_jadwal_pemeriksaan
-            ]) }}"
-               class="inline-flex items-center justify-center rounded-lg bg-[#C9517E] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#B7436D]">
-                Pilih Ibu untuk Diperiksa
-            </a>
-        @else
-            <span class="inline-flex items-center rounded-lg bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-500">
-                Jadwal belum dapat digunakan untuk pemeriksaan
-            </span>
-        @endif
-
-    </div>
-@endif
+                 
                     </td>
                 </tr>
             @endforeach

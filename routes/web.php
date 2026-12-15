@@ -219,30 +219,39 @@ Route::patch('notifikasi/baca-semua', [NotifikasiController::class, 'markAllAsRe
             Route::get('wilayah-kerja/dropdown/rt', [WilayahKerjaController::class, 'getRt'])
                 ->name('wilayah-kerja.dropdown.rt');
 
-            // Kelola Wilayah Kerja
-            Route::get('wilayah-kerja', [WilayahKerjaController::class, 'index'])
-                ->middleware('can:wilayah.view')
-                ->name('wilayah-kerja.index');
+          
+// Kelola Wilayah Kerja
+Route::get('wilayah-kerja', [WilayahKerjaController::class, 'index'])
+    ->middleware('can:wilayah.view')
+    ->name('wilayah-kerja.index');
 
-            Route::get('wilayah-kerja/create', [WilayahKerjaController::class, 'create'])
-                ->middleware('can:wilayah.create')
-                ->name('wilayah-kerja.create');
+Route::get('wilayah-kerja/create', [WilayahKerjaController::class, 'create'])
+    ->middleware('can:wilayah.create')
+    ->name('wilayah-kerja.create');
 
-            Route::post('wilayah-kerja', [WilayahKerjaController::class, 'store'])
-                ->middleware('can:wilayah.create')
-                ->name('wilayah-kerja.store');
+Route::post('wilayah-kerja', [WilayahKerjaController::class, 'store'])
+    ->middleware('can:wilayah.create')
+    ->name('wilayah-kerja.store');
 
-            Route::get('wilayah-kerja/{wilayah}/edit', [WilayahKerjaController::class, 'edit'])
-                ->middleware('can:wilayah.update')
-                ->name('wilayah-kerja.edit');
+// Detail Puskesmas
+Route::get('wilayah-kerja/{puskesmas}', [WilayahKerjaController::class, 'show'])
+    ->middleware('can:wilayah.view')
+    ->name('wilayah-kerja.show');
 
-            Route::put('wilayah-kerja/{wilayah}', [WilayahKerjaController::class, 'update'])
-                ->middleware('can:wilayah.update')
-                ->name('wilayah-kerja.update');
+// Edit Puskesmas
+Route::get('wilayah-kerja/{puskesmas}/edit', [WilayahKerjaController::class, 'edit'])
+    ->middleware('can:wilayah.update')
+    ->name('wilayah-kerja.edit');
 
-            Route::delete('wilayah-kerja/{wilayah}', [WilayahKerjaController::class, 'destroy'])
-                ->middleware('can:wilayah.delete')
-                ->name('wilayah-kerja.destroy');
+Route::put('wilayah-kerja/{puskesmas}', [WilayahKerjaController::class, 'update'])
+    ->middleware('can:wilayah.update')
+    ->name('wilayah-kerja.update');
+
+// Hapus Puskesmas
+Route::delete('wilayah-kerja/{puskesmas}', [WilayahKerjaController::class, 'destroy'])
+    ->middleware('can:wilayah.delete')
+    ->name('wilayah-kerja.destroy');
+
         });
 
     /*

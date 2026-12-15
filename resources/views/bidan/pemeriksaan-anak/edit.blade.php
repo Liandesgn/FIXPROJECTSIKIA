@@ -10,7 +10,7 @@
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
 
-    $field = fn (string $nama) => $errors->has($nama) ? $errorFieldClass : $fieldClass;
+    $aksi = $pemeriksaan->bidan_id ? 'Edit' : 'Input';
 @endphp
 
 <div class="mx-auto w-full max-w-4xl space-y-5">
@@ -18,9 +18,9 @@
     {{-- Judul --}}
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
-            Edit Pemeriksaan Posyandu
+            {{ $aksi }} Vaksin dan Vitamin
         </h1>
-        <p class="mt-1 text-sm font-medium text-slate-700">Posyandu / Edit</p>
+        <p class="mt-1 text-sm font-medium text-slate-700">Posyandu / {{ $aksi }}</p>
     </div>
 
     {{-- Pesan validasi --}}
@@ -56,110 +56,29 @@
                 <span class="mx-1.5 text-slate-400">-</span>
                 <span class="font-semibold text-slate-600">Ibu:</span>
                 <span class="ml-1 font-bold text-[#542D3D]">{{ $anak->ibu?->user?->name ?? '-' }}</span>
+                <span class="mx-3 text-[#E99AB7]">|</span>
+                <span class="font-semibold text-slate-600">Jenis Kegiatan :</span>
+                <span class="ml-1 font-bold uppercase text-[#542D3D]">{{ $kegiatan?->jenis_kegiatan ?? '-' }}</span>
             </div>
 
-            {{-- Data pengukuran --}}
-            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {{-- Data pengukuran dari Kader: hanya dapat dilihat --}}
+            <div>
+                <p class="mb-3 text-sm font-medium text-slate-600">Hasil pengukuran oleh Kader (tidak dapat diubah)</p>
 
-                <div>
-                    <label for="tgl_pemeriksaan" class="{{ $labelClass }}">Tanggal Pemeriksaan</label>
-                    <input
-                        type="date"
-                        id="tgl_pemeriksaan"
-                        name="tgl_pemeriksaan"
-                        readonly
-                        value="{{ old('tgl_pemeriksaan', $pemeriksaan->tgl_pemeriksaan?->format('Y-m-d')) }}"
-                        class="{{ $lockedClass }}"
-                    >
-                    @error('tgl_pemeriksaan')
-                        <p class="{{ $errorClass }}">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div>
-                    <label for="berat_badan" class="{{ $labelClass }}">Berat Badan (kg)</label>
-                    <input
-                        type="number"
-                        id="berat_badan"
-                        name="berat_badan"
-                        value="{{ old('berat_badan', $pemeriksaan->berat_badan) }}"
-                        min="0.1"
-                        max="100"
-                        step="0.01"
-                        required
-                        class="{{ $field('berat_badan') }}"
-                    >
-                    @error('berat_badan')
-                        <p class="{{ $errorClass }}">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div>
-                    <label for="tinggi_badan" class="{{ $labelClass }}">Tinggi Badan (cm)</label>
-                    <input
-                        type="number"
-                        id="tinggi_badan"
-                        name="tinggi_badan"
-                        value="{{ old('tinggi_badan', $pemeriksaan->tinggi_badan) }}"
-                        min="1"
-                        max="200"
-                        step="0.01"
-                        required
-                        class="{{ $field('tinggi_badan') }}"
-                    >
-                    @error('tinggi_badan')
-                        <p class="{{ $errorClass }}">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div>
-                    <label for="lingkar_kepala" class="{{ $labelClass }}">Lingkar Kepala (cm)</label>
-                    <input
-                        type="number"
-                        id="lingkar_kepala"
-                        name="lingkar_kepala"
-                        value="{{ old('lingkar_kepala', $pemeriksaan->lingkar_kepala) }}"
-                        min="1"
-                        max="100"
-                        step="0.01"
-                        class="{{ $field('lingkar_kepala') }}"
-                    >
-                    @error('lingkar_kepala')
-                        <p class="{{ $errorClass }}">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div>
-                    <label for="lila" class="{{ $labelClass }}">LILA (cm)</label>
-                    <input
-                        type="number"
-                        id="lila"
-                        name="lila"
-                        value="{{ old('lila', $pemeriksaan->lila) }}"
-                        min="1"
-                        max="100"
-                        step="0.01"
-                        class="{{ $field('lila') }}"
-                    >
-                    @error('lila')
-                        <p class="{{ $errorClass }}">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <div>
-                    <label for="catatan" class="{{ $labelClass }}">Catatan</label>
-                    <input
-                        type="text"
-                        id="catatan"
-                        name="catatan"
-                        value="{{ old('catatan', $pemeriksaan->catatan) }}"
-                        maxlength="5000"
-                        placeholder="Catatan pemeriksaan"
-                        class="{{ $field('catatan') }}"
-                    >
-                    @error('catatan')
-                        <p class="{{ $errorClass }}">{{ $message }}</p>
-                    @enderror
+                <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ([
+                        'Tanggal Pemeriksaan' => $pemeriksaan->tgl_pemeriksaan?->format('d/m/Y'),
+                        'Berat Badan (kg)' => $pemeriksaan->berat_badan,
+                        'Tinggi Badan (cm)' => $pemeriksaan->tinggi_badan,
+                        'Lingkar Kepala (cm)' => $pemeriksaan->lingkar_kepala,
+                        'LILA (cm)' => $pemeriksaan->lila,
+                        'Catatan' => $pemeriksaan->catatan,
+                    ] as $label => $nilai)
+                        <div>
+                            <span class="{{ $labelClass }}">{{ $label }}</span>
+                            <input type="text" value="{{ $nilai ?? '-' }}" disabled class="{{ $lockedClass }}">
+                        </div>
+                    @endforeach
                 </div>
             </div>
 

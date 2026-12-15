@@ -149,11 +149,12 @@ $dataRws = $rws->map(fn($rw) => [
 
                     <div>
                         <label for="id_bidan" class="{{ $labelClass }}">
-                            Bidan Pemeriksa
+                            Bidan Pemeriksa <span class="text-red-500">*</span>
                         </label>
 
                         <select name="id_bidan" id="id_bidan" data-pink
-                                class="{{ $fieldClass }}">
+                                class="{{ $fieldClass }}"
+                                required>
 
                             <option value="">Pilih bidan pemeriksa</option>
 
@@ -163,8 +164,8 @@ $dataRws = $rws->map(fn($rw) => [
                                     {{ $bidan->user?->name ?? 'Bidan #' . $bidan->id }}
                                 </option>
                             @endforeach
-
                         </select>
+                    </div>
                     </div>
 
                     <div class="sm:col-span-2">
