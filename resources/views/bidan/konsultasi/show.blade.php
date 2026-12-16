@@ -235,7 +235,7 @@
 
                                         <div class="flex justify-between gap-2 text-[13px]">
                                             <span>Senin - Sabtu</span>
-                                            <span>08.00-11.00 WIB</span>
+                                            <span>08.00-21.00 WIB</span>
                                         </div>
 
                                         <div class="mt-1 flex justify-between gap-2 text-[13px]">
@@ -454,7 +454,7 @@ document.addEventListener('DOMContentLoaded', function () {
             labelSenin.textContent = 'Senin - Sabtu';
 
             const jamSenin = document.createElement('span');
-            jamSenin.textContent = '08.00-11.00';
+            jamSenin.textContent = '08.00-21.00';
 
             senin.append(labelSenin, jamSenin);
 

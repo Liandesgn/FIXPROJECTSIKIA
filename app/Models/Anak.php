@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -49,6 +50,17 @@ class Anak extends Model
         return $query->whereHas(
             'ibu',
             fn (Builder $ibuQuery) => $ibuQuery->visibleTo($user)
+        );
+    }
+        /**
+     * Setiap anak memiliki banyak riwayat pemeriksaan Posyandu.
+     */
+    public function pemeriksaanPosyandu(): HasMany
+    {
+        return $this->hasMany(
+            PemeriksaanPosyandu::class,
+            'anak_id',
+            'id'
         );
     }
 }

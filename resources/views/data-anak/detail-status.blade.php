@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Detail Status Anak')
@@ -19,27 +18,56 @@
     $berat = $pemeriksaan?->berat_badan;
     $tinggi = $pemeriksaan?->tinggi_badan;
 
-    // Vaksin dan vitamin berasal dari tabel anak.
-    $imunisasi = filled($anak->vaksin)
-        ? $anak->vaksin
-        : 'Belum diberikan';
+    // Semua imunisasi dan vitamin anak: dari Admin (tanpa pemeriksaan) dan dari Posyandu.
+    $idPemeriksaan = \App\Models\PemeriksaanPosyandu::query()
+        ->where('anak_id', $anak->id)
+        ->pluck('id');
+    $milikAnak = fn ($q) => $q->where('anak_id', $anak->id)
+        ->orWhereIn('id_pemeriksaan', $idPemeriksaan);
 
-    $vitamin = filled($anak->vitamin)
-        ? $anak->vitamin
-        : 'Belum diberikan';
+    $imunisasi = \App\Models\ImunisasiAnak::query()
+        ->with('jadwalImunisasi')
+        ->where($milikAnak)
+        ->get()
+        ->map(fn ($item) => $item->jadwalImunisasi?->jenis_vaksin)
+        ->filter()
+        ->unique()
+        ->implode(', ') ?: 'Belum diberikan';
 
-    // Format umur dalam tahun dan bulan.
-    $umurBulan = $pemeriksaan?->umur_bulan;
+    $vitamin = \App\Models\PemberianVitaminAnak::query()
+        ->with('jadwalVitamin')
+        ->where($milikAnak)
+        ->get()
+        ->map(fn ($item) => $item->jadwalVitamin?->jenis_vitamin)
+        ->filter()
+        ->unique()
+        ->implode(', ') ?: 'Belum diberikan';
 
-    if ($umurBulan !== null) {
-        $tahun = intdiv((int) $umurBulan, 12);
-        $bulan = (int) $umurBulan % 12;
+    // Umur anak pada tanggal pemeriksaan terakhir.
+    $umur = '-';
 
-        $umur = $tahun > 0
-            ? $tahun . ' tahun' . ($bulan > 0 ? ' ' . $bulan . ' bulan' : '')
-            : $bulan . ' bulan';
-    } else {
-        $umur = '-';
+    if ($anak->tgl_lahir && $tanggal) {
+        $lahir = \Carbon\Carbon::parse($anak->tgl_lahir)->startOfDay();
+        $diperiksa = \Carbon\Carbon::parse($tanggal)->startOfDay();
+
+        if ($lahir->lte($diperiksa)) {
+            $selisih = $lahir->diff($diperiksa);
+            $bagian = [];
+
+            if ($selisih->y > 0 || $selisih->m > 0) {
+                if ($selisih->y > 0) $bagian[] = $selisih->y . ' tahun';
+                if ($selisih->m > 0) $bagian[] = $selisih->m . ' bulan';
+                if ($selisih->d > 0) $bagian[] = $selisih->d . ' hari';
+            } else {
+                $minggu = intdiv($selisih->d, 7);
+                $hari = $selisih->d % 7;
+
+                if ($minggu > 0) $bagian[] = $minggu . ' minggu';
+                if ($hari > 0) $bagian[] = $hari . ' hari';
+            }
+
+            $umur = implode(' ', $bagian) ?: '0 hari';
+        }
     }
 
     $labelStunting = match ($pemeriksaan?->status_stunting) {

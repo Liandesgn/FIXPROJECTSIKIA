@@ -52,7 +52,7 @@
         $bersih = fn ($n) => preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim((string) $n));
 
         $bagian = [];
-        if ($namaKec) $bagian[] = 'Kec. ' . $namaKec;
+        if ($namaKec) $bagian[] = $namaKec;
 
         if ($desa?->nama_kelurahan_desa) {
             $bagian[] = (strtolower((string) $desa->jenis) === 'kelurahan' ? 'Kelurahan ' : 'Desa ') . $bersih($desa->nama_kelurahan_desa);
@@ -150,50 +150,47 @@
         return [null, null];
     };
 
-    // Ringkasan imunisasi dan vitamin pada satu pemeriksaan (aman bila kolom/relasi belum ada)
-    $ringkasImunVit = function ($pemeriksaan) use ($ambil) {
-        if (! $pemeriksaan) return [null, null];
+  
+   
+// Mengambil daftar imunisasi dan vitamin beserta tanggal dan tempat pemberian.
+$daftarPemberian = function ($pemeriksaan, string $jenis) {
+    if (! $pemeriksaan) {
+        return collect();
+    }
 
-        $dariRelasi = function (array $daftarRelasi, array $jalurNama) use ($pemeriksaan) {
-            foreach ($daftarRelasi as $nama) {
-                if (! method_exists($pemeriksaan, $nama)) continue;
+    // Menentukan relasi berdasarkan jenis pemberian.
+    if ($jenis === 'imunisasi') {
+        $data = $pemeriksaan->relationLoaded('imunisasiAnak')
+            ? $pemeriksaan->getRelation('imunisasiAnak')
+            : $pemeriksaan->imunisasiAnak()
+                ->with('jadwalImunisasi')
+                ->get();
 
-                $hasil = rescue(function () use ($pemeriksaan, $nama, $jalurNama) {
-                    $data = $pemeriksaan->relationLoaded($nama)
-                        ? $pemeriksaan->getRelation($nama)
-                        : $pemeriksaan->{$nama}()->get();
+        return $data->map(function ($item) {
+            return [
+                'nama' => $item->jadwalImunisasi?->jenis_vaksin ?? '-',
+                'tanggal' => $item->tanggal_pemberian,
+                'tempat' => $item->tempat_pemberian ?? '-',
+            ];
+        })->values();
+    }
 
-                    $data = $data instanceof \Illuminate\Support\Collection ? $data : collect([$data]);
+    // Mengambil riwayat pemberian vitamin.
+    $data = $pemeriksaan->relationLoaded('pemberianVitaminAnak')
+        ? $pemeriksaan->getRelation('pemberianVitaminAnak')
+        : $pemeriksaan->pemberianVitaminAnak()
+            ->with('jadwalVitamin')
+            ->get();
 
-                    return $data->filter()->map(function ($m) use ($jalurNama) {
-                        foreach ($jalurNama as $jalur) {
-                            $nilai = data_get($m, $jalur);
-                            if (filled($nilai)) return $nilai;
-                        }
-                        return null;
-                    })->filter()->unique()->implode(', ');
-                }, null, false);
+    return $data->map(function ($item) {
+        return [
+            'nama' => $item->jadwalVitamin?->jenis_vitamin ?? '-',
+            'tanggal' => $item->tanggal_pemberian,
+            'tempat' => $item->tempat_pemberian ?? '-',
+        ];
+    })->values();
+};
 
-                if (filled($hasil)) return $hasil;
-            }
-
-            return null;
-        };
-
-        $imunisasi = $ambil($pemeriksaan, ['imunisasi', 'vaksin'])
-            ?? $dariRelasi(
-                ['imunisasi', 'imunisasiAnak', 'riwayatImunisasi'],
-                ['jenis_vaksin', 'nama_vaksin', 'jadwalImunisasi.jenis_vaksin', 'jadwal.jenis_vaksin', 'vaksin.jenis_vaksin']
-            );
-
-        $vitamin = $ambil($pemeriksaan, ['vitamin'])
-            ?? $dariRelasi(
-                ['vitamin', 'pemberianVitamin', 'riwayatVitamin'],
-                ['jenis_vitamin', 'nama_vitamin', 'jadwalVitamin.jenis_vitamin', 'jadwal.jenis_vitamin']
-            );
-
-        return [$imunisasi, $vitamin];
-    };
 
     // Pemeriksaan terakhir
     $statusTerakhir  = $pemeriksaanTerakhir?->status_kesehatan;
@@ -207,10 +204,30 @@
 
     [$statusGiziLabel, $statusGiziWarna] = $statusGizi($pemeriksaanTerakhir);
 
-    // Imunisasi dan vitamin terakhir (dapat juga dikirim controller lewat $imunisasiTerakhir / $vitaminTerakhir)
-    [$imunTerakhir, $vitTerakhir] = $ringkasImunVit($pemeriksaanTerakhir);
-    $imunTerakhir = $imunisasiTerakhir ?? $imunTerakhir;
-    $vitTerakhir  = $vitaminTerakhir ?? $vitTerakhir;
+
+    // Semua imunisasi dan vitamin anak: dari Admin (tanpa pemeriksaan) dan dari Posyandu.
+    $idPemeriksaan = $riwayatPemeriksaan->map(fn ($item) => $item->getKey())->all();
+    $milikAnak = fn ($q) => $q->where('anak_id', $anak->id)
+        ->orWhereIn('id_pemeriksaan', $idPemeriksaan);
+
+    $imunTerakhir = \App\Models\ImunisasiAnak::query()
+        ->with('jadwalImunisasi')
+        ->where($milikAnak)
+        ->get()
+        ->map(fn ($item) => $item->jadwalImunisasi?->jenis_vaksin)
+        ->filter()
+        ->unique()
+        ->implode(', ');
+
+    $vitTerakhir = \App\Models\PemberianVitaminAnak::query()
+        ->with('jadwalVitamin')
+        ->where($milikAnak)
+        ->get()
+        ->map(fn ($item) => $item->jadwalVitamin?->jenis_vitamin)
+        ->filter()
+        ->unique()
+        ->implode(', ');
+
 
     // Identitas anak
     $nikAnak          = $ambil($anak, ['nik_anak', 'nik']);
@@ -224,10 +241,33 @@
 
     // Usia anak saat ini
     $tglLahir  = $tanggalLahirAnak ? \Carbon\Carbon::parse($tanggalLahirAnak) : null;
-    $totalBln  = $tglLahir ? (int) $tglLahir->diffInMonths(now()) : null;
-    $labelUsia = $totalBln === null
-        ? '-'
-        : ((intdiv($totalBln, 12) > 0 ? intdiv($totalBln, 12) . ' th ' : '') . ($totalBln % 12) . ' bln');
+    $labelUsia = '-';
+
+    if ($tglLahir) {
+        $lahir = $tglLahir->copy()->startOfDay();
+        $hariIni = now()->startOfDay();
+
+        if ($lahir->lte($hariIni)) {
+            $selisih = $lahir->diff($hariIni);
+            $bagian = [];
+
+            if ($selisih->y > 0 || $selisih->m > 0) {
+                // 1 bulan ke atas: tahun, bulan, hari.
+                if ($selisih->y > 0) $bagian[] = $selisih->y . ' tahun';
+                if ($selisih->m > 0) $bagian[] = $selisih->m . ' bulan';
+                if ($selisih->d > 0) $bagian[] = $selisih->d . ' hari';
+            } else {
+                // Di bawah 1 bulan: minggu dan sisa hari.
+                $minggu = intdiv($selisih->d, 7);
+                $hari = $selisih->d % 7;
+
+                if ($minggu > 0) $bagian[] = $minggu . ' minggu';
+                if ($hari > 0) $bagian[] = $hari . ' hari';
+            }
+
+            $labelUsia = implode(' ', $bagian) ?: '0 hari';
+        }
+    }
 
     // Identitas ibu
     $nikIbu          = $ambil($ibu, ['nik']);
@@ -264,9 +304,6 @@
             'Posyandu'  => $posyanduDari($ibu?->wilayahKerja),
         ];
     }
-        // Vaksin dan vitamin dari Data Anak (dapat dilihat semua role)
-    $dataIdentitas['Vaksin'] = $anak->vaksin ?: '-';
-    $dataIdentitas['Vitamin'] = $anak->vitamin ?: '-';
 
     $dataIbu = [
         'NIK'           => $nikIbu ?: '-',
@@ -275,7 +312,6 @@
         'Nomor HP'      => $nomorHp ?: '-',
         'Alamat'        => $alamatDari($ibu?->wilayahKerja),
     ];
-
    
     // Data grafik
     $standarMedian = $standarMedian ?? [];
@@ -494,7 +530,7 @@
         <section class="{{ $kartu }} flex flex-col">
             <div class="{{ $kepala }}">
                 <h2 class="text-base font-bold text-[#542D3D]">
-                    {{ $isIbu ? 'Status Stunting' : ($isAdmin ? 'Status Terkini' : 'Status Stunting') }}
+                    {{ $isIbu ? 'Status Pertumbuhan' : ($isAdmin ? 'Status Terkini' : 'Status Stunting') }}
                 </h2>
             </div>
 
@@ -764,7 +800,7 @@
                             @endif
                         @endif
 
-                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-center">Status Stunting</th>
                         <th class="px-4 py-3 text-center">Detail</th>
                     </tr>
                 </thead>
@@ -780,7 +816,8 @@
 
                             [$statusLabelRow, $statusWarnaRow] = $statusGizi($item);
 
-                            [$imunRow, $vitRow] = $ringkasImunVit($item);
+                           $imunRow = $daftarPemberian($item, 'imunisasi');
+                            $vitRow = $daftarPemberian($item, 'vitamin');
 
                             // Kolom tambahan untuk detail pemeriksaan.
                             // Nama kolom alternatif diperiksa secara aman.
@@ -893,43 +930,64 @@
                                         Detail Pemeriksaan
                                     </h3>
 
-                                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                        <div>
-                                            <p class="text-xs font-semibold text-slate-500">Imunisasi / Vaksin</p>
-                                            <p class="mt-1 text-sm font-medium text-[#542D3D]">
-                                                {{ $imunRow ?: 'Belum Diberikan' }}
-                                            </p>
-                                        </div>
+                                   
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
-                                        <div>
-                                            <p class="text-xs font-semibold text-slate-500">Dosis Imunisasi</p>
-                                            <p class="mt-1 text-sm font-medium text-[#542D3D]">
-                                                {{ $dosisImun ?: '-' }}
-                                            </p>
-                                        </div>
+    {{-- Riwayat imunisasi --}}
+    <div>
+        <p class="text-xs font-semibold text-slate-500">Imunisasi / Vaksin</p>
 
-                                        <div>
-                                            <p class="text-xs font-semibold text-slate-500">Vitamin</p>
-                                            <p class="mt-1 text-sm font-medium text-[#542D3D]">
-                                                {{ $vitRow ?: 'Belum Diberikan' }}
-                                            </p>
-                                        </div>
+        @forelse ($imunRow as $vaksin)
+            <div class="mt-2 rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] p-3">
+                <p class="text-sm font-bold text-[#542D3D]">
+                    {{ $vaksin['nama'] }}
+                </p>
 
-                                        <div>
-                                            <p class="text-xs font-semibold text-slate-500">Dosis Vitamin</p>
-                                            <p class="mt-1 text-sm font-medium text-[#542D3D]">
-                                                {{ $dosisVit ?: '-' }}
-                                            </p>
-                                        </div>
-                                    </div>
+                <p class="mt-1 text-xs text-green-700 font-semibold">
+                    Sudah diberikan
+                </p>
 
-                                    <div class="mt-4 border-t border-[#F7E6ED] pt-3">
-                                        <p class="text-xs font-semibold text-slate-500">Catatan</p>
-                                        <p class="mt-1 whitespace-pre-line text-sm text-slate-700">
-                                            {{ $catatanRow ?: '-' }}
-                                        </p>
-                                    </div>
-                                </div>
+                <p class="mt-1 text-xs text-slate-600">
+                    Tanggal: {{ $formatTanggal($vaksin['tanggal']) }}
+                </p>
+
+                <p class="text-xs text-slate-600">
+                    Tempat: {{ $vaksin['tempat'] ?: '-' }}
+                </p>
+            </div>
+        @empty
+            <p class="mt-1 text-sm text-slate-500">Belum ada imunisasi.</p>
+        @endforelse
+    </div>
+
+    {{-- Riwayat vitamin --}}
+    <div>
+        <p class="text-xs font-semibold text-slate-500">Pemberian Vitamin</p>
+
+        @forelse ($vitRow as $vitamin)
+            <div class="mt-2 rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] p-3">
+                <p class="text-sm font-bold text-[#542D3D]">
+                    {{ $vitamin['nama'] }}
+                </p>
+
+                <p class="mt-1 text-xs text-green-700 font-semibold">
+                    Sudah diberikan
+                </p>
+
+                <p class="mt-1 text-xs text-slate-600">
+                    Tanggal: {{ $formatTanggal($vitamin['tanggal']) }}
+                </p>
+
+                <p class="text-xs text-slate-600">
+                    Tempat: {{ $vitamin['tempat'] ?: '-' }}
+                </p>
+            </div>
+        @empty
+            <p class="mt-1 text-sm text-slate-500">Belum ada vitamin.</p>
+        @endforelse
+    </div>
+
+</div>
                             </td>
                         </tr>
                     @endforeach

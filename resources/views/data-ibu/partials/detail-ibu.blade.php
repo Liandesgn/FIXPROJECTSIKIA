@@ -69,7 +69,7 @@
         $bagian = [];
 
         if ($namaKec) {
-            $bagian[] = 'Kec. ' . $namaKec;
+            $bagian[] =  $namaKec;
         }
 
         if ($desa?->nama_kelurahan_desa) {
@@ -109,6 +109,9 @@
         'NIK'           => $ibu->nik,
         'Nama'          => $ibu->user?->name,
         'Tanggal Lahir' => $formatTanggal($ibu->tgl_lahir),
+        'Usia'          => $ibu->tgl_lahir
+            ? \Carbon\Carbon::parse($ibu->tgl_lahir)->age . ' tahun'
+            : '-',
         'Nomor HP'      => $ibu->user?->phone,
         'Alamat'        => $alamatDari($ibu->wilayahKerja),
     ];
@@ -339,12 +342,37 @@
         $selisihBB = $akhirIbu['y'] - $awalIbu['y'];
     }
 
-    // Gaya tampilan bersama.
+       // Gaya tampilan bersama.
     $kartu = 'overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
 
     $kepala = 'flex flex-wrap items-center justify-between gap-3 border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-3.5';
 
     $ikon = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#C9517E] shadow-sm';
+
+    // Jadwal imunisasi.
+    $jadwalImunisasi = \App\Models\JadwalImunisasi::query()
+        ->orderBy('usia_min_bulan')
+        ->get();
+
+    // Nama petugas pemeriksaan.
+    $namaPetugas = fn ($p) => $p->pencatat?->name
+        ?? $p->bidan?->user?->name
+        ?? $p->kader?->user?->name
+        ?? '-';
+
+    // Peran petugas.
+    $peranPetugas = fn ($p) => $p->bidan
+        ? 'Bidan'
+        : ($p->kader ? 'Kader' : '-');
+
+    // Label status stunting.
+    $labelStunting = fn ($status) => match ($status) {
+        'normal' => 'Normal',
+        'waspada' => 'Waspada',
+        'pendek' => 'Pendek',
+        'sangat_pendek' => 'Sangat Pendek',
+        default => '-',
+    };
 @endphp
 
 <div class="space-y-6">
@@ -535,8 +563,7 @@
                             <th class="px-5 py-3">Nama Anak</th>
                             <th class="px-5 py-3">Tanggal Lahir</th>
                             <th class="px-5 py-3">Jenis Kelamin</th>
-                            <th class="px-5 py-3">Vaksin</th>
-                            <th class="px-5 py-3">Vitamin</th>
+                            <th class="px-5 py-3">Usia</th>
                         </tr>
                     </thead>
 
@@ -566,13 +593,40 @@
                                             ? 'Perempuan'
                                             : '-') }}
                                 </td>
-
                                 <td class="px-5 py-3">
-                                    {{ $anak->vaksin ?: '-' }}
-                                </td>
+                                    @php
+                                        $usiaAnak = '-';
 
-                                <td class="px-5 py-3">
-                                    {{ $anak->vitamin ?: '-' }}
+                                        if ($anak->tgl_lahir) {
+                                            $lahir = \Carbon\Carbon::parse($anak->tgl_lahir)->startOfDay();
+                                            $hariIni = now()->startOfDay();
+
+                                            if ($lahir->gt($hariIni)) {
+                                                $usiaAnak = 'Belum lahir';
+                                            } else {
+                                                $selisih = $lahir->diff($hariIni);
+                                                $bagian = [];
+
+                                                if ($selisih->y > 0 || $selisih->m > 0) {
+                                                    // 1 bulan ke atas: tahun, bulan, hari.
+                                                    if ($selisih->y > 0) $bagian[] = $selisih->y . ' tahun';
+                                                    if ($selisih->m > 0) $bagian[] = $selisih->m . ' bulan';
+                                                    if ($selisih->d > 0) $bagian[] = $selisih->d . ' hari';
+                                                } else {
+                                                    // Di bawah 1 bulan: minggu dan sisa hari.
+                                                    $minggu = intdiv($selisih->d, 7);
+                                                    $hari = $selisih->d % 7;
+
+                                                    if ($minggu > 0) $bagian[] = $minggu . ' minggu';
+                                                    if ($hari > 0) $bagian[] = $hari . ' hari';
+                                                }
+
+                                                $usiaAnak = implode(' ', $bagian) ?: '0 hari';
+                                            }
+                                        }
+                                    @endphp
+
+                                    {{ $usiaAnak }}
                                 </td>
                             </tr>
                         @endforeach
@@ -985,228 +1039,706 @@
     @endif
 
     {{-- Riwayat Pemeriksaan Kehamilan --}}
-    <div
-        data-pager
-        data-per-page="{{ $perHalaman }}"
-        class="{{ $kartu }}"
-    >
-        <div class="{{ $kepala }}">
-            <h2 class="text-base font-bold text-[#542D3D]">
-                Riwayat Pemeriksaan Kehamilan
-            </h2>
+    
+{{-- Riwayat Pemeriksaan Kehamilan --}}
+<div
+    data-pager
+    data-per-page="{{ $perHalaman }}"
+    class="{{ $kartu }}"
+>
+    {{-- Judul dan identitas --}}
+    <div class="border-b border-[#F1D5E0] bg-white px-5 pb-4 pt-5">
+        <h2 class="text-lg font-bold text-[#542D3D]">
+            Riwayat Pemeriksaan
+        </h2>
 
-            @if ($filterPeriode && $daftarPeriode->isNotEmpty())
-                <select
-                    data-periode-filter
-                    aria-label="Filter periode"
-                    class="rounded-xl border-2 border-[#E99AB7] bg-white px-3 py-2 text-sm font-semibold text-[#542D3D] outline-none"
-                >
-                    <option value="">Semua Periode</option>
+        <p class="mt-1 text-sm text-slate-500">
+            {{ $ibu->user?->name ?? 'Nama Ibu' }}
+            <span class="mx-1">·</span>
+            {{ $ibu->status_kehamilan?->value
+                ?? $ibu->status_kehamilan
+                ?? '-' }}
+            <span class="mx-1">·</span>
+            Ibu
+        </p>
 
-                    @foreach ($daftarPeriode as $periode)
-                        <option value="{{ $periode }}">
-                            {{ \Carbon\Carbon::createFromFormat(
-                                'Y-m-d',
-                                $periode . '-01'
-                            )->translatedFormat('F Y') }}
-                        </option>
-                    @endforeach
-                </select>
-            @endif
+        {{-- Tab pemeriksaan --}}
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+            <span
+                class="inline-flex items-center rounded-full bg-[#C9517E] px-5 py-2.5 text-sm font-semibold text-white shadow-sm"
+            >
+                Pemeriksaan Kehamilan
+            </span>
         </div>
+    </div>
 
-        @if ($riwayat->isNotEmpty())
-            <div class="overflow-x-auto">
-                <table class="w-full min-w-[760px] text-left text-sm">
-                    <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
-                        <tr>
-                            <th class="px-4 py-3">Tanggal</th>
-                            <th class="px-4 py-3">Usia Kehamilan</th>
-                            <th class="px-4 py-3 text-center">BB (kg)</th>
-                            <th class="px-4 py-3 text-center">TB (cm)</th>
-                            <th class="px-4 py-3 text-center">LILA (cm)</th>
-                            <th class="px-4 py-3 text-center">Status</th>
-                            <th class="px-4 py-3 text-center">Detail</th>
+    @if ($filterPeriode && $daftarPeriode->isNotEmpty())
+        <div class="flex justify-end px-5 py-3">
+            <select
+                data-periode-filter
+                aria-label="Filter periode pemeriksaan"
+                class="rounded-xl border border-[#E99AB7] bg-white px-3 py-2 text-sm font-semibold text-[#542D3D] outline-none focus:ring-2 focus:ring-[#E99AB7]/40"
+            >
+                <option value="">Semua Periode</option>
+
+                @foreach ($daftarPeriode as $periode)
+                    <option value="{{ $periode }}">
+                        {{ \Carbon\Carbon::createFromFormat(
+                            'Y-m-d',
+                            $periode . '-01'
+                        )->translatedFormat('F Y') }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+    @endif
+
+    @if ($riwayat->isNotEmpty())
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[850px] text-left text-sm">
+                <thead class="bg-[#FCE7F0] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
+                    <tr>
+                        <th class="px-5 py-4">Tanggal</th>
+                        <th class="px-5 py-4">Usia Kehamilan</th>
+                        <th class="px-5 py-4 text-center">BB</th>
+                        <th class="px-5 py-4 text-center">TB</th>
+                        <th class="px-5 py-4 text-center">LILA</th>
+                        <th class="px-5 py-4 text-center">Status</th>
+                        <th class="px-5 py-4 text-center">Detail</th>
+                    </tr>
+                </thead>
+
+                @foreach ($riwayat as $i => $r)
+                    <tbody
+                        data-row
+                        data-periode="{{ $r['tanggal']
+                            ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m')
+                            : '' }}"
+                        class="divide-y divide-[#F7E6ED]"
+                    >
+                        {{-- Baris utama --}}
+                        <tr class="text-slate-700 transition-colors hover:bg-[#FFF7FA]">
+                            <td class="whitespace-nowrap px-5 py-4 font-medium">
+                                {{ $formatTanggal($r['tanggal']) }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-5 py-4">
+                                {{ $r['usia_tampilan'] }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-5 py-4 text-center">
+                                {{ $angka($r['bb']) }}
+                                {{ $r['bb'] !== null ? 'kg' : '' }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-5 py-4 text-center">
+                                {{ $angka($r['tb']) }}
+                                {{ $r['tb'] !== null ? 'cm' : '' }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-5 py-4 text-center">
+                                {{ $angka($r['lila']) }}
+                                {{ $r['lila'] !== null ? 'cm' : '' }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-5 py-4 text-center">
+                                @if ($r['status'] === 'normal')
+                                    <span class="inline-flex rounded-full bg-green-100 px-3 py-1.5 text-xs font-bold text-green-700">
+                                        Normal
+                                    </span>
+                                @elseif ($r['status'] === 'perlu_perhatian')
+                                    <span class="inline-flex rounded-full bg-red-100 px-3 py-1.5 text-xs font-bold text-red-700">
+                                        Perlu Perhatian
+                                    </span>
+                                @else
+                                    <span class="text-slate-400">-</span>
+                                @endif
+                            </td>
+
+                            <td class="px-5 py-4 text-center">
+                                <button
+                                    type="button"
+                                    onclick="
+                                        const detail = document.getElementById('detail-pemeriksaan-{{ $i }}');
+                                        const terbuka = detail.classList.toggle('hidden');
+                                        this.querySelector('span').textContent = terbuka ? '⌄' : '⌃';
+                                        this.setAttribute('aria-expanded', String(!terbuka));
+                                    "
+                                    aria-label="Lihat detail pemeriksaan"
+                                    aria-expanded="false"
+                                    class="inline-flex h-9 w-9 items-center justify-center rounded-full text-lg font-bold text-[#C9517E] transition hover:bg-[#FCE7F0]"
+                                >
+                                    <span>⌄</span>
+                                </button>
+                            </td>
                         </tr>
-                    </thead>
 
-                    @foreach ($riwayat as $i => $r)
-                        <tbody
-                            data-row
-                            data-periode="{{ $r['tanggal']
-                                ? \Carbon\Carbon::parse($r['tanggal'])->format('Y-m')
-                                : '' }}"
-                            class="divide-y divide-[#F7E6ED]"
+                        {{-- Detail pemeriksaan --}}
+                        <tr
+                            id="detail-pemeriksaan-{{ $i }}"
+                            class="hidden bg-[#FFFBFC]"
                         >
-                            <tr class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40">
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    {{ $formatTanggal($r['tanggal']) }}
-                                </td>
+                            <td colspan="7" class="px-5 py-5">
+                                <div class="rounded-2xl border border-[#F1D5E0] bg-white p-5">
+                                    <h3 class="mb-4 text-base font-bold text-[#542D3D]">
+                                        Detail Pemeriksaan
+                                    </h3>
 
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    {{ $r['usia_tampilan'] }}
-                                </td>
-
-                                <td class="px-4 py-3 text-center">
-                                    {{ $angka($r['bb']) }}
-                                </td>
-
-                                <td class="px-4 py-3 text-center">
-                                    {{ $angka($r['tb']) }}
-                                </td>
-
-                                <td class="px-4 py-3 text-center">
-                                    {{ $angka($r['lila']) }}
-                                </td>
-
-                                <td class="px-4 py-3 text-center">
-                                    @if ($r['status'] === 'normal')
-                                        <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
-                                            Normal
-                                        </span>
-                                    @elseif ($r['status'] === 'perlu_perhatian')
-                                        <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
-                                            Perlu Perhatian
-                                        </span>
-                                    @else
-                                        <span class="text-slate-500">-</span>
-                                    @endif
-                                </td>
-
-                                <td class="px-4 py-3 text-center">
-                                    <button
-                                        type="button"
-                                        onclick="document.getElementById('detail-pemeriksaan-{{ $i }}').classList.toggle('hidden'); this.querySelector('span').textContent = document.getElementById('detail-pemeriksaan-{{ $i }}').classList.contains('hidden') ? '⌄' : '⌃';"
-                                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#FCE7F0] font-bold text-[#C9517E] hover:bg-[#F1D5E0]"
-                                        aria-label="Lihat detail pemeriksaan"
-                                    >
-                                        <span>⌄</span>
-                                    </button>
-                                </td>
-                            </tr>
-
-                            {{-- Detail pemeriksaan --}}
-                            <tr
-                                id="detail-pemeriksaan-{{ $i }}"
-                                class="hidden bg-[#FFFBFC]"
-                            >
-                                <td colspan="7" class="px-5 py-4">
                                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 
-                                        <div>
-                                            <p class="text-xs font-semibold text-slate-500">
-                                                Hb
+                                        {{-- Hemoglobin --}}
+                                        <div class="rounded-xl border border-[#F7E6ED] bg-[#FFFBFC] p-4">
+                                            <p class="text-xs font-bold uppercase tracking-wide text-[#C06A8B]">
+                                                Hemoglobin (Hb)
                                             </p>
 
-                                            <p class="mt-1 font-semibold text-[#542D3D]">
-                                                {{ $r['hb'] ?? '-' }}
-                                            </p>
-                                        </div>
-
-                                        <div>
-                                            <p class="text-xs font-semibold text-slate-500">
-                                                Tekanan Darah Sistolik
-                                            </p>
-
-                                            <p class="mt-1 font-semibold text-[#542D3D]">
-                                                {{ $r['sistol'] ?? '-' }}
+                                            <p class="mt-2 font-semibold text-[#542D3D]">
+                                                {{ $r['hb'] !== null
+                                                    ? $angka($r['hb']) . ' g/dL'
+                                                    : '-' }}
                                             </p>
                                         </div>
 
-                                        <div>
-                                            <p class="text-xs font-semibold text-slate-500">
-                                                Tekanan Darah Diastolik
+                                        {{-- Tekanan darah: sistolik dan diastolik --}}
+                                        @php
+                                            $pecahTd = array_pad(explode('/', (string) ($r['td'] ?? '')), 2, null);
+                                            $nilaiSistol = $r['sistol'] ?? ($pecahTd[0] ?: null);
+                                            $nilaiDiastol = $r['diastol'] ?? ($pecahTd[1] ?: null);
+                                        @endphp
+
+                                        <div class="rounded-xl border border-[#F7E6ED] bg-[#FFFBFC] p-4">
+                                            <p class="text-xs font-bold uppercase tracking-wide text-[#C06A8B]">
+                                                Tekanan Darah - Sistolik (mmHg)
                                             </p>
 
-                                            <p class="mt-1 font-semibold text-[#542D3D]">
-                                                {{ $r['diastol'] ?? '-' }}
+                                            <p class="mt-2 font-semibold text-[#542D3D]">
+                                                {{ $nilaiSistol !== null ? $nilaiSistol . ' mmHg' : '-' }}
                                             </p>
                                         </div>
 
-                                        <div>
-                                            <p class="text-xs font-semibold text-slate-500">
+                                        <div class="rounded-xl border border-[#F7E6ED] bg-[#FFFBFC] p-4">
+                                            <p class="text-xs font-bold uppercase tracking-wide text-[#C06A8B]">
+                                                Tekanan Darah - Diastolik (mmHg)
+                                            </p>
+
+                                            <p class="mt-2 font-semibold text-[#542D3D]">
+                                                {{ $nilaiDiastol !== null ? $nilaiDiastol . ' mmHg' : '-' }}
+                                            </p>
+                                        </div>
+
+                                        {{-- Proteinuria --}}
+                                        <div class="rounded-xl border border-[#F7E6ED] bg-[#FFFBFC] p-4">
+                                            <p class="text-xs font-bold uppercase tracking-wide text-[#C06A8B]">
                                                 Proteinuria
                                             </p>
 
-                                            <p class="mt-1 font-semibold text-[#542D3D]">
+                                            <p class="mt-2 font-semibold text-[#542D3D]">
                                                 {{ $r['proteinuria'] ?? '-' }}
                                             </p>
                                         </div>
 
-                                        <div>
-                                            <p class="text-xs font-semibold text-slate-500">
+                                        {{-- Gejala berat --}}
+                                        <div class="rounded-xl border border-[#F7E6ED] bg-[#FFFBFC] p-4">
+                                            <p class="text-xs font-bold uppercase tracking-wide text-[#C06A8B]">
                                                 Gejala Berat
                                             </p>
 
-                                            <p class="mt-1 font-semibold text-[#542D3D]">
+                                            <p class="mt-2 font-semibold text-[#542D3D]">
                                                 {{ $r['gejala_berat'] ?? '-' }}
                                             </p>
                                         </div>
 
-                                        <div>
-                                            <p class="text-xs font-semibold text-slate-500">
+                                        {{-- Keluhan --}}
+                                        <div class="rounded-xl border border-[#F7E6ED] bg-[#FFFBFC] p-4">
+                                            <p class="text-xs font-bold uppercase tracking-wide text-[#C06A8B]">
                                                 Keluhan
                                             </p>
 
-                                            <p class="mt-1 font-semibold text-[#542D3D]">
+                                            <p class="mt-2 font-semibold text-[#542D3D]">
                                                 {{ $r['keluhan'] ?? '-' }}
                                             </p>
                                         </div>
 
-                                        <div class="sm:col-span-2 lg:col-span-3">
-                                            <p class="text-xs font-semibold text-slate-500">
+                                        {{-- Kondisi kehamilan --}}
+                                        <div class="rounded-xl border border-[#F7E6ED] bg-[#FFFBFC] p-4 sm:col-span-2 lg:col-span-3">
+                                            <p class="text-xs font-bold uppercase tracking-wide text-[#C06A8B]">
                                                 Kondisi Kehamilan
                                             </p>
 
-                                            <p class="mt-1 font-semibold text-[#542D3D]">
+                                            <p class="mt-2 font-semibold leading-relaxed text-[#542D3D]">
                                                 {{ $r['kondisi_kehamilan'] ?? '-' }}
                                             </p>
                                         </div>
-
                                     </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    @endforeach
 
-                    <tbody>
-                        <tr data-pager-empty class="hidden">
-                            <td colspan="7" class="px-5 py-10 text-center text-sm font-medium text-slate-600">
-                                Data tidak ditemukan.
+                                    {{-- Keterangan status --}}
+                                    @if ($r['status'] === 'perlu_perhatian')
+                                        <div class="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-800">
+                                            Hasil pemeriksaan menunjukkan kondisi yang perlu diperhatikan. Lakukan evaluasi dan tindak lanjut bersama bidan.
+                                        </div>
+                                    @elseif ($r['status'] === 'normal')
+                                        <div class="mt-4 rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-800">
+                                            Status pemeriksaan tercatat normal.
+                                        </div>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     </tbody>
-                </table>
+                @endforeach
+
+                {{-- Data kosong setelah filter --}}
+                <tbody>
+                    <tr data-pager-empty class="hidden">
+                        <td colspan="7" class="px-5 py-10 text-center text-sm font-medium text-slate-600">
+                            Data tidak ditemukan.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        {{-- Navigasi halaman --}}
+        <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-5 py-4 sm:flex-row">
+            <p
+                data-pager-info
+                class="text-xs font-medium text-slate-600"
+            ></p>
+
+            <div
+                data-pager-nav
+                class="inline-flex items-center gap-1"
+            ></div>
+        </div>
+
+    @else
+        <div class="flex flex-col items-center justify-center px-5 py-12 text-center">
+            <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#FCE7F0] text-[#C9517E]">
+                <svg
+                    class="h-6 w-6"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z"
+                    />
+                </svg>
             </div>
 
-            {{-- Navigasi halaman --}}
-            <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-4 py-3 sm:flex-row">
-                <p
-                    data-pager-info
-                    class="text-xs font-medium text-slate-600"
-                ></p>
+            <p class="text-sm font-bold text-[#542D3D]">
+                Belum ada riwayat pemeriksaan kehamilan
+            </p>
 
-                <div
-                    data-pager-nav
-                    class="inline-flex items-center gap-1"
-                ></div>
-            </div>
+            <p class="mt-1 text-sm text-slate-500">
+                Riwayat akan ditampilkan setelah pemeriksaan ibu tersimpan.
+            </p>
+        </div>
+    @endif
+</div>
 
-        @else
+{{-- Riwayat Posyandu Anak --}}
+<div class="{{ $kartu }}">
+    <div class="{{ $kepala }}">
+        <div class="flex items-center gap-3">
+            <span class="{{ $ikon }}">
+                <svg class="h-4 w-4" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor"
+                     stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                          d="M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4 14v-6l-2-4h12l-2 4v6"/>
+                </svg>
+            </span>
 
-            <div class="px-5 py-10 text-center">
-                <p class="text-sm font-semibold text-slate-600">
-                    Belum ada riwayat pemeriksaan kehamilan.
-                </p>
-
-                <p class="mt-1 text-xs text-slate-500">
-                    Data akan ditampilkan setelah pemeriksaan tersimpan.
-                </p>
-            </div>
-
-        @endif
+            <h2 class="text-base font-bold text-[#542D3D]">
+                Riwayat Posyandu Anak
+            </h2>
+        </div>
     </div>
 
+    @if ($ibu->anak->isNotEmpty())
+        <div class="space-y-5 p-5">
+            @foreach ($ibu->anak as $anak)
+                @php
+                    $pemeriksaanAnak = $anak->pemeriksaanPosyandu
+                        ->sortByDesc('tgl_pemeriksaan')
+                        ->values();
+
+                $usiaBulan = $anak->tgl_lahir
+                    ? (int) $anak->tgl_lahir->diffInMonths(now())
+                    : 0;
+                    $labelStunting = function ($status) {
+                    return match ($status) {
+                        'normal' => 'Normal',
+                        'waspada' => 'Waspada',
+                        'pendek' => 'Pendek',
+                        'sangat_pendek' => 'Sangat Pendek',
+                        default => '-',
+                    };
+                };
+                    
+
+                    $imunisasiDiberikan = $pemeriksaanAnak
+                        ->flatMap(fn ($p) => $p->imunisasiAnak)
+                        ->sortByDesc('tanggal_pemberian')
+                        ->values();
+
+                    $vitaminDiberikan = $pemeriksaanAnak
+                        ->flatMap(fn ($p) => $p->pemberianVitaminAnak)
+                        ->sortByDesc('tanggal_pemberian')
+                        ->values();
+
+                    $idImunisasiDiberikan = $imunisasiDiberikan
+                        ->pluck('id_jadwal_imunisasi')
+                        ->unique()
+                        ->all();
+
+                    $imunisasiBelumTercatat = $jadwalImunisasi
+                        ->filter(fn ($j) =>
+                            $usiaBulan >= $j->usia_min_bulan
+                            && (
+                                $j->usia_maks_bulan === null
+                                || $usiaBulan <= $j->usia_maks_bulan
+                            )
+                            && !in_array(
+                                $j->id_jadwal_imunisasi,
+                                $idImunisasiDiberikan
+                            )
+                        )
+                        ->values();
+                @endphp
+
+                <div class="overflow-hidden rounded-2xl border border-[#F1D5E0]">
+                    {{-- Identitas anak --}}
+                    <div class="bg-[#FFF5F8] px-5 py-4">
+                        <h3 class="font-bold text-[#542D3D]">
+                            {{ $anak->nama_anak }}
+                        </h3>
+
+                        <p class="mt-1 text-xs text-slate-500">
+                            {{ $anak->tgl_lahir
+                                ? 'Tanggal lahir: ' . $formatTanggal($anak->tgl_lahir)
+                                : 'Tanggal lahir: -' }}
+                            <span class="mx-1">·</span>
+                            Usia {{ $usiaBulan }} bulan
+                        </p>
+                    </div>
+
+                    {{-- Tab --}}
+                    <div class="flex flex-wrap gap-2 border-b border-[#F1D5E0] px-4 py-3">
+                        <button type="button"
+                            data-anak-tab="pengukuran"
+                            class="rounded-full bg-[#C9517E] px-4 py-2 text-xs font-semibold text-white">
+                            Pengukuran
+                        </button>
+
+                        <button type="button"
+                            data-anak-tab="imunisasi"
+                            class="rounded-full bg-[#FFF5F8] px-4 py-2 text-xs font-semibold text-[#542D3D]">
+                            Imunisasi
+                        </button>
+
+                        <button type="button"
+                            data-anak-tab="vitamin"
+                            class="rounded-full bg-[#FFF5F8] px-4 py-2 text-xs font-semibold text-[#542D3D]">
+                            Vitamin
+                        </button>
+                    </div>
+
+                    {{-- Pengukuran --}}
+                    <div data-anak-panel="pengukuran" class="p-4">
+                        @if ($pemeriksaanAnak->isNotEmpty())
+                            <div class="overflow-x-auto">
+                                <table class="w-full min-w-[750px] text-left text-sm">
+                                    <thead class="bg-[#FFF5F8] text-xs font-bold uppercase text-[#542D3D]">
+                                        <tr>
+                                            <th class="px-4 py-3">Tanggal</th>
+                                            <th class="px-4 py-3">Kegiatan</th>
+                                            <th class="px-4 py-3 text-center">BB</th>
+                                            <th class="px-4 py-3 text-center">TB</th>
+                                            <th class="px-4 py-3 text-center">Lingkar Kepala</th>
+                                            <th class="px-4 py-3 text-center">LILA</th>
+                                            <th class="px-4 py-3">Status</th>
+                                            <th class="px-4 py-3 text-center">Detail</th>
+                                        </tr>
+                                    </thead>
+
+                                    @foreach ($pemeriksaanAnak as $p)
+                                        <tbody class="divide-y divide-[#F7E6ED]">
+                                            <tr class="hover:bg-[#FFF7FA]">
+                                                <td class="whitespace-nowrap px-4 py-3">
+                                                    {{ $formatTanggal($p->tgl_pemeriksaan) }}
+                                                </td>
+
+                                                <td class="px-4 py-3">
+                                                    {{ $p->kegiatan?->jenis_kegiatan ?? '-' }}
+                                                </td>
+
+                                                <td class="px-4 py-3 text-center">
+                                                    {{ $angka($p->berat_badan) }}
+                                                </td>
+
+                                                <td class="px-4 py-3 text-center">
+                                                    {{ $angka($p->tinggi_badan) }}
+                                                </td>
+
+                                                <td class="px-4 py-3 text-center">
+                                                    {{ $angka($p->lingkar_kepala) }}
+                                                </td>
+
+                                                <td class="px-4 py-3 text-center">
+                                                    {{ $angka($p->lila) }}
+                                                </td>
+
+                                                <td class="px-4 py-3">
+                                                    {{ $labelStunting($p->status_stunting) }}
+                                                </td>
+
+                                                <td class="px-4 py-3 text-center">
+                                                    <button type="button"
+                                                        data-anak-detail-toggle
+                                                        class="rounded-full px-3 py-1 font-semibold text-[#C9517E] hover:bg-[#FCE7F0]">
+                                                        Detail
+                                                    </button>
+                                                </td>
+                                            </tr>
+
+                                            <tr class="hidden" data-anak-detail>
+                                                <td colspan="8" class="bg-[#FFFBFC] px-4 py-4">
+                                                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                                        <div class="rounded-xl border border-[#F1D5E0] p-3">
+                                                            <p class="text-xs text-slate-500">Kegiatan</p>
+                                                            <p class="mt-1 font-semibold text-[#542D3D]">
+                                                                {{ $p->kegiatan?->jenis_kegiatan ?? '-' }}
+                                                            </p>
+                                                        </div>
+
+                                                        <div class="rounded-xl border border-[#F1D5E0] p-3">
+                                                            <p class="text-xs text-slate-500">Lokasi</p>
+                                                            <p class="mt-1 font-semibold text-[#542D3D]">
+                                                                {{ $p->kegiatan?->lokasi ?? '-' }}
+                                                            </p>
+                                                        </div>
+
+                                                        <div class="rounded-xl border border-[#F1D5E0] p-3">
+                                                            <p class="text-xs text-slate-500">Wilayah</p>
+                                                            <p class="mt-1 font-semibold text-[#542D3D]">
+                                                                RW {{ $p->kegiatan?->rw?->nomor_rw ?? '-' }},
+                                                                RT {{ $p->kegiatan?->rt?->nomor_rt ?? '-' }}
+                                                            </p>
+                                                        </div>
+
+                                                        <div class="rounded-xl border border-[#F1D5E0] p-3">
+                                                            <p class="text-xs text-slate-500">Petugas</p>
+                                                            <p class="mt-1 font-semibold text-[#542D3D]">
+                                                                {{ $namaPetugas($p) }}
+                                                            </p>
+                                                            <p class="text-xs text-slate-500">
+                                                                {{ $peranPetugas($p) }}
+                                                            </p>
+                                                        </div>
+
+                                                        <div class="rounded-xl border border-[#F1D5E0] p-3 sm:col-span-2">
+                                                            <p class="text-xs text-slate-500">Status Stunting</p>
+                                                            <p class="mt-1 font-semibold text-[#542D3D]">
+                                                                {{ $labelStunting($p->status_stunting) }}
+                                                            </p>
+                                                            <p class="mt-1 text-sm text-slate-600">
+                                                                @switch($p->status_stunting)
+                                                                    @case('normal')
+                                                                        Hasil pengukuran tinggi badan menurut umur tercatat normal.
+                                                                        @break
+                                                                    @case('waspada')
+                                                                        Hasil pengukuran perlu dipantau pada pemeriksaan berikutnya.
+                                                                        @break
+                                                                    @case('pendek')
+                                                                        Hasil pengukuran menunjukkan kategori pendek dan perlu tindak lanjut.
+                                                                        @break
+                                                                    @case('sangat_pendek')
+                                                                        Hasil pengukuran menunjukkan kategori sangat pendek dan perlu tindak lanjut.
+                                                                        @break
+                                                                    @default
+                                                                        Belum ada keterangan status stunting.
+                                                                @endswitch
+                                                            </p>
+                                                        </div>
+
+                                                        <div class="rounded-xl border border-[#F1D5E0] p-3 sm:col-span-2 lg:col-span-3">
+                                                            <p class="text-xs text-slate-500">Catatan</p>
+                                                            <p class="mt-1 text-sm text-[#542D3D]">
+                                                                {{ $p->catatan ?: '-' }}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    @endforeach
+                                </table>
+                            </div>
+                        @else
+                            <p class="py-8 text-center text-sm text-slate-500">
+                                Belum ada riwayat pengukuran Posyandu.
+                            </p>
+                        @endif
+                    </div>
+
+                    {{-- Imunisasi --}}
+                    <div data-anak-panel="imunisasi" class="hidden p-4">
+                        <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div class="rounded-xl border border-green-100 bg-green-50 p-4">
+                                <p class="text-xs font-semibold text-green-700">
+                                    Vaksin tercatat diberikan
+                                </p>
+                                <p class="mt-1 text-2xl font-bold text-green-800">
+                                    {{ $imunisasiDiberikan->count() }}
+                                </p>
+                            </div>
+
+                            <div class="rounded-xl border border-yellow-100 bg-yellow-50 p-4">
+                                <p class="text-xs font-semibold text-yellow-700">
+                                    Jadwal masuk usia, belum tercatat
+                                </p>
+                                <p class="mt-1 text-2xl font-bold text-yellow-800">
+                                    {{ $imunisasiBelumTercatat->count() }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <h4 class="mb-2 font-bold text-[#542D3D]">
+                            Riwayat Pemberian Imunisasi
+                        </h4>
+
+                        @if ($imunisasiDiberikan->isNotEmpty())
+                            <div class="overflow-x-auto">
+                                <table class="w-full min-w-[600px] text-left text-sm">
+                                    <thead class="bg-[#FFF5F8] text-xs font-bold text-[#542D3D]">
+                                        <tr>
+                                            <th class="px-4 py-3">Tanggal</th>
+                                            <th class="px-4 py-3">Jenis Vaksin</th>
+                                            <th class="px-4 py-3">Dosis</th>
+                                            <th class="px-4 py-3">Tempat Pemberian</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody class="divide-y divide-[#F7E6ED]">
+                                        @foreach ($imunisasiDiberikan as $imunisasi)
+                                            <tr>
+                                                <td class="px-4 py-3">
+                                                    {{ $formatTanggal($imunisasi->tanggal_pemberian) }}
+                                                </td>
+                                                <td class="px-4 py-3 font-semibold text-[#542D3D]">
+                                                    {{ $imunisasi->jadwalImunisasi?->jenis_vaksin ?? '-' }}
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    {{ $imunisasi->jadwalImunisasi?->dosis ?? '-' }}
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    {{ $imunisasi->tempat_pemberian ?: '-' }}
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @else
+                            <p class="py-5 text-center text-sm text-slate-500">
+                                Belum ada riwayat pemberian imunisasi.
+                            </p>
+                        @endif
+
+                        <h4 class="mb-2 mt-5 font-bold text-[#542D3D]">
+                            Jadwal yang Belum Tercatat
+                        </h4>
+
+                        @if ($imunisasiBelumTercatat->isNotEmpty())
+                            <div class="overflow-x-auto">
+                                <table class="w-full min-w-[500px] text-left text-sm">
+                                    <thead class="bg-[#FFF5F8] text-xs font-bold text-[#542D3D]">
+                                        <tr>
+                                            <th class="px-4 py-3">Jenis Vaksin</th>
+                                            <th class="px-4 py-3">Dosis</th>
+                                            <th class="px-4 py-3">Usia Jadwal</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-[#F7E6ED]">
+                                        @foreach ($imunisasiBelumTercatat as $jadwal)
+                                            <tr>
+                                                <td class="px-4 py-3 font-semibold">
+                                                    {{ $jadwal->jenis_vaksin }}
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    {{ $jadwal->dosis }}
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    {{ $jadwal->usia_min_bulan }}
+                                                    – {{ $jadwal->usia_maks_bulan ?? 'seterusnya' }}
+                                                    bulan
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @else
+                            <p class="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">
+                                Tidak ada jadwal imunisasi yang masuk usia tetapi belum tercatat.
+                            </p>
+                        @endif
+                    </div>
+
+                    {{-- Vitamin --}}
+                    <div data-anak-panel="vitamin" class="hidden p-4">
+                        @if ($vitaminDiberikan->isNotEmpty())
+                            <div class="overflow-x-auto">
+                                <table class="w-full min-w-[600px] text-left text-sm">
+                                    <thead class="bg-[#FFF5F8] text-xs font-bold text-[#542D3D]">
+                                        <tr>
+                                            <th class="px-4 py-3">Tanggal</th>
+                                            <th class="px-4 py-3">Jenis Vitamin</th>
+                                            <th class="px-4 py-3">Dosis</th>
+                                            <th class="px-4 py-3">Tempat Pemberian</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody class="divide-y divide-[#F7E6ED]">
+                                        @foreach ($vitaminDiberikan as $vitamin)
+                                            <tr>
+                                                <td class="px-4 py-3">
+                                                    {{ $formatTanggal($vitamin->tanggal_pemberian) }}
+                                                </td>
+                                                <td class="px-4 py-3 font-semibold text-[#542D3D]">
+                                                    {{ $vitamin->jadwalVitamin?->jenis_vitamin ?? '-' }}
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    {{ $vitamin->jadwalVitamin?->dosis ?? '-' }}
+                                                </td>
+                                                <td class="px-4 py-3">
+                                                    {{ $vitamin->tempat_pemberian ?: '-' }}
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @else
+                            <p class="py-8 text-center text-sm text-slate-500">
+                                Belum ada riwayat pemberian vitamin.
+                            </p>
+                        @endif
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    @else
+        <div class="px-5 py-10 text-center text-sm text-slate-500">
+            Belum ada data anak untuk menampilkan riwayat Posyandu.
+        </div>
+    @endif
+</div>
 </div>
 
 {{-- Script paginasi --}}
@@ -1406,6 +1938,47 @@
                 document.addEventListener('DOMContentLoaded', function () {
                     document.querySelectorAll('[data-pager]').forEach(mulai);
                 });
+
+document.addEventListener('click', function (event) {
+    const tab = event.target.closest('[data-anak-tab]');
+
+    if (tab) {
+        const wadah = tab.closest('.overflow-hidden.rounded-2xl.border');
+
+        if (!wadah) return;
+
+        const namaTab = tab.dataset.anakTab;
+
+        wadah.querySelectorAll('[data-anak-tab]').forEach(function (t) {
+            const aktif = t === tab;
+
+            t.classList.toggle('bg-[#C9517E]', aktif);
+            t.classList.toggle('text-white', aktif);
+            t.classList.toggle('bg-[#FFF5F8]', !aktif);
+            t.classList.toggle('text-[#542D3D]', !aktif);
+        });
+
+        wadah.querySelectorAll('[data-anak-panel]').forEach(function (panel) {
+            panel.classList.toggle(
+                'hidden',
+                panel.dataset.anakPanel !== namaTab
+            );
+        });
+    }
+
+    const tombolDetail = event.target.closest('[data-anak-detail-toggle]');
+
+    if (tombolDetail) {
+        const baris = tombolDetail.closest('tr');
+        const detail = baris?.nextElementSibling;
+
+        if (!detail?.hasAttribute('data-anak-detail')) return;
+
+        const terbuka = detail.classList.toggle('hidden');
+
+        tombolDetail.textContent = terbuka ? 'Detail' : 'Tutup';
+    }
+});
             })();
         </script>
     @endpush

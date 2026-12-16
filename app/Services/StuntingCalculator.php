@@ -9,6 +9,7 @@ use InvalidArgumentException;
 class StuntingCalculator
 {
     public function hitung(
+        
         string $jenisKelamin,
         string $tanggalLahir,
         string $tanggalPemeriksaan,

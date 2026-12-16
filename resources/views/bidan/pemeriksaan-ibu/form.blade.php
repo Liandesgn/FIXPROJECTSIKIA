@@ -129,12 +129,12 @@
                     @error('tekanan_diastolik') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
                 </div>
 
-                <div>
+               <div>
                     <label for="proteinuria" class="{{ $labelClass }}">Proteinuria {!! $star !!}</label>
                     <select id="proteinuria" name="proteinuria" required class="{{ $field('proteinuria') }}">
                         <option value="">Pilih hasil</option>
 
-                        @foreach (['negatif', '+', '1+', '2+', '3+', '4+'] as $nilai)
+                        @foreach (['negatif', '1+', '2+', '3+', '4+'] as $nilai)
                             <option value="{{ $nilai }}"
                                     @selected(old('proteinuria', $pemeriksaan?->proteinuria) === $nilai)>
                                 {{ ucfirst($nilai) }}
@@ -157,19 +157,7 @@
                 <span>Gejala berat: sakit kepala hebat / pandangan kabur / nyeri ulu hati</span>
             </label>
 
-            {{-- Keluhan --}}
-            <div>
-
-                <div>
-                    <label for="keluhan" class="{{ $labelClass }}">Keluhan</label>
-                    <textarea id="keluhan" name="keluhan" rows="2"
-                              placeholder="Tuliskan keluhan ibu (jika ada)"
-                              class="{{ $field('keluhan') }}">{{ old('keluhan', $pemeriksaan?->keluhan) }}</textarea>
-                    @error('keluhan') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
-                </div>
-
-
-            </div>
+        
 
             {{-- Tombol --}}
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">

@@ -81,7 +81,7 @@ class KonsultasiController extends Controller
 
     /**
      * Menentukan apakah pesan dikirim di luar jam layanan.
-     * Jam layanan: Senin-Sabtu pukul 08.00-11.00 WIB.
+     * Jam layanan: Senin-Sabtu pukul 08.00-21.00 WIB.
      */
     private function diLuarJamLayanan(): bool
     {
@@ -89,31 +89,35 @@ class KonsultasiController extends Controller
 
         return $sekarang->isSunday()
             || $sekarang->hour < 8
-            || $sekarang->hour >= 11;
+            || $sekarang->hour >= 21;
     }
 
     /**
      * Menghitung perkiraan waktu pesan dibalas.
      */
-    private function perkiraanWaktuDibalas(): \Illuminate\Support\Carbon
-    {
-        $waktu = now()->copy();
+   /**
+ * Menghitung perkiraan waktu pesan dibalas.
+ */
+private function perkiraanWaktuDibalas(): \Illuminate\Support\Carbon
+{
+    $waktu = now()->copy();
 
-        // Jika masih sebelum pukul 08.00 pada Senin-Sabtu,
-        // perkiraan balasan adalah hari yang sama pukul 08.00.
-        if (! $waktu->isSunday() && $waktu->hour < 8) {
-            return $waktu->setTime(8, 0);
-        }
-
-        // Selain kondisi tersebut, cari hari layanan berikutnya.
-        $waktu->addDay();
-
-        while ($waktu->isSunday()) {
-            $waktu->addDay();
-        }
-
+    // Jika sebelum pukul 08.00 pada hari layanan,
+    // balasan diperkirakan pada hari yang sama.
+    if (! $waktu->isSunday() && $waktu->hour < 8) {
         return $waktu->setTime(8, 0);
     }
+
+    // Cari hari layanan berikutnya.
+    $waktu->addDay();
+
+    while ($waktu->isSunday()) {
+        $waktu->addDay();
+    }
+
+    return $waktu->setTime(8, 0);
+}
+
 
     /**
      * Mengirim pesan informasi otomatis maksimal satu kali
@@ -141,11 +145,11 @@ class KonsultasiController extends Controller
         $perkiraan = $this->perkiraanWaktuDibalas();
 
         $isiPesan = 'Terima kasih telah menghubungi Bidan. '
-            . 'Saat ini layanan konsultasi sedang tutup. '
-            . 'Jam layanan adalah Senin-Sabtu pukul 08.00-11.00 WIB. '
-            . 'Pesan Ibu diperkirakan akan dibalas pada '
-            . $perkiraan->translatedFormat('l, d F Y')
-            . ' pukul 08.00 WIB.';
+        . 'Saat ini layanan konsultasi sedang tutup. '
+        . 'Jam layanan adalah Senin-Sabtu pukul 08.00-21.00 WIB. '
+        . 'Pesan Ibu diperkirakan akan dibalas pada '
+        . $perkiraan->translatedFormat('l, d F Y')
+        . ' pukul 08.00 WIB.';
 
         $konsultasi->pesan()->create([
             'id_sesi' => $sesi->id,

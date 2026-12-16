@@ -171,6 +171,12 @@
                 <th class="whitespace-nowrap px-4 py-3">Nama Anak</th>
                 <th class="whitespace-nowrap px-4 py-3">Usia Kehamilan</th>
                 <th class="whitespace-nowrap px-4 py-3">HPL</th>
+                <th class="whitespace-nowrap px-4 py-3">
+                    Status Perhatian
+                </th>
+                <th class="whitespace-nowrap px-4 py-3">
+                    Alasan Perhatian
+                </th>
                 <th class="whitespace-nowrap px-4 py-3 text-center">Aksi</th>
             </tr>
         </thead>
@@ -226,6 +232,26 @@
                         {{ $ibu->hpl?->format('d/m/Y') ?? '-' }}
                     </td>
 
+                                <td class="px-4 py-3.5">
+                @if ($ibu->status_perhatian === 'Perlu Perhatian')
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                        Perlu Perhatian
+                    </span>
+                @elseif ($ibu->status_perhatian === 'Tidak Perlu Perhatian')
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                        Tidak Perlu Perhatian
+                    </span>
+                @else
+                    <span class="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                        Belum Ada Pemeriksaan
+                    </span>
+                @endif
+            </td>
+
+            <td class="px-4 py-3.5 text-sm text-slate-800">
+                {{ $ibu->alasan_perhatian ?? '-' }}
+            </td>
+
                     <td class="whitespace-nowrap px-4 py-3.5">
                         <div class="flex items-center justify-center gap-2">
                             @if ($detail)
@@ -248,7 +274,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8" class="px-5 py-12 text-center">
+                    <td colspan="10" class="px-5 py-12 text-center">
                         <p class="font-bold text-[#542D3D]">
                             {{ $sedangMencari ? 'Data tidak ditemukan.' : 'Belum ada data ibu.' }}
                         </p>
@@ -355,10 +381,6 @@
         </div>
     @endforelse
 </div>
-
-                </tbody>
-            </table>
-        </div>
 
         {{-- Pagination --}}
         <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">

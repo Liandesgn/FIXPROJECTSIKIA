@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Bidan;
 
+use App\Models\PemberianVitaminAnak;
 use App\Http\Controllers\Controller;
 use App\Models\Anak;
 use App\Models\ImunisasiAnak;
@@ -71,392 +72,418 @@ class PemeriksaanAnakController extends Controller
     KegiatanPosyandu $kegiatan,
     Anak $anak,
     PemeriksaanPosyandu $pemeriksaan
-): View { 
-        $user = $request->user()->loadMissing('bidan');
+): View {
+    $user = $request->user()->loadMissing('bidan');
 
-        $wilayahId = $user->bidan?->wilayah_kerja_id;
+    $wilayahId = $user->bidan?->wilayah_kerja_id;
 
-        $kelurahanDesaId = $wilayahId
-            ? DB::table('wilayah_kerja')
-                ->where('id', $wilayahId)
-                ->value('kelurahan_desa_id')
-            : null;
+    $kelurahanDesaId = $wilayahId
+        ? DB::table('wilayah_kerja')
+            ->where('id', $wilayahId)
+            ->value('kelurahan_desa_id')
+        : null;
 
-        abort_unless($kelurahanDesaId, 403, 'Wilayah kerja Bidan belum tersedia.');
+    abort_unless($kelurahanDesaId, 403, 'Wilayah kerja Bidan belum tersedia.');
 
-        $this->pastikanAnakDalamWilayah($anak, (int) $kelurahanDesaId);
+    $this->pastikanAnakDalamWilayah($anak, (int) $kelurahanDesaId);
 
-        abort_unless(
-            (int) $pemeriksaan->anak_id === (int) $anak->id,
-            404
-        );
+    abort_unless((int) $pemeriksaan->anak_id === (int) $anak->id, 404);
 
-        abort_unless(
-            Carbon::parse($pemeriksaan->tgl_pemeriksaan)->isToday(),
-            403,
-            'Pemeriksaan yang dapat diedit hanya pemeriksaan hari ini.'
-        );
-        abort_unless(
-            (int) $pemeriksaan->kegiatan_posyandu_id === (int) $kegiatan->id,
-            404,
-            'Pemeriksaan bukan milik kegiatan Posyandu ini.'
-        );
+    abort_unless(
+        Carbon::parse($pemeriksaan->tgl_pemeriksaan)->isToday(),
+        403,
+        'Pemeriksaan yang dapat diedit hanya pemeriksaan hari ini.'
+    );
 
-        $kegiatan = $pemeriksaan->kegiatan_posyandu_id
-            ? KegiatanPosyandu::find($pemeriksaan->kegiatan_posyandu_id)
-            : null;
+    abort_unless(
+        (int) $pemeriksaan->kegiatan_posyandu_id === (int) $kegiatan->id,
+        404,
+        'Pemeriksaan bukan milik kegiatan Posyandu ini.'
+    );
 
-        $anak->loadMissing('ibu');
+    $anak->loadMissing('ibu');
 
-        $pemeriksaan->load([
-            'imunisasiAnak.jadwalImunisasi',
-            'jadwalVitamin',
-        ]);
-        abort_unless(
-            $anak->tgl_lahir,
-            422,
-            'Tanggal lahir anak belum tersedia.'
-        );
+   $pemeriksaan->load([
+    'imunisasiAnak.jadwalImunisasi',
+    'jadwalVitamin',
+]);
 
-        $tanggalPemeriksaan = Carbon::parse($pemeriksaan->tgl_pemeriksaan);
-        $tanggalLahir = Carbon::parse($anak->tgl_lahir);
+$kegiatan->load('rw');
 
-        abort_if(
-            $tanggalPemeriksaan->lt($tanggalLahir),
-            422,
-            'Tanggal pemeriksaan tidak boleh sebelum tanggal lahir anak.'
-        );
+    abort_unless($anak->tgl_lahir, 422, 'Tanggal lahir anak belum tersedia.');
 
-        $umurBulan = (int) $tanggalLahir->diffInMonths($tanggalPemeriksaan);
+    $tanggalPemeriksaan = Carbon::parse($pemeriksaan->tgl_pemeriksaan);
+    $tanggalLahir = Carbon::parse($anak->tgl_lahir);
 
-        $vaksinTerpilih = $pemeriksaan->imunisasiAnak
-            ->pluck('id_jadwal_imunisasi')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+    abort_if(
+        $tanggalPemeriksaan->lt($tanggalLahir),
+        422,
+        'Tanggal pemeriksaan tidak boleh sebelum tanggal lahir anak.'
+    );
 
-        $vitaminTerpilih = $pemeriksaan->id_jadwal_vitamin;
+    $umurBulan = (int) $tanggalLahir->diffInMonths($tanggalPemeriksaan);
 
-        $jadwalImunisasi = $this->jadwalImunisasiTersedia(
-            $anak,
-            $umurBulan,
-            $pemeriksaan,
-            $vaksinTerpilih
-        );
+    // Ambil semua riwayat imunisasi anak.
+    $riwayatImunisasi = ImunisasiAnak::query()
+        ->with('pemeriksaan')
+        ->whereHas('pemeriksaan', function ($query) use ($anak) {
+            $query->where('anak_id', $anak->id);
+        })
+        ->get()
+        ->groupBy('id_jadwal_imunisasi');
 
-        $jadwalVitamin = $this->jadwalVitaminTersedia(
-            $umurBulan,
-            $vitaminTerpilih
-        )->get();
+    $jadwalImunisasi = $this->jadwalImunisasiTersedia(
+        $anak,
+        $umurBulan,
+        $pemeriksaan,
+        $riwayatImunisasi,
+        $tanggalLahir,
+        $tanggalPemeriksaan
+    );
 
-        return view('bidan.pemeriksaan-anak.edit', [
-            'kegiatan' => $kegiatan,
-            'anak' => $anak,
-            'pemeriksaan' => $pemeriksaan,
-            'umurBulan' => $umurBulan,
-            'jadwalImunisasi' => $jadwalImunisasi,
-            'jadwalVitamin' => $jadwalVitamin,
-            'vaksinTerpilih' => $vaksinTerpilih,
-            'vitaminTerpilih' => $vitaminTerpilih,
-        ]);
-    }
+    // Periode vitamin mengikuti bulan pemeriksaan.
+    $bulan = $tanggalPemeriksaan->month;
+    $tahun = $tanggalPemeriksaan->year;
+
+    $periodeVitamin = in_array($bulan, [2, 8], true)
+        ? sprintf('%04d-%02d', $tahun, $bulan)
+        : null;
+
+    $jadwalVitamin = $this->jadwalVitaminTersedia(
+        $anak,
+        $umurBulan,
+        $periodeVitamin
+    );
+
+    return view('bidan.pemeriksaan-anak.edit', [
+        'kegiatan' => $kegiatan,
+        'anak' => $anak,
+        'pemeriksaan' => $pemeriksaan,
+        'umurBulan' => $umurBulan,
+        'jadwalImunisasi' => $jadwalImunisasi,
+        'jadwalVitamin' => $jadwalVitamin,
+        'vaksinTerpilih' => [],
+        'vitaminTerpilih' => null,
+    ]);
+}
 
     /**
      * Memperbarui pemeriksaan, imunisasi, dan vitamin.
      */
-   public function update(
+  public function update(
     Request $request,
     KegiatanPosyandu $kegiatan,
     Anak $anak,
     PemeriksaanPosyandu $pemeriksaan
-){
-        $user = $request->user()->loadMissing('bidan');
+): RedirectResponse {
+    $user = $request->user()->loadMissing('bidan');
 
-        $wilayahId = $user->bidan?->wilayah_kerja_id;
+    $wilayahId = $user->bidan?->wilayah_kerja_id;
 
-        $kelurahanDesaId = $wilayahId
-            ? DB::table('wilayah_kerja')
-                ->where('id', $wilayahId)
-                ->value('kelurahan_desa_id')
-            : null;
+    $kelurahanDesaId = $wilayahId
+        ? DB::table('wilayah_kerja')
+            ->where('id', $wilayahId)
+            ->value('kelurahan_desa_id')
+        : null;
 
-        abort_unless($kelurahanDesaId, 403, 'Wilayah kerja Bidan belum tersedia.');
+    abort_unless($kelurahanDesaId, 403, 'Wilayah kerja Bidan belum tersedia.');
 
-        $this->pastikanAnakDalamWilayah($anak, (int) $kelurahanDesaId);
+    $this->pastikanAnakDalamWilayah($anak, (int) $kelurahanDesaId);
 
-        abort_unless(
-            (int) $pemeriksaan->anak_id === (int) $anak->id,
-            404
-        );
-        abort_unless(
-            (int) $pemeriksaan->kegiatan_posyandu_id === (int) $kegiatan->id,
-            404,
-            'Pemeriksaan bukan milik kegiatan Posyandu ini.'
-        );
+    abort_unless((int) $pemeriksaan->anak_id === (int) $anak->id, 404);
 
-        abort_unless(
-            Carbon::parse($pemeriksaan->tgl_pemeriksaan)->isToday(),
-            403,
-            'Pemeriksaan yang dapat diperbarui hanya pemeriksaan hari ini.'
-        );
+    abort_unless(
+        (int) $pemeriksaan->kegiatan_posyandu_id === (int) $kegiatan->id,
+        404
+    );
 
-        // Bidan hanya boleh mengisi vaksin dan vitamin.
-        // Data pengukuran dari Kader tidak diubah.
-        $data = $request->validate([
-            'vaksin' => ['nullable', 'array'],
-            'vaksin.*' => [
-                'required',
-                'integer',
-                'distinct',
-                'exists:jadwal_imunisasi,id_jadwal_imunisasi',
-            ],
+    abort_unless(
+        Carbon::parse($pemeriksaan->tgl_pemeriksaan)->isToday(),
+        403,
+        'Pemeriksaan yang dapat diperbarui hanya pemeriksaan hari ini.'
+    );
 
-            'id_jadwal_vitamin' => [
-                'nullable',
-                'integer',
-                'exists:jadwal_vitamin,id_jadwal_vitamin',
-            ],
-        ]);
+    $data = $request->validate([
+        'vaksin' => ['nullable', 'array'],
+        'vaksin.*' => [
+            'required',
+            'integer',
+            'distinct',
+            'exists:jadwal_imunisasi,id_jadwal_imunisasi',
+        ],
+        'id_jadwal_vitamin' => [
+            'nullable',
+            'integer',
+            'exists:jadwal_vitamin,id_jadwal_vitamin',
+        ],
+    ]);
 
-        abort_unless($anak->tgl_lahir, 422, 'Tanggal lahir anak belum tersedia.');
+    abort_unless($anak->tgl_lahir, 422, 'Tanggal lahir anak belum tersedia.');
 
-        $umurBulan = (int) Carbon::parse($anak->tgl_lahir)
-            ->diffInMonths(Carbon::parse($pemeriksaan->tgl_pemeriksaan));
+    $tanggalPemeriksaan = Carbon::parse($pemeriksaan->tgl_pemeriksaan);
+    $tanggalLahir = Carbon::parse($anak->tgl_lahir);
+    $umurBulan = (int) $tanggalLahir->diffInMonths($tanggalPemeriksaan);
 
-        $vaksinIds = collect($data['vaksin'] ?? [])
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
+    $vaksinIds = collect($data['vaksin'] ?? [])
+        ->map(fn ($id) => (int) $id)
+        ->unique()
+        ->values();
 
-        $vaksinLama = $pemeriksaan->imunisasiAnak()
-            ->pluck('id_jadwal_imunisasi')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+    // Ambil imunisasi yang sudah pernah diberikan kepada anak.
+    $vaksinSudahDiberikan = ImunisasiAnak::query()
+        ->whereHas('pemeriksaan', function ($query) use ($anak) {
+            $query->where('anak_id', $anak->id);
+        })
+        ->pluck('id_jadwal_imunisasi')
+        ->map(fn ($id) => (int) $id)
+        ->all();
 
-        $vaksinTersedia = $this->jadwalImunisasiTersedia(
+    // Jadwal yang memang sudah boleh diterima berdasarkan umur dan ketentuan.
+    $jadwalBolehDiberikan = $this->jadwalImunisasiTersedia(
             $anak,
             $umurBulan,
             $pemeriksaan,
-            $vaksinLama
-        )->pluck('id_jadwal_imunisasi')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+            collect(),
+            $tanggalLahir,
+            $tanggalPemeriksaan
+    )->pluck('id_jadwal_imunisasi')->map(fn ($id) => (int) $id)->all();
 
-        if (array_diff($vaksinIds, $vaksinTersedia)) {
-            throw ValidationException::withMessages([
-                'vaksin' => 'Ada vaksin yang tidak sesuai jadwal umur atau sudah pernah diberikan.',
-            ]);
-        }
-
-        $vitaminId = $data['id_jadwal_vitamin'] ?? null;
-
-        if ($vitaminId) {
-            $vitaminTersedia = $this->jadwalVitaminTersedia(
-                $umurBulan,
-                $pemeriksaan->id_jadwal_vitamin
-            )->where('id_jadwal_vitamin', $vitaminId)->exists();
-
-            if (! $vitaminTersedia) {
-                throw ValidationException::withMessages([
-                    'id_jadwal_vitamin' => 'Vitamin tidak sesuai dengan jadwal umur anak.',
-                ]);
-            }
-        }
-
-        $vitamin = $vitaminId
-            ? JadwalVitamin::findOrFail($vitaminId)
-            : null;
-
-        DB::transaction(function () use (
-            $pemeriksaan,
-            $user,
-            $vaksinIds,
-            $vitaminId,
-            $vitamin
-        ) {
-            // bidan_id terisi = Bidan sudah melengkapi data ini.
-            $pemeriksaan->update([
-                'id_jadwal_vitamin' => $vitaminId,
-                'jadwal_vitamin' => $vitamin?->jenis_vitamin,
-                'bidan_id' => $user->bidan->id,
-                'pengubah_user_id' => $user->id,
-            ]);
-
-            $pemeriksaan->imunisasiAnak()->delete();
-
-            foreach ($vaksinIds as $vaksinId) {
-                ImunisasiAnak::create([
-                    'id_pemeriksaan' => $pemeriksaan->id,
-                    'id_jadwal_imunisasi' => $vaksinId,
-                ]);
-            }
-        });
-
-        return redirect()
-            ->route('bidan.data-posyandu.index', ['kegiatan' => $kegiatan->id])
-            ->with('success', 'Vaksin dan vitamin berhasil disimpan.');
+    if (
+        $vaksinIds->diff($jadwalBolehDiberikan)->isNotEmpty()
+        || $vaksinIds->intersect($vaksinSudahDiberikan)->isNotEmpty()
+    ) {
+        throw ValidationException::withMessages([
+            'vaksin' => 'Vaksin tidak sesuai jadwal atau sudah pernah diberikan.',
+        ]);
     }
+
+    $vitaminId = $data['id_jadwal_vitamin'] ?? null;
+    $vitamin = null;
+    $periodeVitamin = null;
+
+    if ($vitaminId) {
+        $bulan = $tanggalPemeriksaan->month;
+
+        if (! in_array($bulan, [2, 8], true)) {
+            throw ValidationException::withMessages([
+                'id_jadwal_vitamin' => 'Vitamin A hanya diberikan pada bulan Februari atau Agustus.',
+            ]);
+        }
+
+        $vitamin = JadwalVitamin::findOrFail($vitaminId);
+
+        $vitaminBolehDiberikan = JadwalVitamin::query()
+            ->where('id_jadwal_vitamin', $vitaminId)
+            ->where('usia_min_bulan', '<=', $umurBulan)
+            ->where(function ($query) use ($umurBulan) {
+                $query->whereNull('usia_maks_bulan')
+                    ->orWhere('usia_maks_bulan', '>=', $umurBulan);
+            })
+            ->exists();
+
+        if (! $vitaminBolehDiberikan) {
+            throw ValidationException::withMessages([
+                'id_jadwal_vitamin' => 'Vitamin tidak sesuai dengan umur anak.',
+            ]);
+        }
+
+        $periodeVitamin = sprintf(
+            '%04d-%02d',
+            $tanggalPemeriksaan->year,
+            $bulan
+        );
+
+        // Vitamin biru diberikan sekali dalam setahun, baik Februari maupun Agustus.
+        if (Str::contains(Str::lower($vitamin->jenis_vitamin), 'biru')) {
+            $periodeVitamin = $tanggalPemeriksaan->year . '-tahunan';
+        }
+
+        $sudahAda = PemberianVitaminAnak::query()
+            ->where('anak_id', $anak->id)
+            ->where('id_jadwal_vitamin', $vitaminId)
+            ->where('periode', $periodeVitamin)
+            ->exists();
+
+        if ($sudahAda) {
+            throw ValidationException::withMessages([
+                'id_jadwal_vitamin' => 'Vitamin untuk periode ini sudah pernah diberikan.',
+            ]);
+        }
+    }
+
+  
+DB::transaction(function () use (
+    $pemeriksaan,
+    $user,
+    $anak,
+    $kegiatan,
+    $vaksinIds,
+    $vitaminId,
+    $vitamin,
+    $periodeVitamin,
+    $tanggalPemeriksaan
+) {
+    // Catat Bidan yang melengkapi pemeriksaan.
+    $pemeriksaan->update([
+        'bidan_id' => $user->bidan->id,
+        'pengubah_user_id' => $user->id,
+    ]);
+
+    // Simpan vaksin yang baru diberikan.
+    foreach ($vaksinIds as $vaksinId) {
+        $pemeriksaan->imunisasiAnak()->create([
+            'id_jadwal_imunisasi' => $vaksinId,
+            'tanggal_pemberian' => $tanggalPemeriksaan->toDateString(),
+            'tempat_pemberian' => 'Posyandu RW ' . (
+                $kegiatan->rw?->nama_rw
+                ?? str_pad((string) $kegiatan->rw_id, 3, '0', STR_PAD_LEFT)
+            ),
+        ]);
+    }
+
+    // Simpan vitamin sebagai riwayat tersendiri.
+    if ($vitaminId && $vitamin && $periodeVitamin) {
+        PemberianVitaminAnak::create([
+            'anak_id' => $anak->id,
+            'id_jadwal_vitamin' => $vitaminId,
+            'id_pemeriksaan' => $pemeriksaan->id,
+            'periode' => $periodeVitamin,
+            'tanggal_pemberian' => $tanggalPemeriksaan->toDateString(),
+            'tempat_pemberian' => 'Posyandu RW ' . (
+                $kegiatan->rw?->nama_rw
+                ?? str_pad((string) $kegiatan->rw_id, 3, '0', STR_PAD_LEFT)
+            ),
+        ]);
+
+        // Tetap isi kolom lama untuk kompatibilitas data pemeriksaan.
+        $pemeriksaan->update([
+            'id_jadwal_vitamin' => $vitaminId,
+            'jadwal_vitamin' => $vitamin->jenis_vitamin,
+        ]);
+    }
+});
+
+
+    return redirect()
+        ->route('bidan.data-posyandu.index', ['kegiatan' => $kegiatan->id])
+        ->with('success', 'Vaksin dan vitamin berhasil disimpan.');
+}
+
 
     /**
      * Mengambil jadwal imunisasi yang sesuai umur dan belum pernah diberikan.
      */
-    private function jadwalImunisasiTersedia(
-        Anak $anak,
-        int $umurBulan,
-        ?PemeriksaanPosyandu $pemeriksaan = null,
-        array $vaksinTerpilih = []
-    ): Collection {
-        $pemeriksaanId = $pemeriksaan?->getKey();
-        $anakId = $anak->getKey();
+  private function jadwalImunisasiTersedia(
+    Anak $anak,
+    int $umurBulan,
+    ?PemeriksaanPosyandu $pemeriksaan,
+    $riwayatImunisasi,
+    Carbon $tanggalLahir,
+    Carbon $tanggalPemeriksaan
+): Collection {
+    $jadwal = JadwalImunisasi::query()
+        ->where('usia_min_bulan', '<=', $umurBulan)
+        ->orderBy('usia_min_bulan')
+        ->get();
 
-        $jadwal = JadwalImunisasi::query()
-            ->where('usia_min_bulan', '<=', $umurBulan)
-            ->where(function ($query) use ($umurBulan) {
-                $query->where(function ($q) use ($umurBulan) {
-                    $q->whereNull('usia_maks_bulan')
-                        ->where('usia_min_bulan', $umurBulan);
-                })->orWhere(function ($q) use ($umurBulan) {
-                    $q->whereNotNull('usia_maks_bulan')
-                        ->where('usia_maks_bulan', '>=', $umurBulan);
-                });
-            })
-            ->where(function ($query) use (
-                $anakId,
-                $pemeriksaanId,
-                $vaksinTerpilih
-            ) {
-                if (! empty($vaksinTerpilih)) {
-                    $query->whereIn(
-                        'id_jadwal_imunisasi',
-                        $vaksinTerpilih
-                    )->orWhereNotExists(function ($subQuery) use (
-                        $anakId,
-                        $pemeriksaanId
-                    ) {
-                        $subQuery->select(DB::raw(1))
-                            ->from('imunisasi_anak as ia')
-                            ->join(
-                                'pemeriksaan_posyandu as pp',
-                                'pp.id',
-                                '=',
-                                'ia.id_pemeriksaan'
-                            )
-                            ->whereColumn(
-                                'ia.id_jadwal_imunisasi',
-                                'jadwal_imunisasi.id_jadwal_imunisasi'
-                            )
-                            ->where('pp.anak_id', $anakId)
-                            ->when(
-                                $pemeriksaanId !== null,
-                                fn ($q) => $q->where('pp.id', '!=', $pemeriksaanId)
-                            );
-                    });
-                } else {
-                    $query->whereNotExists(function ($subQuery) use (
-                        $anakId,
-                        $pemeriksaanId
-                    ) {
-                        $subQuery->select(DB::raw(1))
-                            ->from('imunisasi_anak as ia')
-                            ->join(
-                                'pemeriksaan_posyandu as pp',
-                                'pp.id',
-                                '=',
-                                'ia.id_pemeriksaan'
-                            )
-                            ->whereColumn(
-                                'ia.id_jadwal_imunisasi',
-                                'jadwal_imunisasi.id_jadwal_imunisasi'
-                            )
-                            ->where('pp.anak_id', $anakId)
-                            ->when(
-                                $pemeriksaanId !== null,
-                                fn ($q) => $q->where('pp.id', '!=', $pemeriksaanId)
-                            );
-                    });
-                }
-            })
-            ->orderBy('usia_min_bulan')
-            ->get();
+    // HPV hanya untuk anak perempuan.
+    $jadwal = $jadwal->reject(function ($item) use ($anak) {
+        return Str::contains(Str::lower($item->jenis_vaksin), 'hpv')
+            && strtoupper($anak->jenis_kelamin) !== 'P';
+    });
 
-        // HPV hanya untuk anak perempuan.
-        $jadwal = $jadwal->reject(function ($item) use ($anak) {
-            return Str::contains(
-                Str::lower($item->jenis_vaksin),
-                'hpv'
-            ) && strtoupper($anak->jenis_kelamin) !== 'P';
-        });
+    // JE hanya untuk anak di Kecamatan Gresik.
+    $kecamatanAnak = DB::table('anak as a')
+        ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
+        ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
+        ->join('kelurahan_desa as kd', 'kd.id', '=', 'wk.kelurahan_desa_id')
+        ->join('kecamatan as k', 'k.id', '=', 'kd.kecamatan_id')
+        ->where('a.id', $anak->id)
+        ->value('k.nama_kecamatan');
 
-        // JE hanya untuk anak di Kecamatan Gresik.
-        $kecamatanAnak = DB::table('anak as a')
-            ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
-            ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
-            ->join('kelurahan_desa as kd', 'kd.id', '=', 'wk.kelurahan_desa_id')
-            ->join('kecamatan as k', 'k.id', '=', 'kd.kecamatan_id')
-            ->where('a.id', $anakId)
-            ->value('k.nama_kecamatan');
-
-        if (mb_strtolower((string) $kecamatanAnak) !== 'gresik') {
-            $jadwal = $jadwal->reject(function ($item) {
-                return Str::lower($item->jenis_vaksin) === 'je';
-            });
-        }
-
-        // Hepatitis B-0: pendekatan berdasarkan waktu pencatatan pemeriksaan.
-        $batasHepatitisB0 = Carbon::parse($anak->tgl_lahir)
-            ->startOfDay()
-            ->addHours(24);
-
-        $waktuPencatatan = $pemeriksaan?->created_at ?? now();
-
-        if (
-            $waktuPencatatan
-            && $waktuPencatatan->greaterThan($batasHepatitisB0)
-        ) {
-            $jadwal = $jadwal->reject(function ($item) use ($vaksinTerpilih) {
-                $isHepatitisB0 = Str::contains(
-                    Str::lower($item->jenis_vaksin),
-                    'hepatitis b-0'
-                );
-
-                $sudahDipilih = in_array(
-                    (int) $item->id_jadwal_imunisasi,
-                    $vaksinTerpilih,
-                    true
-                );
-
-                return $isHepatitisB0 && ! $sudahDipilih;
-            });
-        }
-
-        return $jadwal->values();
+    if (mb_strtolower((string) $kecamatanAnak) !== 'gresik') {
+        $jadwal = $jadwal->reject(
+            fn ($item) => Str::lower($item->jenis_vaksin) === 'je'
+        );
     }
 
-    /**
-     * Mengambil jadwal vitamin sesuai umur anak.
-     */
-    private function jadwalVitaminTersedia(
-        int $umurBulan,
-        ?int $vitaminTerpilih = null
+    return $jadwal->filter(function ($item) use (
+        $riwayatImunisasi,
+        $tanggalLahir,
+        $tanggalPemeriksaan
     ) {
-        return JadwalVitamin::query()
-            ->where(function ($query) use ($umurBulan, $vitaminTerpilih) {
-                $query->where(function ($usia) use ($umurBulan) {
-                    $usia->where('usia_min_bulan', '<=', $umurBulan)
-                        ->where(function ($maksimal) use ($umurBulan) {
-                            $maksimal->whereNull('usia_maks_bulan')
-                                ->orWhere('usia_maks_bulan', '>=', $umurBulan);
-                        });
-                });
+        $riwayat = $riwayatImunisasi->get($item->id_jadwal_imunisasi)?->first();
 
-                if ($vitaminTerpilih) {
-                    $query->orWhere(
-                        'id_jadwal_vitamin',
-                        $vitaminTerpilih
-                    );
-                }
-            });
-    }
+        $sudahDiberikan = $riwayat !== null;
+
+        // Hepatitis B-0 ditampilkan sampai anak berusia 7 hari.
+        // Jika sudah pernah diberikan, riwayatnya tetap ditampilkan.
+        if (Str::contains(Str::lower($item->jenis_vaksin), 'hepatitis b-0')) {
+            $umurHari = $tanggalLahir->copy()
+                ->startOfDay()
+                ->diffInDays($tanggalPemeriksaan->copy()->startOfDay());
+
+            if ($umurHari > 7 && ! $sudahDiberikan) {
+                return false;
+            }
+        }
+
+        $item->sudah_diberikan = $sudahDiberikan;
+        $item->tanggal_pemberian_tampil = $sudahDiberikan
+            ? Carbon::parse(
+                $riwayat->tanggal_pemberian
+                    ?? $riwayat->pemeriksaan?->tgl_pemeriksaan
+            )->format('d/m/Y')
+            : null;
+        $item->tempat_pemberian_tampil = $sudahDiberikan
+            ? ($riwayat->tempat_pemberian ?: 'Posyandu')
+            : null;
+
+        return true;
+    })->values();
+}
+
+private function jadwalVitaminTersedia(
+    Anak $anak,
+    int $umurBulan,
+    ?string $periodeVitamin
+): Collection {
+    return JadwalVitamin::query()
+        ->where('usia_min_bulan', '<=', $umurBulan)
+        ->where(function ($query) use ($umurBulan) {
+            $query->whereNull('usia_maks_bulan')
+                ->orWhere('usia_maks_bulan', '>=', $umurBulan);
+        })
+        ->orderBy('usia_min_bulan')
+        ->get()
+        ->map(function ($vitamin) use ($anak, $periodeVitamin) {
+            $periode = $periodeVitamin;
+
+            if (
+                $periode
+                && Str::contains(Str::lower($vitamin->jenis_vitamin), 'biru')
+            ) {
+                $periode = substr($periode, 0, 4) . '-tahunan';
+            }
+
+            $riwayat = $periode
+                ? PemberianVitaminAnak::query()
+                    ->where('anak_id', $anak->id)
+                    ->where('id_jadwal_vitamin', $vitamin->id_jadwal_vitamin)
+                    ->where('periode', $periode)
+                    ->first()
+                : null;
+
+            $vitamin->sudah_diberikan = $riwayat !== null;
+            $vitamin->dapat_diberikan = $periode !== null && $riwayat === null;
+            $vitamin->tanggal_pemberian_tampil = $riwayat?->tanggal_pemberian
+                ? Carbon::parse($riwayat->tanggal_pemberian)->format('d/m/Y')
+                : null;
+            $vitamin->tempat_pemberian_tampil = $riwayat?->tempat_pemberian;
+
+            return $vitamin;
+        });
+}
 
     /**
      * Memastikan anak berada di kelurahan/desa wilayah kerja Bidan.

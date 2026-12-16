@@ -12,25 +12,31 @@ class AnakRequest extends FormRequest
         return true;
     }
 
-    /**
-     * @return array<string, array<int, mixed>>
-     */
     public function rules(): array
     {
         $id = $this->route('anak')?->id;
 
         return [
             'ibu_id' => ['required', 'integer', Rule::exists('ibu', 'id')],
-            'nik_anak' => ['required', 'string', 'digits:16', Rule::unique('anak', 'nik_anak')->ignore($id)],
+
+            'nik_anak' => [
+                'required',
+                'string',
+                'digits:16',
+                Rule::unique('anak', 'nik_anak')->ignore($id),
+            ],
+
             'nama_anak' => [
                 'required',
                 'string',
                 'max:100',
                 'regex:/^[\pL]+(?:[ ]+[\pL]+)*$/u',
             ],
+
             'tempat_lahir' => ['required', 'string', 'max:100'],
             'tgl_lahir' => ['required', 'date', 'before_or_equal:today'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
+
             'nama_ayah' => [
                 'nullable',
                 'string',
@@ -38,15 +44,62 @@ class AnakRequest extends FormRequest
                 'regex:/^[\pL]+(?:[ ]+[\pL]+)*$/u',
             ],
 
-            // Vaksin dan vitamin bersifat opsional.
-            'vaksin' => ['nullable', 'string', 'max:255'],
             'vitamin' => ['nullable', 'string', 'max:255'],
+
+            // Riwayat vaksin awal anak.
+            'riwayat_vaksin' => ['nullable', 'array'],
+
+            'riwayat_vaksin.*.id_imunisasi' => [
+            'nullable',
+            'integer',
+        ],
+
+            'riwayat_vaksin.*.id_jadwal_imunisasi' => [
+                'nullable',
+                'integer',
+                'distinct',
+                Rule::exists('jadwal_imunisasi', 'id_jadwal_imunisasi'),
+            ],
+
+            'riwayat_vaksin.*.tanggal_pemberian' => [
+                'nullable',
+                'date',
+                'before_or_equal:today',
+            ],
+
+            'riwayat_vaksin.*.tempat_pemberian' => [
+                'nullable',
+                'string',
+                'max:150',
+            ],
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            foreach ($this->input('riwayat_vaksin', []) as $index => $vaksin) {
+                if (empty($vaksin['id_jadwal_imunisasi'])) {
+                    continue;
+                }
+
+                if (empty($vaksin['tanggal_pemberian'])) {
+                    $validator->errors()->add(
+                        "riwayat_vaksin.$index.tanggal_pemberian",
+                        'Tanggal pemberian vaksin wajib diisi.'
+                    );
+                }
+
+                if (empty($vaksin['tempat_pemberian'])) {
+                    $validator->errors()->add(
+                        "riwayat_vaksin.$index.tempat_pemberian",
+                        'Tempat pemberian vaksin wajib diisi.'
+                    );
+                }
+            }
+        });
+    }
+
     public function messages(): array
     {
         return [
@@ -61,10 +114,10 @@ class AnakRequest extends FormRequest
             'tgl_lahir.required' => 'Tanggal lahir wajib diisi.',
             'tgl_lahir.before_or_equal' => 'Tanggal lahir tidak boleh setelah hari ini.',
             'jenis_kelamin.required' => 'Jenis kelamin wajib dipilih.',
-            'vaksin.string' => 'Vaksin harus berupa teks.',
-            'vaksin.max' => 'Vaksin maksimal 255 karakter.',
-            'vitamin.string' => 'Vitamin harus berupa teks.',
-            'vitamin.max' => 'Vitamin maksimal 255 karakter.',
+            'riwayat_vaksin.*.id_jadwal_imunisasi.exists' => 'Jadwal vaksin tidak ditemukan.',
+            'riwayat_vaksin.*.id_jadwal_imunisasi.distinct' => 'Vaksin dengan dosis yang sama tidak boleh dipilih dua kali.',
+            'riwayat_vaksin.*.tanggal_pemberian.before_or_equal' => 'Tanggal pemberian tidak boleh setelah hari ini.',
+            'riwayat_vaksin.*.tempat_pemberian.max' => 'Tempat pemberian maksimal 150 karakter.',
         ];
     }
 }

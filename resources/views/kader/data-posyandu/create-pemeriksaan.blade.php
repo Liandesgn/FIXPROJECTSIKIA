@@ -123,7 +123,7 @@
                 </div>
 
                 <div>
-                    <label for="lingkar_kepala" class="{{ $labelClass }}">Lingkar Kepala (cm)</label>
+                    <label for="lingkar_kepala" class="{{ $labelClass }}">Lingkar Kepala (cm) {!! $star !!}</label>
                     <input type="number"
                            step="0.01"
                            min="1"
@@ -131,6 +131,7 @@
                            id="lingkar_kepala"
                            name="lingkar_kepala"
                            value="{{ old('lingkar_kepala') }}"
+                           required
                            placeholder="Contoh: 45.00"
                            class="{{ $field('lingkar_kepala') }}">
                     @error('lingkar_kepala')
@@ -139,7 +140,7 @@
                 </div>
 
                 <div>
-                    <label for="lila" class="{{ $labelClass }}">LILA (cm)</label>
+                    <label for="lila" class="{{ $labelClass }}">LILA (cm) {!! $star !!}</label>
                     <input type="number"
                            step="0.01"
                            min="1"
@@ -147,6 +148,7 @@
                            id="lila"
                            name="lila"
                            value="{{ old('lila') }}"
+                           required
                            placeholder="Contoh: 15.00"
                            class="{{ $field('lila') }}">
                     @error('lila')
@@ -154,17 +156,7 @@
                     @enderror
                 </div>
 
-                <div class="sm:col-span-2">
-                    <label for="catatan" class="{{ $labelClass }}">Catatan</label>
-                    <textarea id="catatan"
-                              name="catatan"
-                              rows="2"
-                              placeholder="Tuliskan catatan pemeriksaan (jika ada)"
-                              class="{{ $field('catatan') }}">{{ old('catatan') }}</textarea>
-                    @error('catatan')
-                        <p class="{{ $errorClass }}">{{ $message }}</p>
-                    @enderror
-                </div>
+            
             </div>
 
             {{-- Vaksin dan vitamin: diisi Bidan --}}

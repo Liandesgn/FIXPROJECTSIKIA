@@ -128,33 +128,52 @@ class Ibu extends Model
     }
 
    
-    public function scopeVisibleTo(Builder $query, User $user): Builder
-    {
-        if ($user->isSuperAdmin()) {
-            return $query;
-        }
+   public function scopeVisibleTo(Builder $query, User $user): Builder
+{
+    if ($user->isSuperAdmin()) {
+        return $query;
+    }
 
-        if ($user->isAdmin()) {
-            $puskesmasId = $user->admin?->puskesmas_id;
+    if ($user->isAdmin()) {
+        $puskesmasId = $user->admin?->puskesmas_id;
 
-            return $puskesmasId
-                ? $query->whereHas('wilayahKerja', function ($wilayahQuery) use ($puskesmasId) {
-                    $wilayahQuery->where('puskesmas_id', $puskesmasId);
-                })
-                : $query->whereRaw('1 = 0');
-        }
-
-        if ($user->isOrangTua()) {
-            return $query->where('user_id', $user->id);
-        }
-
-        $wilayahId = $user->bidan?->wilayah_kerja_id
-            ?? $user->kader?->wilayah_kerja_id
-            ?? $user->wilayah_kerja_id;
-
-        return $wilayahId
-            ? $query->where('wilayah_kerja_id', $wilayahId)
+        return $puskesmasId
+            ? $query->whereHas('wilayahKerja', function ($wilayahQuery) use ($puskesmasId) {
+                $wilayahQuery->where('puskesmas_id', $puskesmasId);
+            })
             : $query->whereRaw('1 = 0');
     }
+
+    if ($user->isOrangTua()) {
+        return $query->where('user_id', $user->id);
+    }
+
+    $user->loadMissing(['bidan', 'kader']);
+
+    $wilayahId = $user->bidan?->wilayah_kerja_id
+        ?? $user->kader?->wilayah_kerja_id
+        ?? $user->wilayah_kerja_id;
+
+  // Kader boleh melihat ibu dari semua RW
+// dalam kelurahan/desa penugasannya.
+if ($user->hasRole('kader')) {
+    $kelurahanId = $wilayahId
+        ? WilayahKerja::query()
+            ->whereKey($wilayahId)
+            ->value('kelurahan_desa_id')
+        : null;
+
+    return $kelurahanId
+        ? $query->whereHas('rt.rw', function ($rwQuery) use ($kelurahanId) {
+            $rwQuery->where('kelurahan_desa_id', $kelurahanId);
+        })
+        : $query->whereRaw('1 = 0');
+}
+
+    // Bidan tetap hanya melihat wilayah penugasannya.
+    return $wilayahId
+        ? $query->where('wilayah_kerja_id', $wilayahId)
+        : $query->whereRaw('1 = 0');
+}
 
 }

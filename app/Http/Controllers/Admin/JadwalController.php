@@ -144,6 +144,55 @@ private function kadersValid(array $kaderIds, Admin $admin, int $rwId): bool
             ->exists();
     }
 
+        /**
+         * Cek apakah desa sudah memiliki jadwal pemeriksaan pada tanggal tersebut.
+         */
+        private function pemeriksaanSudahAda(
+            int $wilayahId,
+            string $tanggal,
+            ?int $jadwalSaatIni = null
+        ): bool {
+            $wilayah = WilayahKerja::find($wilayahId);
+
+            if (!$wilayah) {
+                return false;
+            }
+
+            $query = DB::table('jadwal_pemeriksaan as jp')
+                ->join('jadwal as j', 'j.id_jadwal', '=', 'jp.id_jadwal')
+                ->join('wilayah_kerja as wk', 'wk.id', '=', 'jp.id_wilayah_kerja')
+                ->where('j.tanggal', $tanggal)
+                ->where('wk.kelurahan_desa_id', $wilayah->kelurahan_desa_id);
+
+            if ($jadwalSaatIni) {
+                $query->where('jp.id_jadwal', '!=', $jadwalSaatIni);
+            }
+
+            return $query->exists();
+        }
+
+        /**
+         * Cek apakah RW sudah memiliki jadwal Posyandu pada tanggal tersebut.
+         */
+        private function posyanduSudahAda(
+            int $rwId,
+            string $tanggal,
+            ?int $jadwalSaatIni = null
+        ): bool {
+            $query = DB::table('jadwal_posyandu as jp')
+                ->join('jadwal as j', 'j.id_jadwal', '=', 'jp.id_jadwal')
+                ->join('kegiatan_posyandu as kp', 'kp.id', '=', 'jp.id_kegiatan')
+                ->where('j.tanggal', $tanggal)
+                ->where('kp.rw_id', $rwId);
+
+            if ($jadwalSaatIni) {
+                $query->where('jp.id_jadwal', '!=', $jadwalSaatIni);
+            }
+
+            return $query->exists();
+        }
+
+
     /**
      * Memastikan jadwal yang diakses milik Puskesmas Admin.
      */
@@ -281,6 +330,8 @@ public function store(Request $request)
 {
     $admin = $this->adminLogin();
 
+    $tipeJadwal = $request->input('tipe_jadwal');
+    
     $data = $request->validate([
         'tipe_jadwal' => ['required', Rule::in(['posyandu', 'pemeriksaan'])],
         'jenis_kegiatan' => ['required', 'string', 'max:100'],
@@ -294,7 +345,11 @@ public function store(Request $request)
         'id_kader' => ['required_if:tipe_jadwal,posyandu', 'array', 'min:1', 'max:5'],
         'id_kader.*' => ['required', 'integer', 'distinct', 'exists:kader,id'],
 
-        'id_wilayah_kerja' => ['required_if:tipe_jadwal,pemeriksaan', 'nullable', 'integer'],
+        'id_wilayah_kerja' => [
+    Rule::requiredIf($tipeJadwal === 'pemeriksaan'),
+    'nullable',
+    'integer',
+],
         'catatan' => ['nullable', 'string'],
     ]);
 
@@ -321,51 +376,72 @@ public function store(Request $request)
             ]);
         }
     } else {
-        if (!$this->wilayahValid((int) $data['id_wilayah_kerja'], $admin)) {
+    if (!$this->wilayahValid((int) $data['id_wilayah_kerja'], $admin)) {
+        return back()->withInput()->withErrors([
+            'id_wilayah_kerja' => 'Wilayah tidak berada dalam Puskesmas Anda.',
+        ]);
+    }
+}
+
+// Cek jadwal ganda.
+if ($data['tipe_jadwal'] === 'posyandu') {
+    if ($this->posyanduSudahAda(
+        (int) $data['rw_id'],
+        $data['tanggal']
+    )) {
+        return back()->withInput()->withErrors([
+            'rw_id' => 'RW tersebut sudah memiliki jadwal Posyandu pada tanggal yang dipilih.',
+        ]);
+    }
+    } else {
+        if ($this->pemeriksaanSudahAda(
+            (int) $data['id_wilayah_kerja'],
+            $data['tanggal']
+        )) {
             return back()->withInput()->withErrors([
-                'id_wilayah_kerja' => 'Wilayah tidak berada dalam Puskesmas Anda.',
+                'id_wilayah_kerja' => 'Desa tersebut sudah memiliki jadwal Pemeriksaan Ibu Hamil pada tanggal yang dipilih.',
             ]);
         }
     }
 
-    DB::transaction(function () use ($data) {
-        $jadwal = Jadwal::create([
-            'jenis_kegiatan' => $data['jenis_kegiatan'],
-            'tanggal' => $data['tanggal'],
-            'waktu' => $data['waktu'],
-            'lokasi' => $data['lokasi'],
-        ]);
-
-        if ($data['tipe_jadwal'] === 'posyandu') {
-            $kegiatan = KegiatanPosyandu::create([
-                'id_wilayah' => null,
-                'rw_id' => $data['rw_id'],
+        DB::transaction(function () use ($data) {
+            $jadwal = Jadwal::create([
                 'jenis_kegiatan' => $data['jenis_kegiatan'],
                 'tanggal' => $data['tanggal'],
                 'waktu' => $data['waktu'],
                 'lokasi' => $data['lokasi'],
             ]);
 
-            $posyandu = JadwalPosyandu::create([
-                'id_jadwal' => $jadwal->id_jadwal,
-                'id_kegiatan' => $kegiatan->id,
-                'id_bidan' => $data['id_bidan'],
+            if ($data['tipe_jadwal'] === 'posyandu') {
+                $kegiatan = KegiatanPosyandu::create([
+                    'id_wilayah' => null,
+                    'rw_id' => $data['rw_id'],
+                    'jenis_kegiatan' => $data['jenis_kegiatan'],
+                    'tanggal' => $data['tanggal'],
+                    'waktu' => $data['waktu'],
+                    'lokasi' => $data['lokasi'],
+                ]);
 
-                // Kolom lama tetap diisi Kader pertama.
-                'id_kader' => $data['id_kader'][0],
-            ]);
+                $posyandu = JadwalPosyandu::create([
+                    'id_jadwal' => $jadwal->id_jadwal,
+                    'id_kegiatan' => $kegiatan->id,
+                    'id_bidan' => $data['id_bidan'],
 
-            // Simpan seluruh Kader ke tabel pivot.
-            $posyandu->kaders()->sync($data['id_kader']);
-        } else {
-            JadwalPemeriksaan::create([
-                'id_jadwal' => $jadwal->id_jadwal,
-                'id_wilayah_kerja' => $data['id_wilayah_kerja'],
-                'id_bidan' => $data['id_bidan'],
-                'catatan' => $data['catatan'] ?? null,
-            ]);
-        }
-    });
+                    // Kolom lama tetap diisi Kader pertama.
+                    'id_kader' => $data['id_kader'][0],
+                ]);
+
+                // Simpan seluruh Kader ke tabel pivot.
+                $posyandu->kaders()->sync($data['id_kader']);
+            } else {
+                JadwalPemeriksaan::create([
+                    'id_jadwal' => $jadwal->id_jadwal,
+                    'id_wilayah_kerja' => $data['id_wilayah_kerja'],
+                    'id_bidan' => $data['id_bidan'],
+                    'catatan' => $data['catatan'] ?? null,
+                ]);
+            }
+        });
 
     return redirect()
         ->route('admin.jadwal.index', [
@@ -436,7 +512,11 @@ public function update(Request $request, $id)
         'waktu' => ['required'],
         'lokasi' => ['required', 'string', 'max:255'],
 
-        'rw_id' => ['required_if:tipe_jadwal,posyandu', 'nullable', 'integer'],
+        'rw_id' => [
+    Rule::requiredIf($tipeJadwal === 'posyandu'),
+    'nullable',
+    'integer',
+],
         'id_bidan' => ['required', 'integer'],
 
         'id_kader' => [
@@ -481,6 +561,29 @@ public function update(Request $request, $id)
         }
     }
 
+        // Cek jadwal ganda saat edit.
+    // Jadwal yang sedang diedit tidak dihitung sebagai duplikat.
+    if ($tipeJadwal === 'posyandu') {
+        if ($this->posyanduSudahAda(
+            (int) $data['rw_id'],
+            $data['tanggal'],
+            (int) $jadwal->id_jadwal
+        )) {
+            return back()->withInput()->withErrors([
+                'rw_id' => 'RW tersebut sudah memiliki jadwal Posyandu pada tanggal yang dipilih.',
+            ]);
+        }
+    } else {
+        if ($this->pemeriksaanSudahAda(
+            (int) $data['id_wilayah_kerja'],
+            $data['tanggal'],
+            (int) $jadwal->id_jadwal
+        )) {
+            return back()->withInput()->withErrors([
+                'id_wilayah_kerja' => 'Desa tersebut sudah memiliki jadwal Pemeriksaan Ibu Hamil pada tanggal yang dipilih.',
+            ]);
+        }
+    }
     DB::transaction(function () use ($data, $jadwal, $posyandu, $pemeriksaan) {
         $jadwal->update([
             'jenis_kegiatan' => $data['jenis_kegiatan'],

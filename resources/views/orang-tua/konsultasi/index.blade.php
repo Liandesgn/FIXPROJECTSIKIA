@@ -122,7 +122,7 @@
 
                                 <div class="flex justify-between gap-2 text-[13px]">
                                     <span>Senin - Sabtu</span>
-                                    <span>08.00-11.00</span>
+                                    <span>08.00-21.00</span>
                                 </div>
 
                                 <div class="mt-1 flex justify-between gap-2 text-[13px]">
@@ -298,7 +298,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const senin = document.createElement('div');
             senin.className = 'flex justify-between gap-2 text-[13px]';
-            senin.innerHTML = '<span>Senin - Sabtu</span><span>08.00-11.00</span>';
+            senin.innerHTML = '<span>Senin - Sabtu</span><span>08.00-21.00</span>';
 
             const minggu = document.createElement('div');
             minggu.className = 'mt-1 flex justify-between gap-2 text-[13px]';

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\JadwalImunisasi;
+use App\Models\JadwalVitamin;
 use App\Enums\StatusKehamilanEnum;
 use App\Http\Requests\Admin\UpdateIbuRequest;
 use App\Models\Ibu;
@@ -9,6 +11,7 @@ use App\Models\KelurahanDesa;
 use App\Models\PemeriksaanIbu;
 use App\Models\Puskesmas;
 use App\Models\Rt;
+use App\Models\Rw;
 use App\Models\User;
 use App\Models\WilayahKerja;
 use Illuminate\Database\Eloquent\Builder;
@@ -64,11 +67,52 @@ class DataIbuController extends Controller
             ->paginate(10)
             ->withQueryString();
 
+                        // Mengambil pemeriksaan ibu yang paling terbaru pada halaman saat ini.
+            $pemeriksaanTerakhirIbu = PemeriksaanIbu::query()
+                ->whereIn('ibu_id', $ibus->getCollection()->modelKeys())
+                ->orderByDesc('tgl_pemeriksaan')
+                ->orderByDesc('id')
+                ->get()
+                ->unique('ibu_id')
+                ->keyBy('ibu_id');
+
+            foreach ($ibus as $ibu) {
+                $risiko = strtolower(trim(
+                    (string) $pemeriksaanTerakhirIbu->get($ibu->id)?->tingkat_risiko
+                ));
+
+                $statusPerhatian = match ($risiko) {
+                    'rendah', 'normal' => 'Tidak Perlu Perhatian',
+                    'sedang', 'tinggi' => 'Perlu Perhatian',
+                    default => 'Belum Ada Pemeriksaan',
+                };
+
+                $alasanPerhatian = match ($risiko) {
+                    'rendah', 'normal' => '-',
+                    'sedang' => 'Tekanan darah meningkat',
+                    'tinggi' => 'Indikasi preeklamsia',
+                    default => '-',
+                };
+
+                $ibu->setAttribute('status_perhatian', $statusPerhatian);
+                $ibu->setAttribute('alasan_perhatian', $alasanPerhatian);
+            }
+
+            $jadwalImunisasi = JadwalImunisasi::query()
+                ->orderBy('usia_min_bulan')
+                ->get();
+
+            $jadwalVitamin = JadwalVitamin::query()
+                ->orderBy('usia_min_bulan')
+                ->get();
+
         return view('data-ibu.index', [
             'ibus' => $ibus,
             'wilayahs' => $this->wilayahs($user),
             'statuses' => StatusKehamilanEnum::cases(),
             'base' => $this->base($request),
+            'jadwalImunisasi' => $jadwalImunisasi,
+            'jadwalVitamin' => $jadwalVitamin,
         ]);
     }
 
@@ -98,7 +142,16 @@ class DataIbuController extends Controller
         $ibu->load([
             'user',
             'wilayahKerja',
-            'anak',
+
+            'anak.pemeriksaanPosyandu.kegiatan.rw',
+            'anak.pemeriksaanPosyandu.kegiatan.rt',
+
+            'anak.pemeriksaanPosyandu.kader.user',
+            'anak.pemeriksaanPosyandu.bidan.user',
+            'anak.pemeriksaanPosyandu.pencatat',
+
+            'anak.pemeriksaanPosyandu.imunisasiAnak.jadwalImunisasi',
+            'anak.pemeriksaanPosyandu.pemberianVitaminAnak.jadwalVitamin',
         ]);
 
         $riwayatPemeriksaanIbu = PemeriksaanIbu::query()
@@ -342,47 +395,101 @@ public function statusKehamilan(Request $request, Ibu $ibu): View
             ->with('success', 'Data ibu berhasil diperbarui.');
     }
 
-    /**
-     * Mengambil wilayah yang boleh diakses pengguna.
-     */
-    private function wilayahQuery(User $user): Builder
-    {
-        $query = WilayahKerja::query();
+    
+/**
+ * Mengambil wilayah kerja sesuai hak akses pengguna.
+ */
+private function wilayahQuery(User $user): Builder
+{
+    $query = WilayahKerja::query();
 
-        if ($user->isSuperAdmin()) {
-            return $query;
-        }
+    // Super Admin dapat mengakses semua wilayah.
+    if ($user->isSuperAdmin()) {
+        return $query;
+    }
 
-        if ($user->isAdmin()) {
-            $user->loadMissing('admin');
+    // Admin hanya dapat mengakses wilayah di Puskesmas miliknya.
+    if ($user->isAdmin()) {
+        return $query->where(
+            'puskesmas_id',
+            $user->managedPuskesmasId() ?? 0
+        );
+    }
 
-            $puskesmasId = $user->admin?->puskesmas_id;
-
-            return $puskesmasId
-                ? $query->where('puskesmas_id', $puskesmasId)
-                : $query->whereRaw('1 = 0');
-        }
-
-        $user->loadMissing(['bidan', 'kader']);
+    // Bidan hanya dapat mengakses wilayah tugasnya.
+    if ($user->hasRole('bidan')) {
+        $user->loadMissing('bidan');
 
         $wilayahId = $user->bidan?->wilayah_kerja_id
-            ?? $user->kader?->wilayah_kerja_id
             ?? $user->wilayah_kerja_id;
 
-        return $wilayahId
-            ? $query->where('id', $wilayahId)
-            : $query->whereRaw('1 = 0');
+        return $query->whereKey($wilayahId ?? 0);
     }
 
-    /**
-     * Mengambil daftar wilayah sesuai hak akses pengguna.
-     */
-    private function wilayahs(User $user)
-    {
-        return $this->wilayahQuery($user)
-            ->orderBy('nama_wilayah')
-            ->get();
+    // Kader menggunakan wilayah tugas yang terdaftar.
+    if ($user->hasRole('kader')) {
+        $user->loadMissing('kader');
+
+        $wilayahId = $user->kader?->wilayah_kerja_id
+            ?? $user->wilayah_kerja_id;
+
+        return $query->whereKey($wilayahId ?? 0);
     }
+
+    return $query->whereRaw('1 = 0');
+}
+
+
+/**
+ * Mengambil wilayah yang boleh diakses pengguna.
+ */
+private function wilayahFilterQuery(User $user): Builder
+{
+    if (!$user->hasRole('kader')) {
+        return $this->wilayahQuery($user);
+    }
+
+    $user->loadMissing('kader');
+
+    $wilayahId = $user->kader?->wilayah_kerja_id
+        ?? $user->wilayah_kerja_id;
+
+    $kelurahanId = $wilayahId
+        ? WilayahKerja::whereKey($wilayahId)->value('kelurahan_desa_id')
+        : null;
+
+    return $kelurahanId
+        ? WilayahKerja::where('kelurahan_desa_id', $kelurahanId)
+        : WilayahKerja::whereRaw('1 = 0');
+}
+
+/**
+ * Mengambil daftar RW untuk filter.
+ */
+private function wilayahs(User $user)
+{
+    if ($user->hasRole('kader')) {
+        $user->loadMissing('kader');
+
+        $wilayahId = $user->kader?->wilayah_kerja_id
+            ?? $user->wilayah_kerja_id;
+
+        $kelurahanId = $wilayahId
+            ? WilayahKerja::whereKey($wilayahId)->value('kelurahan_desa_id')
+            : null;
+
+        return $kelurahanId
+            ? Rw::where('kelurahan_desa_id', $kelurahanId)
+                ->orderBy('nomor_rw')
+                ->get()
+            : collect();
+    }
+
+    return $this->wilayahQuery($user)
+        ->orderBy('nama_wilayah')
+        ->get();
+}
+
 
     /**
      * Mengambil awalan nama route berdasarkan role pengguna.

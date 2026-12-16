@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\PemeberianVitaminAnak;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -33,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class PemeriksaanPosyandu extends Model
 {
+    
     public const NORMAL = 'normal';
     public const PERLU_PERHATIAN = 'perlu_perhatian';
 
@@ -70,6 +72,14 @@ class PemeriksaanPosyandu extends Model
     public function kegiatan(): BelongsTo
     {
         return $this->belongsTo(KegiatanPosyandu::class, 'kegiatan_posyandu_id');
+    }
+    public function pemberianVitaminAnak(): HasMany
+    {
+        return $this->hasMany(
+            PemberianVitaminAnak::class,
+            'id_pemeriksaan',
+            'id'
+        );
     }
 
     public function kader(): BelongsTo
