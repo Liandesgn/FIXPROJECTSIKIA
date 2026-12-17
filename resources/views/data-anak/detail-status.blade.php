@@ -116,7 +116,7 @@
 
     $baris = [
         'Pemeriksaan terakhir' => $formatTanggal($tanggal),
-        'Umur' => $umur,
+        'Usia' => $umur,
         'BB / TB' => $formatAngka($berat) . ' kg / ' . $formatAngka($tinggi) . ' cm',
         'Vaksin' => $imunisasi,
         'Vitamin' => $vitamin,

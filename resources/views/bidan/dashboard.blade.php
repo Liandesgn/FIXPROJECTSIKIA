@@ -175,67 +175,127 @@
         @endforeach
     </section>
 
-    @php
-    $warnaStatus = function ($label) {
-        $l = strtolower($label);
-        return match (true) {
-            str_contains($l, 'belum') => '#94a3b8',
-            str_contains($l, 'sangat') => '#991b1b',
-            str_contains($l, 'tinggi') => '#dc2626',
-            str_contains($l, 'sedang') => '#d97706',
-            str_contains($l, 'waspada') => '#eab308',
-            str_contains($l, 'pendek') => '#ea580c',
-            default => '#16a34a',
-        };
-    };
-    $donat = [
-        ['Status ibu', 'ibu', collect($grafikIbu)->map(fn ($n, $k) => ['label' => $labelIbu[$k] ?? ucfirst($k), 'jumlah' => $n])->values()->all()],
-        ['Status anak', 'anak', collect($grafikAnak)->map(fn ($n, $k) => ['label' => $labelAnak[$k] ?? ucfirst($k), 'jumlah' => $n])->values()->all()],
+
+
+@php
+    $daftarGrafik = [
+        [
+            'judul' => 'Status Risiko Ibu Hamil',
+            'data' => $grafikIbu,
+            'label' => [
+                'rendah' => 'Risiko Rendah',
+                'sedang' => 'Risiko Sedang',
+                'tinggi' => 'Risiko Tinggi',
+            ],
+        ],
+        [
+            'judul' => 'Status Risiko Anak',
+            'data' => $grafikRisikoAnak,
+            'label' => [
+                'rendah' => 'Risiko Rendah',
+                'sedang' => 'Risiko Sedang',
+                'tinggi' => 'Risiko Tinggi',
+            ],
+        ],
+        [
+            'judul' => 'Status Stunting Anak',
+            'data' => $grafikStuntingAnak,
+            'label' => [
+                'normal' => 'Normal',
+                'waspada' => 'Normal (Waspada)',
+                'pendek' => 'Pendek (Stunting)',
+                'sangat_pendek' => 'Sangat Pendek (Stunting Berat)',
+            ],
+        ],
+    ];
+
+    $warnaGrafik = [
+        'rendah' => '#16a34a',
+        'normal' => '#16a34a',
+        'sedang' => '#d97706',
+        'waspada' => '#eab308',
+        'tinggi' => '#dc2626',
+        'pendek' => '#ea580c',
+        'sangat_pendek' => '#991b1b',
     ];
 @endphp
+
 <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
     <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
-        <h2 class="text-lg font-bold text-[#542D3D]">Grafik status ibu dan anak</h2>
-        <p class="mt-0.5 text-sm text-slate-600">Berdasarkan hasil pemeriksaan terakhir.</p>
+        <h2 class="text-lg font-bold text-[#542D3D]">
+            Grafik Status Ibu dan Anak
+        </h2>
+        <p class="mt-0.5 text-sm text-slate-600">
+            Berdasarkan hasil pemeriksaan terakhir.
+        </p>
     </div>
-    <div class="grid grid-cols-1 divide-y divide-[#F1D5E0] md:grid-cols-2 md:divide-x md:divide-y-0">
-        @foreach ($donat as [$judul, $satuan, $items])
+
+    <div class="grid grid-cols-1 gap-5 p-5">
+        @foreach ($daftarGrafik as $grafik)
             @php
-                $total = collect($items)->sum('jumlah');
-                $awal = 0;
-                $bagian = [];
-                foreach ($items as $item) {
-                    if ($total > 0 && $item['jumlah'] > 0) {
-                        $akhir = $awal + $item['jumlah'] / $total * 100;
-                        $bagian[] = $warnaStatus($item['label']) . " {$awal}% {$akhir}%";
-                        $awal = $akhir;
-                    }
-                }
-                $latar = $bagian ? 'conic-gradient(' . implode(', ', $bagian) . ')' : '#e2e8f0';
+                $total = array_sum($grafik['data']);
+                $maksimum = max(1, ...array_values($grafik['data']));
+                $interval = max(1, (int) ceil($maksimum / 5));
+                $skalaMaksimum = $interval * 5;
             @endphp
-            <div class="p-5">
-                <h3 class="mb-4 text-center text-sm font-bold text-[#542D3D]">{{ $judul }}</h3>
-                <div class="flex flex-col items-center gap-5 sm:flex-row md:flex-col xl:flex-row">
-                    <div class="relative h-40 w-40 shrink-0 rounded-full" style="background: {{ $latar }}" role="img" aria-label="{{ $judul }}: total {{ $total }} {{ $satuan }}">
-                        <div class="absolute inset-7 flex flex-col items-center justify-center rounded-full bg-white">
-                            <span class="text-2xl font-bold leading-none text-[#542D3D]">{{ $total }}</span>
-                            <span class="mt-1 text-xs text-slate-500">{{ $satuan }}</span>
+
+            <div class="rounded-xl border border-[#F1D5E0] p-4">
+                <h3 class="mb-5 text-sm font-bold text-[#542D3D]">
+                    {{ $grafik['judul'] }}
+                </h3>
+
+                {{-- Grafik batang horizontal --}}
+                <div class="space-y-4">
+                    @foreach ($grafik['data'] as $key => $jumlah)
+                        @php
+                            $persentase = ($jumlah / $skalaMaksimum) * 100;
+                            $warna = $warnaGrafik[$key] ?? '#94a3b8';
+                        @endphp
+
+                        <div class="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[155px_minmax(0,1fr)]">
+                            {{-- Label risiko di kiri --}}
+                            <span class="text-xs font-medium leading-tight text-slate-700">
+                                {{ $grafik['label'][$key] }}
+                            </span>
+
+                            {{-- Batang di kanan --}}
+                            <div class="flex min-w-0 items-center gap-2">
+                                <div class="h-6 min-w-0 flex-1 overflow-hidden rounded bg-slate-100">
+                                    <div
+                                        class="h-full rounded transition-all duration-500"
+                                        style="width: {{ $persentase }}%; background-color: {{ $warna }};"
+                                    ></div>
+                                </div>
+
+                                <span class="w-8 shrink-0 text-right text-xs font-bold text-[#542D3D]">
+                                    {{ $jumlah }}
+                                </span>
+                            </div>
                         </div>
-                    </div>
-                    <ul class="w-full min-w-0 space-y-2">
-                        @foreach ($items as $item)
-                            <li class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                                <span class="h-3 w-3 shrink-0 rounded-full" style="background-color: {{ $warnaStatus($item['label']) }}"></span>
-                                <span class="min-w-0 flex-1 text-slate-700">{{ $item['label'] }}</span>
-                                <span class="whitespace-nowrap font-bold text-[#542D3D]">{{ $item['jumlah'] }} ({{ $total > 0 ? round($item['jumlah'] / $total * 100) : 0 }}%)</span>
-                            </li>
-                        @endforeach
-                    </ul>
+                    @endforeach
                 </div>
+
+                {{-- Skala jumlah di bawah --}}
+                <div class="ml-[122px] mt-3 sm:ml-[167px]">
+                    <div class="flex justify-between border-t border-slate-300 pt-2 text-[10px] text-slate-500">
+                        @for ($i = 0; $i <= 5; $i++)
+                            <span>{{ $interval * $i }}</span>
+                        @endfor
+                    </div>
+                    <p class="mt-1 text-center text-xs font-medium text-slate-600">
+                        Jumlah orang
+                    </p>
+                </div>
+
+                <p class="mt-4 text-xs text-slate-500">
+                    Total data: <strong>{{ $total }} orang</strong>
+                </p>
             </div>
         @endforeach
     </div>
 </section>
+
+
 
     {{-- JADWAL TERDEKAT --}}
         <div class="{{ $panel }}">

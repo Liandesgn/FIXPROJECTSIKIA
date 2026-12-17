@@ -114,241 +114,262 @@
         Puskesmas: {{ $namaPuskesmas }}
     </p>
 
-    {{-- 1. REKAP KESEHATAN --}}
-    @if ($tab === 'rekap-kesehatan')
+   
+{{-- 1. REKAP KESEHATAN --}}
+@if ($tab === 'rekap-kesehatan')
 
-        <table class="ringkasan">
-            <tbody>
+    <h3>A. Rekap Kesehatan Ibu Hamil</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Puskesmas</th>
+                <th>Jumlah Ibu Hamil</th>
+                <th>Risiko Rendah</th>
+                <th>Risiko Sedang</th>
+                <th>Risiko Tinggi</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ($data as $item)
                 <tr>
-                    <td>
-                        <span class="label">Ibu Hamil</span>
-                        <span class="angka">
-                            {{ number_format($ringkasan['ibu_hamil'] ?? 0) }}
-                        </span>
+                    <td>{{ $item->nama_puskesmas }}</td>
+                    <td class="center">{{ number_format($item->ibu_hamil) }}</td>
+                    <td class="center">{{ number_format($item->ibu_risiko_rendah) }}</td>
+                    <td class="center">{{ number_format($item->ibu_risiko_sedang) }}</td>
+                    <td class="center">{{ number_format($item->ibu_risiko_tinggi) }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+
+    <h3>B. Rekap Kesehatan Anak</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th rowspan="2">Puskesmas</th>
+                <th rowspan="2">Jumlah Anak</th>
+                <th colspan="3">Tingkat Risiko</th>
+                <th colspan="4">Status Stunting</th>
+            </tr>
+            <tr>
+                <th>Rendah</th>
+                <th>Sedang</th>
+                <th>Tinggi</th>
+                <th>Normal</th>
+                <th>Waspada</th>
+                <th>Pendek</th>
+                <th>Sangat Pendek</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ($data as $item)
+                <tr>
+                    <td>{{ $item->nama_puskesmas }}</td>
+                    <td class="center">{{ number_format($item->anak) }}</td>
+                    <td class="center">{{ number_format($item->anak_risiko_rendah) }}</td>
+                    <td class="center">{{ number_format($item->anak_risiko_sedang) }}</td>
+                    <td class="center">{{ number_format($item->anak_risiko_tinggi) }}</td>
+                    <td class="center">{{ $item->stunting_normal ?? '—' }}</td>
+                    <td class="center">{{ $item->stunting_waspada ?? '—' }}</td>
+                    <td class="center">{{ $item->stunting_pendek ?? '—' }}</td>
+                    <td class="center">{{ $item->stunting_sangat_pendek ?? '—' }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+
+
+{{-- 2. LAPORAN KEGIATAN --}}
+@elseif ($tab === 'laporan-kegiatan')
+
+    {{-- A. Pemeriksaan Ibu Hamil --}}
+    <h3>A. Pemeriksaan Ibu Hamil</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Tanggal</th>
+                <th>Jenis Kegiatan</th>
+                <th>Puskesmas</th>
+                <th>Lokasi</th>
+                <th>Ibu Hadir</th>
+                <th>Ibu Tidak Hadir</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($jadwalPemeriksaanIbu as $item)
+                <tr>
+                    <td class="center">
+                        {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
                     </td>
-
-                    <td>
-                        <span class="label">Anak</span>
-                        <span class="angka">
-                            {{ number_format($ringkasan['anak'] ?? 0) }}
-                        </span>
+                    <td>Pemeriksaan Ibu Hamil</td>
+                    <td>{{ $item->nama_puskesmas ?? '-' }}</td>
+                    <td>{{ $item->lokasi ?? '-' }}</td>
+                    <td class="center">
+                        {{ number_format($item->ibu_diperiksa_count ?? 0) }}
                     </td>
-
-                    <td>
-                        <span class="label">Ibu Risiko Tinggi</span>
-                        <span class="angka">
-                            {{ number_format($ringkasan['ibu_risiko_tinggi'] ?? 0) }}
-                        </span>
-                    </td>
-
-                    <td>
-                        <span class="label">Anak Stunting</span>
-                        <span class="angka">
-                            {{ isset($ringkasan['anak_stunting'])
-                                ? number_format($ringkasan['anak_stunting'])
-                                : '—' }}
-                        </span>
+                    <td class="center">
+                        {{ number_format($item->ibu_belum_diperiksa ?? 0) }}
                     </td>
                 </tr>
-            </tbody>
-        </table>
-
-        <h3>Rekap per Puskesmas</h3>
-
-        <table>
-            <thead>
+            @empty
                 <tr>
-                    <th>Puskesmas</th>
-                    <th>Ibu Hamil</th>
-                    <th>Anak</th>
-                    <th>Risiko Rendah</th>
-                    <th>Risiko Sedang</th>
-                    <th>Risiko Tinggi</th>
-                    <th>Stunting</th>
+                    <td colspan="7" class="center">
+                        Belum ada kegiatan pemeriksaan Ibu Hamil.
+                    </td>
                 </tr>
-            </thead>
+            @endforelse
+        </tbody>
+    </table>
 
-            <tbody>
-                @forelse ($data as $item)
-                    <tr>
-                        <td class="bold">
-                            {{ $item->nama_puskesmas }}
-                        </td>
+    {{-- B. Kegiatan Posyandu --}}
+    <h3>B. Kegiatan Posyandu</h3>
 
-                        <td class="center">
-                            {{ number_format($item->ibu_hamil) }}
-                        </td>
-
-                        <td class="center">
-                            {{ number_format($item->anak) }}
-                        </td>
-
-                        <td class="center">
-                            {{ number_format($item->risiko_rendah) }}
-                        </td>
-
-                        <td class="center">
-                            {{ number_format($item->risiko_sedang) }}
-                        </td>
-
-                        <td class="center">
-                            {{ number_format($item->risiko_tinggi) }}
-                        </td>
-
-                        <td class="center">
-                            {{ $item->anak_stunting !== null
-                                ? number_format($item->anak_stunting)
-                                : '—' }}
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="center">
-                            Belum ada data.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-
-    {{-- 2. LAPORAN KEGIATAN --}}
-    @elseif ($tab === 'laporan-kegiatan')
-
-        <table>
-            <thead>
+    <table>
+        <thead>
+            <tr>
+                <th>Tanggal</th>
+                <th>Jenis Kegiatan</th>
+                <th>Posyandu</th>
+                <th>Lokasi</th>
+                <th>Anak Hadir</th>
+                <th>Anak Tidak Hadir</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($kegiatanPosyandu as $item)
                 <tr>
-                    <th>Tanggal</th>
-                    <th>Jenis Kegiatan</th>
-                    <th>Puskesmas</th>
-                    <th>Posyandu</th>
-                    <th>Lokasi</th>
-                    <th>Anak Diperiksa</th>
+                    <td class="center">
+                        {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
+                    </td>
+                    <td>Kegiatan Posyandu</td>
+                    <td>{{ $item->nama_posyandu ?? '-' }}</td>
+                    <td>{{ $item->lokasi ?? '-' }}</td>
+                    <td class="center">
+                        {{ number_format($item->pemeriksaan_count ?? 0) }}
+                    </td>
+                    <td class="center">
+                        {{ number_format($item->anak_belum_diperiksa ?? 0) }}
+                    </td>
                 </tr>
-            </thead>
-
-            <tbody>
-                @forelse ($data as $item)
-                    <tr>
-                        <td class="center">
-                            {{ $item->tanggal
-                                ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y')
-                                : '-' }}
-                        </td>
-
-                        <td>{{ $item->jenis_kegiatan ?? '-' }}</td>
-
-                        <td>{{ $item->nama_puskesmas ?? '-' }}</td>
-
-                        <td>{{ $item->nama_posyandu ?? '-' }}</td>
-
-                        <td>{{ $item->lokasi ?? '-' }}</td>
-
-                        <td class="center">
-                            {{ number_format($item->pemeriksaan_count ?? 0) }}
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" class="center">
-                            Belum ada data kegiatan.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-
-    {{-- 3. DATA RISIKO --}}
-    @elseif ($tab === 'data-risiko')
-
-        <table>
-            <thead>
+            @empty
                 <tr>
-                    <th>Nama</th>
-                    <th>Kategori</th>
-                    <th>Puskesmas</th>
-                    <th>Kelurahan/Desa</th>
-                    <th>Risiko</th>
-                    <th>Stunting</th>
-                    <th>Pemeriksaan Terakhir</th>
+                    <td colspan="7" class="center">
+                        Belum ada kegiatan Posyandu.
+                    </td>
                 </tr>
-            </thead>
+            @endforelse
+        </tbody>
+    </table>
 
-            <tbody>
-                @forelse ($data as $item)
-                    <tr>
-                        <td class="bold">
-                            {{ $item->nama }}
-                        </td>
 
-                        <td>{{ $item->jenis }}</td>
+   
+{{-- 3. DATA RISIKO --}}
+@elseif ($tab === 'data-risiko')
 
-                        <td>{{ $item->nama_puskesmas }}</td>
+    {{-- A. Data Risiko Ibu Hamil --}}
+    <h3>A. Data Risiko Ibu Hamil</h3>
 
-                        <td>{{ $item->kelurahan_desa }}</td>
-
-                        <td>{{ $item->risiko }}</td>
-
-                        <td>{{ $item->stunting }}</td>
-
-                        <td class="center">
-                            {{ $item->tanggal
-                                ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y')
-                                : '-' }}
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="center">
-                            Belum ada data risiko.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-
-    {{-- 4. REKAP KEGIATAN --}}
-    @elseif ($tab === 'rekap-kegiatan')
-
-        <table>
-            <thead>
+    <table>
+        <thead>
+            <tr>
+                <th>Nama</th>
+                <th>Puskesmas</th>
+                <th>Kelurahan/Desa</th>
+                <th>Risiko</th>
+                <th>Pemeriksaan Terakhir</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($dataRisikoIbu as $item)
                 <tr>
-                    <th>Bulan</th>
-                    <th>Pemeriksaan Ibu Hamil</th>
-                    <th>Pemeriksaan Anak</th>
-                    <th>Kegiatan Posyandu</th>
+                    <td class="bold">{{ $item->nama }}</td>
+                    <td>{{ $item->nama_puskesmas }}</td>
+                    <td>{{ $item->kelurahan_desa }}</td>
+                    <td>{{ $item->risiko }}</td>
+                    <td class="center">
+                        {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
+                    </td>
                 </tr>
-            </thead>
+            @empty
+                <tr>
+                    <td colspan="5" class="center">
+                        Belum ada data risiko Ibu Hamil.
+                    </td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
 
-            <tbody>
-                @forelse ($data as $item)
-                    <tr>
-                        <td class="bold">
-                            {{ $item->bulan }}
-                        </td>
+    {{-- B. Data Risiko Anak --}}
+    <h3>B. Data Risiko Anak</h3>
 
-                        <td class="center">
-                            {{ number_format($item->pemeriksaan_ibu) }}
-                        </td>
+    <table>
+        <thead>
+            <tr>
+                <th>Nama</th>
+                <th>Puskesmas</th>
+                <th>Kelurahan/Desa</th>
+                <th>Risiko</th>
+                <th>Stunting</th>
+                <th>Pemeriksaan Terakhir</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($dataRisikoAnak as $item)
+                <tr>
+                    <td class="bold">{{ $item->nama }}</td>
+                    <td>{{ $item->nama_puskesmas }}</td>
+                    <td>{{ $item->kelurahan_desa }}</td>
+                    <td>{{ $item->risiko }}</td>
+                    <td>{{ $item->stunting }}</td>
+                    <td class="center">
+                        {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="6" class="center">
+                        Belum ada data risiko Anak.
+                    </td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
 
-                        <td class="center">
-                            {{ number_format($item->pemeriksaan_anak) }}
-                        </td>
 
-                        <td class="center">
-                            {{ number_format($item->kegiatan_posyandu) }}
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="4" class="center">
-                            Belum ada rekap kegiatan.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
+{{-- 4. REKAP KEGIATAN --}}
+@elseif ($tab === 'rekap-kegiatan')
 
-    @endif
+    <table>
+        <thead>
+            <tr>
+                <th>Bulan</th>
+                <th>Pemeriksaan Ibu Hamil</th>
+                <th>Pemeriksaan Anak</th>
+                <th>Kegiatan Posyandu</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($data as $item)
+                <tr>
+                    <td class="bold">{{ $item->bulan }}</td>
+                    <td class="center">{{ number_format($item->pemeriksaan_ibu) }}</td>
+                    <td class="center">{{ number_format($item->pemeriksaan_anak) }}</td>
+                    <td class="center">{{ number_format($item->kegiatan_posyandu) }}</td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="4" class="center">Belum ada rekap kegiatan.</td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
+
+@endif
+
 
 </body>
 </html>

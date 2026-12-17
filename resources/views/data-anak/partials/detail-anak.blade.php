@@ -232,6 +232,7 @@ $daftarPemberian = function ($pemeriksaan, string $jenis) {
     // Identitas anak
     $nikAnak          = $ambil($anak, ['nik_anak', 'nik']);
     $tanggalLahirAnak = $ambil($anak, ['tanggal_lahir', 'tgl_lahir']);
+    
     $tempatLahirAnak  = $ambil($anak, ['tempat_lahir']);
     $jenisKelaminAnak = match (strtoupper((string) $ambil($anak, ['jenis_kelamin', 'jk']))) {
         'L', 'LAKI-LAKI' => 'Laki-laki',
@@ -275,35 +276,18 @@ $daftarPemberian = function ($pemeriksaan, string $jenis) {
     $keysHp          = ['nomor_hp', 'no_hp', 'no_telepon', 'telepon', 'phone'];
     $nomorHp         = $ambil($ibu, $keysHp) ?? $ambil($ibu?->user, $keysHp);
 
-    // Isi kartu identitas per role
-    if ($isAdmin) {
-        $judulIdentitas = 'Data Anak';
-        $dataIdentitas = [
-            'NIK'           => $nikAnak ?: '-',
-            'Nama'          => $anak->nama_anak ?: '-',
-            'Tanggal Lahir' => $formatTanggal($tanggalLahirAnak),
-            'Tempat Lahir'  => $tempatLahirAnak ?: '-',
-            'JK'            => $jenisKelaminAnak,
-        ];
-    } elseif ($isIbu) {
-        $judulIdentitas = 'Identitas Anak';
-        $dataIdentitas = [
-            'Nama Anak'     => $anak->nama_anak ?: '-',
-            'Usia'          => $labelUsia,
-            'Jenis Kelamin' => $jenisKelaminAnak,
-            'Posyandu'      => $posyanduDari($ibu?->wilayahKerja),
-        ];
-    } else {
-        // Bidan dan Kader
-        $judulIdentitas = 'Identitas';
-        $dataIdentitas = [
-            'Nama Anak' => $anak->nama_anak ?: '-',
-            'Usia'      => $labelUsia,
-            'Nama Ibu'  => $ibu?->user?->name ?? '-',
-            'Alamat'    => $alamatDari($ibu?->wilayahKerja),
-            'Posyandu'  => $posyanduDari($ibu?->wilayahKerja),
-        ];
-    }
+    
+// Identitas Anak untuk semua role
+$judulIdentitas = 'Identitas Anak';
+
+$dataIdentitas = [
+    'NIK'           => $nikAnak ?: '-',
+    'Nama'          => $anak->nama_anak ?: '-',
+    'Tanggal Lahir' => $formatTanggal($tanggalLahirAnak),
+    'Tempat Lahir'  => $tempatLahirAnak ?: '-',
+    'Jenis Kelamin' => $jenisKelaminAnak,
+];
+
 
     $dataIbu = [
         'NIK'           => $nikIbu ?: '-',
@@ -530,7 +514,7 @@ $daftarPemberian = function ($pemeriksaan, string $jenis) {
         <section class="{{ $kartu }} flex flex-col">
             <div class="{{ $kepala }}">
                 <h2 class="text-base font-bold text-[#542D3D]">
-                    {{ $isIbu ? 'Status Pertumbuhan' : ($isAdmin ? 'Status Terkini' : 'Status Stunting') }}
+                    Status Terkini
                 </h2>
             </div>
 

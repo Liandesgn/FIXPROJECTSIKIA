@@ -141,7 +141,7 @@
 
         <div data-hamil-fields class="{{ $isHamilNow ? '' : 'hidden' }}">
             <label for="usia_kehamilan" class="{{ $labelClass }}">Usia Kehamilan (minggu) {!! $star !!}</label>
-            <input id="usia_kehamilan" type="number" name="usia_kehamilan" min="1" max="42"
+            <input id="usia_kehamilan" type="number" name="usia_kehamilan" min="1" max="43"
                    value="{{ old('usia_kehamilan', $profil?->usia_kehamilan) }}"
                    placeholder="Masukkan usia kehamilan (minggu)" class="{{ $fieldClass }}">
             @error('usia_kehamilan') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
@@ -220,7 +220,7 @@
 
                     const usia = Number(usiaKehamilan.value);
 
-                    if (!Number.isInteger(usia) || usia < 1 || usia > 42) {
+                   if (!Number.isInteger(usia) || usia < 1 || usia > 43) {
                         hpl.value = '';
                         return;
                     }

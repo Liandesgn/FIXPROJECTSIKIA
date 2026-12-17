@@ -104,7 +104,7 @@ class UpdateIbuRequest extends FormRequest
             'status_kehamilan.required' => 'Status kehamilan wajib dipilih.',
             'usia_kehamilan.required_if' => 'Usia kehamilan wajib diisi jika status ibu hamil.',
             'usia_kehamilan.min' => 'Usia kehamilan minimal 1 minggu.',
-            'usia_kehamilan.max' => 'Usia kehamilan maksimal 42 minggu.',
+            'usia_kehamilan.max' => 'Usia kehamilan maksimal 43 minggu.',
         ];
     }
 }

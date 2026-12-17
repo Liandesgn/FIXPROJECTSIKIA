@@ -14,7 +14,7 @@ class DashboardController extends Controller
     {
         $user = $request->user()->load('admin');
 
-        // Admin mengelola data berdasarkan Puskesmas.
+        // Admin hanya mengelola data dari Puskesmas miliknya.
         $puskesmasId = $user->managedPuskesmasId()
             ?? $user->admin?->puskesmas_id;
 
@@ -22,7 +22,6 @@ class DashboardController extends Controller
             ? DB::table('puskesmas')->where('id', $puskesmasId)->first()
             : null;
 
-        // Nilai awal statistik.
         $stats = [
             'kelurahan' => 0,
             'posyandu' => 0,
@@ -36,27 +35,26 @@ class DashboardController extends Controller
 
         $perKelurahan = collect();
 
-        // Data awal grafik risiko kehamilan.
-        $grafikRisikoIbu = [
-            ['label' => 'Rendah', 'jumlah' => 0, 'persentase' => 0],
-            ['label' => 'Sedang', 'jumlah' => 0, 'persentase' => 0],
-            ['label' => 'Tinggi', 'jumlah' => 0, 'persentase' => 0],
-        ];
+        // Periode grafik otomatis mengikuti bulan dan tahun sekarang.
+        $awalBulan = now()->startOfMonth()->toDateString();
+        $akhirBulan = now()->endOfMonth()->toDateString();
+        $bulanGrafik = now()->translatedFormat('F Y');
 
-        // Data awal grafik status stunting.
-        $grafikStunting = [
-            ['label' => 'Normal', 'jumlah' => 0, 'persentase' => 0],
-            ['label' => 'Normal (waspada)', 'jumlah' => 0, 'persentase' => 0],
-            ['label' => 'Pendek (stunting)', 'jumlah' => 0, 'persentase' => 0],
-            ['label' => 'Sangat pendek (stunting berat)', 'jumlah' => 0, 'persentase' => 0],
-        ];
+        $grafikRisikoIbuPerKelurahan = [];
+        $grafikRisikoAnakPerKelurahan = [];
+        $grafikStuntingPerKelurahan = [];
 
         if ($puskesmasId) {
 
-            // Jumlah Kelurahan/Desa pada Puskesmas Admin.
-            $stats['kelurahan'] = DB::table('kelurahan_desa')
+            // Daftar seluruh Kelurahan/Desa milik Puskesmas Admin.
+            // Tetap ditampilkan meskipun belum memiliki pemeriksaan.
+            $daftarKelurahan = DB::table('kelurahan_desa')
                 ->where('puskesmas_id', $puskesmasId)
-                ->count();
+                ->select('id', 'nama_kelurahan_desa')
+                ->orderBy('nama_kelurahan_desa')
+                ->get();
+
+            $stats['kelurahan'] = $daftarKelurahan->count();
 
             // Jumlah Posyandu dihitung dari RW unik yang memiliki kegiatan.
             $rwPosyandu = DB::table('jadwal_posyandu as jp')
@@ -109,12 +107,11 @@ class DashboardController extends Controller
                 ->count();
 
             /*
-             * GRAFIK STATUS RISIKO KEHAMILAN
-             *
-             * Ambil satu pemeriksaan terbaru untuk setiap ibu.
-             * Jika tanggal pemeriksaan sama, ID terbesar dianggap terbaru.
+             * KARTU IBU RISIKO TINGGI
+             * Tetap menggunakan pemeriksaan terbaru sepanjang waktu,
+             * agar perilaku kartu statistik sebelumnya tidak berubah.
              */
-            $pemeriksaanIbuTerbaru = DB::table('pemeriksaan_ibu as pi')
+            $pemeriksaanIbuTerbaruSemua = DB::table('pemeriksaan_ibu as pi')
                 ->join('ibu as i', 'i.id', '=', 'pi.ibu_id')
                 ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
                 ->where('wk.puskesmas_id', $puskesmasId)
@@ -130,116 +127,177 @@ class DashboardController extends Controller
                 ->select('pi.tingkat_risiko')
                 ->get();
 
-            foreach ($pemeriksaanIbuTerbaru as $pemeriksaan) {
-                $risiko = strtolower(trim($pemeriksaan->tingkat_risiko ?? ''));
-
-                foreach ($grafikRisikoIbu as &$kategori) {
-                    if (strtolower($kategori['label']) === $risiko) {
-                        $kategori['jumlah']++;
-                        break;
-                    }
-                }
-                unset($kategori);
-            }
-
-            // Hitung persentase risiko kehamilan.
-            $totalIbuBerisiko = array_sum(array_column($grafikRisikoIbu, 'jumlah'));
-
-            foreach ($grafikRisikoIbu as &$kategori) {
-                $kategori['persentase'] = $totalIbuBerisiko > 0
-                    ? round(($kategori['jumlah'] / $totalIbuBerisiko) * 100, 1)
-                    : 0;
-            }
-            unset($kategori);
-
-            // Statistik jumlah ibu dengan risiko tinggi mengikuti data terbaru.
-            $stats['ibu_risiko_tinggi'] = collect($grafikRisikoIbu)
-                ->firstWhere('label', 'Tinggi')['jumlah'] ?? 0;
+            $stats['ibu_risiko_tinggi'] = $pemeriksaanIbuTerbaruSemua
+                ->filter(fn ($item) => strtolower(trim($item->tingkat_risiko ?? '')) === 'tinggi')
+                ->count();
 
             /*
-             * GRAFIK STATUS STUNTING
-             *
-             * Ambil satu pemeriksaan terbaru untuk setiap anak.
-             * Data anak dibatasi berdasarkan Puskesmas Admin.
+             * DATA PEMERIKSAAN IBU DALAM BULAN BERJALAN
+             * Satu pemeriksaan terbaru untuk setiap ibu di bulan ini.
              */
-            $pemeriksaanAnakTerbaru = DB::table('pemeriksaan_posyandu as pp')
+            $pemeriksaanIbuBulanIni = DB::table('pemeriksaan_ibu as pi')
+                ->join('ibu as i', 'i.id', '=', 'pi.ibu_id')
+                ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
+                ->where('wk.puskesmas_id', $puskesmasId)
+                ->whereBetween('pi.tgl_pemeriksaan', [$awalBulan, $akhirBulan])
+                ->whereRaw("
+                    pi.id = (
+                        SELECT pi2.id
+                        FROM pemeriksaan_ibu as pi2
+                        WHERE pi2.ibu_id = pi.ibu_id
+                        AND pi2.tgl_pemeriksaan BETWEEN ? AND ?
+                        ORDER BY pi2.tgl_pemeriksaan DESC, pi2.id DESC
+                        LIMIT 1
+                    )
+                ", [$awalBulan, $akhirBulan])
+                ->select([
+                    'wk.kelurahan_desa_id',
+                    'pi.tingkat_risiko',
+                ])
+                ->get();
+
+            /*
+             * DATA PEMERIKSAAN ANAK DALAM BULAN BERJALAN
+             * Satu pemeriksaan terbaru untuk setiap anak di bulan ini.
+             */
+            $pemeriksaanAnakBulanIni = DB::table('pemeriksaan_posyandu as pp')
                 ->join('anak as a', 'a.id', '=', 'pp.anak_id')
                 ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
                 ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
                 ->where('wk.puskesmas_id', $puskesmasId)
+                ->whereBetween('pp.tgl_pemeriksaan', [$awalBulan, $akhirBulan])
                 ->whereRaw("
                     pp.id = (
                         SELECT pp2.id
                         FROM pemeriksaan_posyandu as pp2
                         WHERE pp2.anak_id = pp.anak_id
+                        AND pp2.tgl_pemeriksaan BETWEEN ? AND ?
                         ORDER BY pp2.tgl_pemeriksaan DESC, pp2.id DESC
                         LIMIT 1
                     )
-                ")
+                ", [$awalBulan, $akhirBulan])
                 ->select([
-                    'pp.status_stunting',
+                    'wk.kelurahan_desa_id',
                     'pp.tingkat_risiko',
-                    'pp.z_score_tbu',
+                    'pp.status_stunting',
                 ])
                 ->get();
 
-            foreach ($pemeriksaanAnakTerbaru as $pemeriksaan) {
-                $status = strtolower(trim($pemeriksaan->status_stunting ?? ''));
-                $risiko = strtolower(trim($pemeriksaan->tingkat_risiko ?? ''));
-                $zScore = $pemeriksaan->z_score_tbu;
+            /*
+             * Fungsi untuk menghitung jumlah dan persentase
+             * setiap kategori pada masing-masing Kelurahan/Desa.
+             */
+            $buatGrafik = function ($data, array $kategori) use ($daftarKelurahan) {
+                return $daftarKelurahan->map(function ($wilayah) use ($data, $kategori) {
+                    $dataWilayah = $data->where(
+                        'kelurahan_desa_id',
+                        $wilayah->id
+                    );
 
-                $indexKategori = null;
+                    $total = 0;
+                    $items = [];
 
-                // Normal: Z-score >= -1 dan risiko rendah.
-                if (
-                    $status === 'normal'
-                    && $risiko === 'rendah'
-                    && $zScore !== null
-                    && (float) $zScore >= -1
-                ) {
-                    $indexKategori = 0;
-                }
+                    foreach ($kategori as $nilai => $label) {
+                        $jumlah = $dataWilayah
+                            ->filter(function ($item) use ($nilai) {
+                                return strtolower(trim($item->kategori ?? '')) === $nilai;
+                            })
+                            ->count();
 
-                // Normal (waspada): risiko sedang.
-                // Ini juga mencakup kondisi TB tidak bertambah
-                // yang sudah ditandai sebagai risiko sedang.
-                elseif (
-                    $status === 'normal'
-                    && $risiko === 'sedang'
-                ) {
-                    $indexKategori = 1;
-                }
+                        $total += $jumlah;
 
-                // Pendek (stunting).
-                elseif (
-                    $status === 'pendek'
-                    && $risiko === 'tinggi'
-                ) {
-                    $indexKategori = 2;
-                }
+                        $items[] = [
+                            'nilai' => $nilai,
+                            'label' => $label,
+                            'jumlah' => $jumlah,
+                        ];
+                    }
 
-                // Sangat pendek (stunting berat).
-                elseif (
-                    $status === 'sangat_pendek'
-                    && $risiko === 'tinggi'
-                ) {
-                    $indexKategori = 3;
-                }
+                    foreach ($items as &$item) {
+                        $item['persentase'] = $total > 0
+                            ? round(($item['jumlah'] / $total) * 100, 1)
+                            : 0;
+                    }
+                    unset($item);
 
-                if ($indexKategori !== null) {
-                    $grafikStunting[$indexKategori]['jumlah']++;
-                }
-            }
+                    return [
+                        'nama_kelurahan_desa' => $wilayah->nama_kelurahan_desa,
+                        'total' => $total,
+                        'items' => $items,
+                    ];
+                })->values()->all();
+            };
 
-            // Hitung persentase status stunting.
-            $totalAnakDiperiksa = array_sum(array_column($grafikStunting, 'jumlah'));
+            // Siapkan data risiko ibu.
+            $dataRisikoIbu = $pemeriksaanIbuBulanIni->map(function ($item) {
+                return (object) [
+                    'kelurahan_desa_id' => $item->kelurahan_desa_id,
+                    'kategori' => $item->tingkat_risiko,
+                ];
+            });
 
-            foreach ($grafikStunting as &$kategori) {
-                $kategori['persentase'] = $totalAnakDiperiksa > 0
-                    ? round(($kategori['jumlah'] / $totalAnakDiperiksa) * 100, 1)
-                    : 0;
-            }
-            unset($kategori);
+            $grafikRisikoIbuPerKelurahan = $buatGrafik(
+                $dataRisikoIbu,
+                [
+                    'rendah' => 'Rendah',
+                    'sedang' => 'Sedang',
+                    'tinggi' => 'Tinggi',
+                ]
+            );
+
+            // Siapkan data risiko anak.
+            $dataRisikoAnak = $pemeriksaanAnakBulanIni->map(function ($item) {
+                return (object) [
+                    'kelurahan_desa_id' => $item->kelurahan_desa_id,
+                    'kategori' => $item->tingkat_risiko,
+                ];
+            });
+
+            $grafikRisikoAnakPerKelurahan = $buatGrafik(
+                $dataRisikoAnak,
+                [
+                    'rendah' => 'Rendah',
+                    'sedang' => 'Sedang',
+                    'tinggi' => 'Tinggi',
+                ]
+            );
+
+            // Siapkan data status stunting anak.
+            $dataStuntingAnak = $pemeriksaanAnakBulanIni->map(function ($item) {
+                return (object) [
+                    'kelurahan_desa_id' => $item->kelurahan_desa_id,
+                    'kategori' => $item->status_stunting,
+                ];
+            });
+
+          // Kategori stunting dibentuk dari status_stunting dan tingkat_risiko.
+$dataStuntingAnak = $pemeriksaanAnakBulanIni->map(function ($item) {
+    $status = strtolower(trim($item->status_stunting ?? ''));
+    $risiko = strtolower(trim($item->tingkat_risiko ?? ''));
+
+    $kategori = match (true) {
+        $status === 'normal' && $risiko === 'rendah' => 'normal',
+        $status === 'normal' && $risiko === 'sedang' => 'normal_waspada',
+        $status === 'pendek' && $risiko === 'tinggi' => 'pendek',
+        $status === 'sangat_pendek' && $risiko === 'tinggi' => 'sangat_pendek',
+        default => null,
+    };
+
+    return (object) [
+        'kelurahan_desa_id' => $item->kelurahan_desa_id,
+        'kategori' => $kategori,
+    ];
+})->filter(fn ($item) => $item->kategori !== null);
+
+$grafikStuntingPerKelurahan = $buatGrafik(
+    $dataStuntingAnak,
+    [
+        'normal' => 'Normal',
+        'normal_waspada' => 'Normal (Waspada)',
+        'pendek' => 'Pendek (Stunting)',
+        'sangat_pendek' => 'Sangat Pendek (Stunting Berat)',
+    ]
+);
 
             // Perbandingan jumlah Ibu Hamil dan Anak per Kelurahan/Desa.
             $perKelurahan = DB::table('kelurahan_desa as kd')
@@ -272,8 +330,10 @@ class DashboardController extends Controller
             'stats',
             'puskesmas',
             'perKelurahan',
-            'grafikRisikoIbu',
-            'grafikStunting'
+            'bulanGrafik',
+            'grafikRisikoIbuPerKelurahan',
+            'grafikRisikoAnakPerKelurahan',
+            'grafikStuntingPerKelurahan'
         ));
     }
 }

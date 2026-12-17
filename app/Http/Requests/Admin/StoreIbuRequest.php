@@ -88,12 +88,12 @@ class StoreIbuRequest extends FormRequest
                 Rule::in(StatusKehamilanEnum::values()),
             ],
 
-            'usia_kehamilan' => [
+           'usia_kehamilan' => [
                 'nullable',
                 'required_if:status_kehamilan,hamil',
                 'integer',
                 'min:1',
-                'max:42',
+                'max:43',
             ],
         ];
     }

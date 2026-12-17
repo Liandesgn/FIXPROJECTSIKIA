@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Models\JadwalPemeriksaan;
 use App\Http\Controllers\Controller;
 use App\Models\Anak;
 use App\Models\Ibu;
@@ -25,7 +26,7 @@ class LaporanController extends Controller
     }
 
     /**
-     * Data yang sama dipakai untuk halaman dan PDF.
+     * Data laporan digunakan untuk halaman dan PDF.
      */
     public function buildData(Request $request): array
     {
@@ -50,17 +51,13 @@ class LaporanController extends Controller
             ? Carbon::createFromFormat('Y-m', $periode)->endOfMonth()
             : null;
 
-        /*
-         * Mengambil daftar Puskesmas beserta Kecamatan.
-         */
-        $puskesmas = Puskesmas::query()
-            ->with('kecamatan')
+        $batasTanggal = $tanggalAkhir?->toDateString();
+
+        $puskesmas = Puskesmas::with('kecamatan')
             ->orderBy('nama_puskesmas')
             ->get();
 
-        $puskesmasTerpilih = $puskesmasId
-            ? $puskesmas->firstWhere('id', (int) $puskesmasId)
-            : null;
+        $puskesmasTerpilih = $puskesmas->firstWhere('id', (int) $puskesmasId);
 
         $namaPuskesmas = $puskesmasTerpilih
             ? $puskesmasTerpilih->nama_puskesmas
@@ -68,220 +65,152 @@ class LaporanController extends Controller
                 .($puskesmasTerpilih->kecamatan?->nama_kecamatan ?? '-')
             : 'Semua Puskesmas';
 
-        /*
-         * Menentukan hubungan wilayah kerja dengan Puskesmas.
-         */
         $mappingType = $this->puskesmasMappingType();
-
-        /*
-         * Kolom stunting hanya dipakai apabila memang tersedia.
-         * Jika belum tersedia, laporan akan menampilkan "Belum dihitung".
-         */
         $stuntingColumn = $this->stuntingColumn();
 
         /*
-         * 1. REKAP KESEHATAN PER PUSKESMAS
+         * 1. REKAP KESEHATAN
          */
-        $daftarPuskesmas = $puskesmas
-            ->when(
-                $puskesmasId,
-                fn (Collection $items) => $items->where('id', (int) $puskesmasId)
-            )
-            ->values();
+        $daftarPuskesmas = $puskesmas->when(
+            $puskesmasId,
+            fn (Collection $items) => $items->where('id', (int) $puskesmasId)
+        )->values();
 
         $rekapPuskesmas = $daftarPuskesmas->map(function ($item) use (
-            $periode,
-            $tanggalMulai,
-            $tanggalAkhir,
+            $batasTanggal,
             $mappingType,
             $stuntingColumn
         ) {
-            $idPuskesmas = (int) $item->id;
+            $id = (int) $item->id;
 
-            // Jumlah ibu hamil yang terdaftar pada periode terpilih.
-            // Jika periode kosong, semua ibu hamil sejak sistem berjalan dihitung.
-            $jumlahIbuHamil = Ibu::query()
+            // Semua Ibu yang sudah terdaftar sampai akhir bulan.
+            $jumlahIbu = Ibu::query()
                 ->where('status_kehamilan', 'hamil')
-                ->whereHas('wilayahKerja', function ($q) use (
-                    $idPuskesmas,
-                    $mappingType
-                ) {
-                    $this->applyPuskesmasToWilayah(
-                        $q,
-                        $idPuskesmas,
-                        $mappingType
-                    );
+                ->whereHas('wilayahKerja', function ($q) use ($id, $mappingType) {
+                    $this->applyPuskesmasToWilayah($q, $id, $mappingType);
                 })
-                ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
-                    $q->whereBetween('created_at', [
-                        $tanggalMulai->copy()->startOfDay(),
-                        $tanggalAkhir->copy()->endOfDay(),
-                    ]);
+                ->when($batasTanggal, function ($q) use ($batasTanggal) {
+                    $q->whereDate('created_at', '<=', $batasTanggal);
                 })
                 ->count();
 
-            // Jumlah anak yang terdaftar pada periode terpilih.
+            // Semua Anak yang sudah terdaftar sampai akhir bulan.
             $jumlahAnak = Anak::query()
-                ->whereHas('ibu.wilayahKerja', function ($q) use (
-                    $idPuskesmas,
-                    $mappingType
-                ) {
-                    $this->applyPuskesmasToWilayah(
-                        $q,
-                        $idPuskesmas,
-                        $mappingType
-                    );
+                ->whereHas('ibu.wilayahKerja', function ($q) use ($id, $mappingType) {
+                    $this->applyPuskesmasToWilayah($q, $id, $mappingType);
                 })
-                ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
-                    $q->whereBetween('anak.created_at', [
-                        $tanggalMulai->copy()->startOfDay(),
-                        $tanggalAkhir->copy()->endOfDay(),
-                    ]);
+                ->when($batasTanggal, function ($q) use ($batasTanggal) {
+                    $q->whereDate('anak.created_at', '<=', $batasTanggal);
                 })
                 ->count();
 
-            /*
-             * Pemeriksaan terakhir ibu pada Puskesmas ini.
-             */
-            $latestIbuQuery = function () use (
-                $idPuskesmas,
-                $mappingType,
-                $periode,
-                $tanggalMulai,
-                $tanggalAkhir
-            ) {
-                return PemeriksaanIbu::query()
-                    ->terakhirPerIbu()
-                    ->whereHas('ibu.wilayahKerja', function ($q) use (
-                        $idPuskesmas,
-                        $mappingType
-                    ) {
-                        $this->applyPuskesmasToWilayah(
-                            $q,
-                            $idPuskesmas,
-                            $mappingType
-                        );
-                    })
-                    ->when($periode, function ($q) use (
-                        $tanggalMulai,
-                        $tanggalAkhir
-                    ) {
-                        $q->whereBetween('tgl_pemeriksaan', [
-                            $tanggalMulai->toDateString(),
-                            $tanggalAkhir->toDateString(),
-                        ]);
-                    });
-            };
+            // Pemeriksaan Ibu terbaru sampai akhir bulan.
+            $ibuQuery = $this->pemeriksaanIbuTerakhirSampai($batasTanggal)
+                ->whereHas('ibu.wilayahKerja', function ($q) use ($id, $mappingType) {
+                    $this->applyPuskesmasToWilayah($q, $id, $mappingType);
+                });
 
-            $ibuRisikoRendah = $latestIbuQuery()
-                ->where('status_kesehatan', 'normal')
-                ->distinct()
-                ->count('ibu_id');
+            $ibuRendah = (clone $ibuQuery)
+                ->where('tingkat_risiko', 'rendah')
+                ->count();
 
-            $ibuRisikoTinggi = $latestIbuQuery()
-                ->where(
-                    'status_kesehatan',
-                    PemeriksaanIbu::PERLU_PERHATIAN
-                )
-                ->distinct()
-                ->count('ibu_id');
+            $ibuSedang = (clone $ibuQuery)
+                ->where('tingkat_risiko', 'sedang')
+                ->count();
 
-            /*
-             * Pemeriksaan terakhir anak pada Puskesmas ini.
-             */
-          
-$latestAnakQuery = function () use (
-    $idPuskesmas,
-    $mappingType,
-    $periode,
-    $tanggalMulai,
-    $tanggalAkhir
-) {
-    return PemeriksaanPosyandu::query()
-        ->whereIn('pemeriksaan_posyandu.id', function ($subquery) {
-            $subquery->selectRaw('MAX(id)')
-                ->from('pemeriksaan_posyandu')
-                ->groupBy('anak_id');
-        })
-        ->whereHas('anak.ibu.wilayahKerja', function ($q) use (
-            $idPuskesmas,
-            $mappingType
-        ) {
-            $this->applyPuskesmasToWilayah(
-                $q,
-                $idPuskesmas,
-                $mappingType
-            );
-        })
-        ->whereHas('kegiatan', function ($q) use (
-            $periode,
-            $tanggalMulai,
-            $tanggalAkhir
-        ) {
-            $q->when($periode, function ($kegiatan) use (
-                $tanggalMulai,
-                $tanggalAkhir
-            ) {
-                $kegiatan->whereBetween('tanggal', [
-                    $tanggalMulai->toDateString(),
-                    $tanggalAkhir->toDateString(),
-                ]);
-            });
-        });
-};
+            $ibuTinggi = (clone $ibuQuery)
+                ->where('tingkat_risiko', 'tinggi')
+                ->count();
+
+            // Pemeriksaan Anak terbaru sampai akhir bulan.
+            $anakQuery = $this->pemeriksaanAnakTerakhirSampai($batasTanggal)
+                ->whereHas('anak.ibu.wilayahKerja', function ($q) use ($id, $mappingType) {
+                    $this->applyPuskesmasToWilayah($q, $id, $mappingType);
+                });
+
+            $anakRendah = (clone $anakQuery)
+                ->where('tingkat_risiko', 'rendah')
+                ->count();
+
+            $anakSedang = (clone $anakQuery)
+                ->where('tingkat_risiko', 'sedang')
+                ->count();
+
+            $anakTinggi = (clone $anakQuery)
+                ->where('tingkat_risiko', 'tinggi')
+                ->count();
+
+            
+$stuntingNormal = null;
+$stuntingWaspada = null;
+$stuntingPendek = null;
+$stuntingSangatPendek = null;
+
+if ($stuntingColumn === 'status_stunting') {
+    $stuntingNormal = (clone $anakQuery)
+        ->where('status_stunting', 'normal')
+        ->count();
+
+    $stuntingWaspada = (clone $anakQuery)
+        ->where('status_stunting', 'waspada')
+        ->count();
+
+    $stuntingPendek = (clone $anakQuery)
+        ->where('status_stunting', 'pendek')
+        ->count();
+
+    $stuntingSangatPendek = (clone $anakQuery)
+        ->where('status_stunting', 'sangat_pendek')
+        ->count();
+}
 
 
-            $anakRisikoRendah = $latestAnakQuery()
-                ->whereRaw(
-                    "LOWER(COALESCE(tingkat_risiko, '')) LIKE ?",
-                    ['%rendah%']
-                )
-                ->distinct()
-                ->count('anak_id');
-
-            $anakRisikoSedang = $latestAnakQuery()
-                ->whereRaw(
-                    "LOWER(COALESCE(tingkat_risiko, '')) LIKE ?",
-                    ['%sedang%']
-                )
-                ->distinct()
-                ->count('anak_id');
-
-            $anakRisikoTinggi = $latestAnakQuery()
-                ->whereRaw(
-                    "LOWER(COALESCE(tingkat_risiko, '')) LIKE ?",
-                    ['%tinggi%']
-                )
-                ->distinct()
-                ->count('anak_id');
-
-            $jumlahAnakStunting = null;
+            $jumlahStunting = null;
 
             if ($stuntingColumn) {
-                $queryStunting = $latestAnakQuery();
+                $queryStunting = clone $anakQuery;
 
-                $this->applyStuntingCondition(
-                    $queryStunting,
-                    $stuntingColumn
-                );
+                $this->applyStuntingCondition($queryStunting, $stuntingColumn);
 
-                $jumlahAnakStunting = $queryStunting
-                    ->distinct()
-                    ->count('anak_id');
+                $jumlahStunting = $queryStunting->count();
             }
 
             return (object) [
-                'nama_puskesmas' => $item->nama_puskesmas,
-                'nama_kecamatan' => $item->kecamatan?->nama_kecamatan ?? '-',
-                'ibu_hamil' => $jumlahIbuHamil,
-                'anak' => $jumlahAnak,
-                'risiko_rendah' => $ibuRisikoRendah + $anakRisikoRendah,
-                'risiko_sedang' => $anakRisikoSedang,
-                'risiko_tinggi' => $ibuRisikoTinggi + $anakRisikoTinggi,
-                'ibu_risiko_tinggi' => $ibuRisikoTinggi,
-                'anak_stunting' => $jumlahAnakStunting,
-            ];
+    'nama_puskesmas' => $item->nama_puskesmas,
+    'nama_kecamatan' => $item->kecamatan?->nama_kecamatan ?? '-',
+
+    'ibu_hamil' => $jumlahIbu,
+    'anak' => $jumlahAnak,
+
+    // Properti lama untuk tampilan laporan
+    'risiko_rendah' => $ibuRendah + $anakRendah,
+    'risiko_sedang' => $ibuSedang + $anakSedang,
+    'risiko_tinggi' => $ibuTinggi + $anakTinggi,
+
+    // Risiko Ibu Hamil
+    'ibu_risiko_rendah' => $ibuRendah,
+    'ibu_risiko_sedang' => $ibuSedang,
+    'ibu_risiko_tinggi' => $ibuTinggi,
+
+    // Risiko Anak
+    'anak_risiko_rendah' => $anakRendah,
+    'anak_risiko_sedang' => $anakSedang,
+    'anak_risiko_tinggi' => $anakTinggi,
+
+    // Status Stunting
+    'stunting_normal' => $stuntingNormal,
+    'stunting_waspada' => $stuntingWaspada,
+    'stunting_pendek' => $stuntingPendek,
+    'stunting_sangat_pendek' => $stuntingSangatPendek,
+
+    'anak_stunting' => $jumlahStunting,
+];
         });
+
+        // Puskesmas dengan risiko tinggi terbanyak ditampilkan lebih dahulu.
+        $rekapPuskesmas = $rekapPuskesmas
+            ->sortByDesc('risiko_tinggi')
+            ->values();
 
         $ringkasan = [
             'ibu_hamil' => $rekapPuskesmas->sum('ibu_hamil'),
@@ -292,85 +221,208 @@ $latestAnakQuery = function () use (
                 : null,
         ];
 
-        /*
-         * 2. LAPORAN KEGIATAN POSYANDU
-         */
-        $kegiatanPosyandu = KegiatanPosyandu::query()
-            ->with('wilayah')
-            ->withCount('pemeriksaan')
-            ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
-                $q->whereBetween('tanggal', [
-                    $tanggalMulai->toDateString(),
-                    $tanggalAkhir->toDateString(),
-                ]);
-            })
-            ->when($puskesmasId, function ($q) use (
-                $puskesmasId,
+       
+/*
+ * 2. LAPORAN KEGIATAN
+ */
+
+// A. Jadwal pemeriksaan Ibu Hamil.
+$jadwalPemeriksaanIbu = JadwalPemeriksaan::query()
+    ->with(['jadwal', 'wilayahKerja'])
+    ->select('jadwal_pemeriksaan.*')
+
+    // Total Ibu Hamil terdaftar pada wilayah jadwal.
+    ->selectSub(function ($q) {
+        $q->from('ibu')
+            ->selectRaw('COUNT(*)')
+            ->whereColumn(
+                'ibu.wilayah_kerja_id',
+                'jadwal_pemeriksaan.id_wilayah_kerja'
+            )
+            ->where('ibu.status_kehamilan', 'hamil');
+    }, 'total_ibu_hamil')
+
+    // Jumlah Ibu yang sudah diperiksa pada jadwal tersebut.
+    ->selectSub(function ($q) {
+        $q->from('pemeriksaan_ibu')
+            ->selectRaw('COUNT(DISTINCT ibu_id)')
+            ->whereColumn(
+                'pemeriksaan_ibu.id_jadwal_pemeriksaan',
+                'jadwal_pemeriksaan.id_jadwal_pemeriksaan'
+            );
+    }, 'ibu_diperiksa_count')
+
+    ->whereHas('jadwal', function ($q) use (
+        $periode,
+        $tanggalMulai,
+        $tanggalAkhir
+    ) {
+        if ($periode) {
+            $q->whereBetween('tanggal', [
+                $tanggalMulai->toDateString(),
+                $tanggalAkhir->toDateString(),
+            ]);
+        }
+    })
+
+    ->when($puskesmasId, function ($q) use ($puskesmasId, $mappingType) {
+        $q->whereHas('wilayahKerja', function ($wilayah) use (
+            $puskesmasId,
+            $mappingType
+        ) {
+            $this->applyPuskesmasToWilayah(
+                $wilayah,
+                (int) $puskesmasId,
                 $mappingType
-            ) {
-                $q->whereHas('wilayah', function ($wilayah) use (
-                    $puskesmasId,
-                    $mappingType
-                ) {
-                    $this->applyPuskesmasToWilayah(
-                        $wilayah,
-                        (int) $puskesmasId,
-                        $mappingType
-                    );
-                });
-            })
-            ->orderByDesc('tanggal')
-            ->get();
-
-        $kegiatanPosyandu->transform(function ($item) use ($puskesmas, $mappingType) {
-            $wilayahId = $item->id_wilayah;
-
-            $idPuskesmas = $wilayahId
-                ? $this->getPuskesmasIdForWilayah(
-                    (int) $wilayahId,
-                    $mappingType
-                )
-                : null;
-
-            $puskesmasItem = $idPuskesmas
-                ? $puskesmas->firstWhere('id', $idPuskesmas)
-                : null;
-
-            $item->nama_puskesmas = $puskesmasItem?->nama_puskesmas ?? '-';
-            $item->nama_kecamatan = $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-';
-            $item->nama_posyandu = $this->getNamaPosyandu($item);
-
-            return $item;
+            );
         });
+    })
 
-        $ringkasanKegiatan = [
-            'jumlah_kegiatan' => $kegiatanPosyandu->count(),
-            'anak_diperiksa' => $kegiatanPosyandu->sum('pemeriksaan_count'),
+    ->get();
+
+$jadwalPemeriksaanIbu->transform(function ($item) use (
+    $puskesmas,
+    $mappingType
+) {
+    $wilayah = $item->wilayahKerja;
+
+    $idPuskesmas = $wilayah
+        ? $this->getPuskesmasIdForWilayah(
+            (int) $wilayah->id,
+            $mappingType
+        )
+        : null;
+
+    $puskesmasItem = $puskesmas->firstWhere('id', $idPuskesmas);
+
+    $total = (int) $item->total_ibu_hamil;
+    $diperiksa = (int) $item->ibu_diperiksa_count;
+
+    $item->nama_puskesmas = $puskesmasItem?->nama_puskesmas ?? '-';
+    $item->nama_kecamatan = $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-';
+
+$item->nama_wilayah = $item->wilayahKerja?->rw?->nomor_rw
+    ? 'RW ' . $item->wilayahKerja->rw->nomor_rw
+    : '-';
+
+    $item->lokasi = $item->jadwal?->lokasi ?? '-';
+    $item->tanggal = $item->jadwal?->tanggal;
+
+    $item->ibu_belum_diperiksa = max(0, $total - $diperiksa);
+
+    return $item;
+});
+
+// B. Kegiatan pemeriksaan Anak (Posyandu).
+$kegiatanPosyandu = KegiatanPosyandu::query()
+    ->with('wilayah')
+    ->select('kegiatan_posyandu.*')
+
+    // Total Anak terdaftar pada RW kegiatan Posyandu.
+    ->selectSub(function ($q) {
+        $q->from('anak')
+            ->join('ibu', 'ibu.id', '=', 'anak.ibu_id')
+            ->join(
+                'wilayah_kerja',
+                'wilayah_kerja.id',
+                '=',
+                'ibu.wilayah_kerja_id'
+            )
+            ->selectRaw('COUNT(DISTINCT anak.id)')
+            ->whereColumn(
+                'wilayah_kerja.rw_id',
+                'kegiatan_posyandu.rw_id'
+            );
+    }, 'total_anak')
+
+    // Jumlah Anak yang sudah diperiksa pada kegiatan tersebut.
+    ->selectSub(function ($q) {
+        $q->from('pemeriksaan_posyandu')
+            ->selectRaw('COUNT(DISTINCT anak_id)')
+            ->whereColumn(
+                'pemeriksaan_posyandu.kegiatan_posyandu_id',
+                'kegiatan_posyandu.id'
+            );
+    }, 'pemeriksaan_count')
+
+    ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
+        $q->whereBetween('tanggal', [
+            $tanggalMulai->toDateString(),
+            $tanggalAkhir->toDateString(),
+        ]);
+    })
+
+    ->when($puskesmasId, function ($q) use ($puskesmasId, $mappingType) {
+        $q->whereHas('wilayah', function ($wilayah) use (
+            $puskesmasId,
+            $mappingType
+        ) {
+            $this->applyPuskesmasToWilayah(
+                $wilayah,
+                (int) $puskesmasId,
+                $mappingType
+            );
+        });
+    })
+
+    ->orderByDesc('tanggal')
+    ->get();
+
+$kegiatanPosyandu->transform(function ($item) use (
+    $puskesmas,
+    $mappingType
+) {
+    $idPuskesmas = $item->id_wilayah
+        ? $this->getPuskesmasIdForWilayah(
+            (int) $item->id_wilayah,
+            $mappingType
+        )
+        : null;
+
+    $puskesmasItem = $puskesmas->firstWhere('id', $idPuskesmas);
+
+    $total = (int) $item->total_anak;
+    $diperiksa = (int) $item->pemeriksaan_count;
+
+    $item->nama_puskesmas = $puskesmasItem?->nama_puskesmas ?? '-';
+    $item->nama_kecamatan = $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-';
+    $item->nama_posyandu = $this->getNamaPosyandu($item);
+    $item->anak_belum_diperiksa = max(0, $total - $diperiksa);
+
+    return $item;
+});
+
+// Ringkasan dan grafik tetap berdasarkan kegiatan Posyandu.
+$ringkasanKegiatan = [
+    'jumlah_kegiatan' => $kegiatanPosyandu->count(),
+    'anak_diperiksa' => $kegiatanPosyandu->sum('pemeriksaan_count'),
+];
+
+$grafikLaporanKegiatan = $kegiatanPosyandu
+    ->groupBy('nama_posyandu')
+    ->map(function ($items, $nama) {
+        return (object) [
+            'nama_posyandu' => $nama,
+            'jumlah_kegiatan' => $items->count(),
+            'anak_diperiksa' => $items->sum('pemeriksaan_count'),
+            'nama_puskesmas' => $items->first()->nama_puskesmas,
+            'nama_kecamatan' => $items->first()->nama_kecamatan,
         ];
+    })
+    ->sortByDesc('jumlah_kegiatan')
+    ->values();
+
 
         /*
          * 3. DATA RISIKO IBU
          */
-        $risikoIbu = PemeriksaanIbu::query()
+        $risikoIbu = $this->pemeriksaanIbuTerakhirSampai($batasTanggal)
             ->with([
                 'ibu.user',
                 'ibu.wilayahKerja.kelurahanDesa',
             ])
-            ->terakhirPerIbu()
-            ->where(
-                'status_kesehatan',
-                PemeriksaanIbu::PERLU_PERHATIAN
-            )
-            ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
-                $q->whereBetween('tgl_pemeriksaan', [
-                    $tanggalMulai->toDateString(),
-                    $tanggalAkhir->toDateString(),
-                ]);
-            })
-            ->whereHas('ibu.wilayahKerja', function ($q) use (
-                $puskesmasId,
-                $mappingType
-            ) {
+            ->whereIn('tingkat_risiko', ['sedang', 'tinggi'])
+            ->whereHas('ibu.wilayahKerja', function ($q) use ($puskesmasId, $mappingType) {
                 if ($puskesmasId) {
                     $this->applyPuskesmasToWilayah(
                         $q,
@@ -381,185 +433,159 @@ $latestAnakQuery = function () use (
             })
             ->get();
 
+       /*
+ * 4. DATA RISIKO ANAK
+ */
+$risikoAnak = $this->pemeriksaanAnakTerakhirSampai($batasTanggal)
+    ->with([
+        'anak.ibu.wilayahKerja.kelurahanDesa',
+        'kegiatan',
+    ])
+    ->whereHas('anak.ibu.wilayahKerja', function ($q) use ($puskesmasId, $mappingType) {
+        if ($puskesmasId) {
+            $this->applyPuskesmasToWilayah(
+                $q,
+                (int) $puskesmasId,
+                $mappingType
+            );
+        }
+    })
+    ->whereIn('tingkat_risiko', ['sedang', 'tinggi'])
+    ->get();
+
+
+/*
+ * 4.1. MEMBENTUK DATA RISIKO IBU DAN ANAK
+ */
+$dataRisiko = collect();
+
+// Data risiko Ibu Hamil.
+foreach ($risikoIbu as $pemeriksaan) {
+    $wilayah = $pemeriksaan->ibu?->wilayahKerja;
+
+    $idPuskesmas = $wilayah
+        ? $this->getPuskesmasIdForWilayah(
+            (int) $wilayah->id,
+            $mappingType
+        )
+        : null;
+
+    $puskesmasItem = $puskesmas->firstWhere('id', $idPuskesmas);
+
+    $dataRisiko->push((object) [
+        'id_puskesmas' => $idPuskesmas,
+        'nama' => $pemeriksaan->ibu?->user?->name ?? '-',
+        'jenis' => 'Ibu Hamil',
+        'nama_puskesmas' => $puskesmasItem?->nama_puskesmas ?? '-',
+        'nama_kecamatan' => $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-',
+        'kelurahan_desa' => $this->getNamaKelurahanDesa($wilayah),
+        'risiko' => ucfirst($pemeriksaan->tingkat_risiko ?? '-'),
+        'stunting' => '-',
+        'tanggal' => $pemeriksaan->tgl_pemeriksaan,
+    ]);
+}
+
+// Data risiko Anak.
+foreach ($risikoAnak as $pemeriksaan) {
+    $wilayah = $pemeriksaan->anak?->ibu?->wilayahKerja;
+
+    $idPuskesmas = $wilayah
+        ? $this->getPuskesmasIdForWilayah(
+            (int) $wilayah->id,
+            $mappingType
+        )
+        : null;
+
+    $puskesmasItem = $puskesmas->firstWhere('id', $idPuskesmas);
+
+    $dataRisiko->push((object) [
+        'id_puskesmas' => $idPuskesmas,
+        'nama' => $pemeriksaan->anak?->nama_anak ?? '-',
+        'jenis' => 'Anak',
+        'nama_puskesmas' => $puskesmasItem?->nama_puskesmas ?? '-',
+        'nama_kecamatan' => $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-',
+        'kelurahan_desa' => $this->getNamaKelurahanDesa($wilayah),
+        'risiko' => ucfirst($pemeriksaan->tingkat_risiko ?? '-'),
+        'stunting' => $this->getStuntingLabel($pemeriksaan, $stuntingColumn),
+        'tanggal' => $pemeriksaan->tgl_pemeriksaan,
+    ]);
+}
+
+$dataRisiko = $dataRisiko->sortByDesc('tanggal')->values();
+
+// Data grafik risiko berdasarkan Puskesmas.
+$grafikDataRisiko = $daftarPuskesmas->map(function ($item) use ($dataRisiko) {
+    $dataPuskesmas = $dataRisiko->where(
+        'id_puskesmas',
+        (int) $item->id
+    );
+
+    return (object) [
+        'nama_puskesmas' => $item->nama_puskesmas,
+        'ibu_hamil' => $dataPuskesmas->where('jenis', 'Ibu Hamil')->count(),
+        'anak' => $dataPuskesmas->where('jenis', 'Anak')->count(),
+    ];
+})->values();
+
         /*
-         * 4. DATA RISIKO ANAK
+         * 5. REKAP KEGIATAN PER PUSKESMAS
          */
-        $risikoAnak = PemeriksaanPosyandu::query()
-            ->with([
-                'anak.ibu.wilayahKerja.kelurahanDesa',
-                'kegiatan',
-            ])
-            ->terakhirPerAnak()
-            ->whereHas('kegiatan', function ($q) use (
-                $periode,
-                $tanggalMulai,
-                $tanggalAkhir
-            ) {
-                $q->when($periode, function ($kegiatan) use (
-                    $tanggalMulai,
-                    $tanggalAkhir
-                ) {
-                    $kegiatan->whereBetween('tanggal', [
+        $rekapKegiatan = $daftarPuskesmas->map(function ($item) use (
+            $periode,
+            $tanggalMulai,
+            $tanggalAkhir,
+            $mappingType
+        ) {
+            $id = (int) $item->id;
+
+            $pemeriksaanIbu = PemeriksaanIbu::query()
+                ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
+                    $q->whereBetween('tgl_pemeriksaan', [
                         $tanggalMulai->toDateString(),
                         $tanggalAkhir->toDateString(),
                     ]);
-                });
-            })
-            ->whereHas('anak.ibu.wilayahKerja', function ($q) use (
-                $puskesmasId,
-                $mappingType
-            ) {
-                if ($puskesmasId) {
-                    $this->applyPuskesmasToWilayah(
-                        $q,
-                        (int) $puskesmasId,
-                        $mappingType
-                    );
-                }
-            })
-            ->where(function ($q) use ($stuntingColumn) {
-                $q->whereRaw(
-                    "LOWER(COALESCE(tingkat_risiko, '')) LIKE ?",
-                    ['%tinggi%']
-                );
+                })
+                ->whereHas('ibu.wilayahKerja', function ($q) use ($id, $mappingType) {
+                    $this->applyPuskesmasToWilayah($q, $id, $mappingType);
+                })
+                ->count();
 
-                if ($stuntingColumn) {
-                    $q->orWhere(function ($stunting) use ($stuntingColumn) {
-                        $this->applyStuntingCondition(
-                            $stunting,
-                            $stuntingColumn
-                        );
-                    });
-                }
-            })
-            ->get();
-
-        $dataRisiko = collect();
-
-        foreach ($risikoIbu as $pemeriksaan) {
-            $wilayah = $pemeriksaan->ibu?->wilayahKerja;
-            $idPuskesmas = $wilayah
-                ? $this->getPuskesmasIdForWilayah(
-                    (int) $wilayah->id,
-                    $mappingType
-                )
-                : null;
-
-            $puskesmasItem = $idPuskesmas
-                ? $puskesmas->firstWhere('id', $idPuskesmas)
-                : null;
-
-            $dataRisiko->push((object) [
-                'nama' => $pemeriksaan->ibu?->user?->name ?? '-',
-                'jenis' => 'Ibu Hamil',
-                'nama_puskesmas' => $puskesmasItem?->nama_puskesmas ?? '-',
-                'nama_kecamatan' => $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-',
-                'kelurahan_desa' => $this->getNamaKelurahanDesa($wilayah),
-                'risiko' => 'Tinggi',
-                'stunting' => '-',
-                'tanggal' => $pemeriksaan->tgl_pemeriksaan,
-            ]);
-        }
-
-        foreach ($risikoAnak as $pemeriksaan) {
-            $wilayah = $pemeriksaan->anak?->ibu?->wilayahKerja;
-            $idPuskesmas = $wilayah
-                ? $this->getPuskesmasIdForWilayah(
-                    (int) $wilayah->id,
-                    $mappingType
-                )
-                : null;
-
-            $puskesmasItem = $idPuskesmas
-                ? $puskesmas->firstWhere('id', $idPuskesmas)
-                : null;
-
-            $dataRisiko->push((object) [
-                'nama' => $pemeriksaan->anak?->nama_anak ?? '-',
-                'jenis' => 'Anak',
-                'nama_puskesmas' => $puskesmasItem?->nama_puskesmas ?? '-',
-                'nama_kecamatan' => $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-',
-                'kelurahan_desa' => $this->getNamaKelurahanDesa($wilayah),
-                'risiko' => $pemeriksaan->tingkat_risiko ?? '-',
-                'stunting' => $this->getStuntingLabel(
-                    $pemeriksaan,
-                    $stuntingColumn
-                ),
-                'tanggal' => $pemeriksaan->kegiatan?->tanggal,
-            ]);
-        }
-
-        $dataRisiko = $dataRisiko
-            ->sortByDesc('tanggal')
-            ->values();
-
-        /*
-         * 5. REKAP KEGIATAN
-         */
-        $jumlahPemeriksaanIbu = PemeriksaanIbu::query()
-            ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
-                $q->whereBetween('tgl_pemeriksaan', [
-                    $tanggalMulai->toDateString(),
-                    $tanggalAkhir->toDateString(),
-                ]);
-            })
-            ->whereHas('ibu.wilayahKerja', function ($q) use (
-                $puskesmasId,
-                $mappingType
-            ) {
-                if ($puskesmasId) {
-                    $this->applyPuskesmasToWilayah(
-                        $q,
-                        (int) $puskesmasId,
-                        $mappingType
-                    );
-                }
-            })
-            ->count();
-
-        $jumlahPemeriksaanAnak = PemeriksaanPosyandu::query()
-            ->whereHas('kegiatan', function ($q) use (
-                $periode,
-                $tanggalMulai,
-                $tanggalAkhir,
-                $puskesmasId,
-                $mappingType
-            ) {
-                $q->when($periode, function ($kegiatan) use (
-                    $tanggalMulai,
-                    $tanggalAkhir
-                ) {
-                    $kegiatan->whereBetween('tanggal', [
+            $pemeriksaanAnak = PemeriksaanPosyandu::query()
+                ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
+                    $q->whereBetween('tgl_pemeriksaan', [
                         $tanggalMulai->toDateString(),
                         $tanggalAkhir->toDateString(),
                     ]);
-                });
+                })
+                ->whereHas('anak.ibu.wilayahKerja', function ($q) use ($id, $mappingType) {
+                    $this->applyPuskesmasToWilayah($q, $id, $mappingType);
+                })
+                ->count();
 
-                if ($puskesmasId) {
-                    $q->whereHas('wilayah', function ($wilayah) use (
-                        $puskesmasId,
-                        $mappingType
-                    ) {
-                        $this->applyPuskesmasToWilayah(
-                            $wilayah,
-                            (int) $puskesmasId,
-                            $mappingType
-                        );
-                    });
-                }
-            })
-            ->count();
+            $jumlahKegiatan = KegiatanPosyandu::query()
+                ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
+                    $q->whereBetween('tanggal', [
+                        $tanggalMulai->toDateString(),
+                        $tanggalAkhir->toDateString(),
+                    ]);
+                })
+                ->whereHas('wilayah', function ($q) use ($id, $mappingType) {
+                    $this->applyPuskesmasToWilayah($q, $id, $mappingType);
+                })
+                ->count();
 
-        $rekapKegiatan = collect([
-            (object) [
+            return (object) [
+                'nama_puskesmas' => $item->nama_puskesmas,
+                'nama_kecamatan' => $item->kecamatan?->nama_kecamatan ?? '-',
                 'bulan' => $periode
                     ? $tanggalMulai->translatedFormat('F Y')
                     : 'Semua Periode',
-                'pemeriksaan_ibu' => $jumlahPemeriksaanIbu,
-                'pemeriksaan_anak' => $jumlahPemeriksaanAnak,
-                'kegiatan_posyandu' => $kegiatanPosyandu->count(),
-            ],
-        ]);
+                'pemeriksaan_ibu' => $pemeriksaanIbu,
+                'pemeriksaan_anak' => $pemeriksaanAnak,
+                'kegiatan_posyandu' => $jumlahKegiatan,
+            ];
+        });
+    
 
         /*
          * 6. KONDISI DATA KOSONG
@@ -572,14 +598,16 @@ $latestAnakQuery = function () use (
                 + ($ringkasan['anak_stunting'] ?? 0)
             ) === 0,
 
-            'laporan-kegiatan' => $kegiatanPosyandu->isEmpty(),
-
+           'laporan-kegiatan' => (
+                $jadwalPemeriksaanIbu->isEmpty()
+                && $kegiatanPosyandu->isEmpty()
+            ),
             'data-risiko' => $dataRisiko->isEmpty(),
 
-            'rekap-kegiatan' => (
-                $jumlahPemeriksaanIbu
-                + $jumlahPemeriksaanAnak
-                + $kegiatanPosyandu->count()
+            'rekap-kegiatan' => $rekapKegiatan->sum(
+                fn ($item) => $item->pemeriksaan_ibu
+                    + $item->pemeriksaan_anak
+                    + $item->kegiatan_posyandu
             ) === 0,
 
             default => true,
@@ -587,34 +615,102 @@ $latestAnakQuery = function () use (
 
         $pesanKosong = 'Belum ada data laporan pada periode dan Puskesmas yang dipilih.';
 
-        $judulTab = [
-            'rekap-kesehatan' => 'Rekap Kesehatan',
-            'laporan-kegiatan' => 'Laporan Kegiatan',
-            'data-risiko' => 'Data Risiko',
-            'rekap-kegiatan' => 'Rekap Kegiatan',
-        ];
+     $judulTab = [
+    'rekap-kesehatan' => 'Rekap Kesehatan',
+    'laporan-kegiatan' => 'Laporan Kegiatan',
+    'data-risiko' => 'Data Risiko',
+    'rekap-kegiatan' => 'Rekap Kegiatan',
+];
 
-        return compact(
-            'puskesmas',
-            'puskesmasId',
-            'periode',
-            'tab',
-            'namaPuskesmas',
-            'judulTab',
-            'rekapPuskesmas',
-            'kegiatanPosyandu',
-            'ringkasanKegiatan',
-            'dataRisiko',
-            'rekapKegiatan',
-            'ringkasan',
-            'kosong',
-            'pesanKosong'
-        );
+    return compact(
+    'puskesmas',
+    'puskesmasId',
+    'periode',
+    'tab',
+    'namaPuskesmas',
+    'judulTab',
+    'rekapPuskesmas',
+    'jadwalPemeriksaanIbu',
+    'kegiatanPosyandu',
+    'ringkasanKegiatan',
+    'grafikLaporanKegiatan',
+    'dataRisiko',
+    'grafikDataRisiko',
+    'rekapKegiatan',
+    'ringkasan',
+    'kosong',
+    'pesanKosong'
+);
     }
 
     /**
-     * Mengenali letak foreign key Puskesmas.
+     * Mengambil pemeriksaan Ibu paling baru sampai tanggal tertentu.
      */
+    private function pemeriksaanIbuTerakhirSampai(?string $batasTanggal)
+    {
+        return PemeriksaanIbu::query()
+            ->when($batasTanggal, function ($q) use ($batasTanggal) {
+                $q->whereDate('tgl_pemeriksaan', '<=', $batasTanggal);
+            })
+            ->whereNotExists(function ($subquery) use ($batasTanggal) {
+                $subquery->selectRaw('1')
+                    ->from('pemeriksaan_ibu as terbaru')
+                    ->whereColumn('terbaru.ibu_id', 'pemeriksaan_ibu.ibu_id')
+                    ->where(function ($q) {
+                        $q->whereColumn(
+                            'terbaru.tgl_pemeriksaan',
+                            '>',
+                            'pemeriksaan_ibu.tgl_pemeriksaan'
+                        )->orWhere(function ($sameDate) {
+                            $sameDate->whereColumn(
+                                'terbaru.tgl_pemeriksaan',
+                                '=',
+                                'pemeriksaan_ibu.tgl_pemeriksaan'
+                            )->whereColumn('terbaru.id', '>', 'pemeriksaan_ibu.id');
+                        });
+                    })
+                    ->when($batasTanggal, function ($q) use ($batasTanggal) {
+                        $q->whereDate('terbaru.tgl_pemeriksaan', '<=', $batasTanggal);
+                    });
+            });
+    }
+
+    /**
+     * Mengambil pemeriksaan Anak paling baru sampai tanggal tertentu.
+     */
+    private function pemeriksaanAnakTerakhirSampai(?string $batasTanggal)
+    {
+        return PemeriksaanPosyandu::query()
+            ->when($batasTanggal, function ($q) use ($batasTanggal) {
+                $q->whereDate('tgl_pemeriksaan', '<=', $batasTanggal);
+            })
+            ->whereNotExists(function ($subquery) use ($batasTanggal) {
+                $subquery->selectRaw('1')
+                    ->from('pemeriksaan_posyandu as terbaru')
+                    ->whereColumn('terbaru.anak_id', 'pemeriksaan_posyandu.anak_id')
+                    ->where(function ($q) {
+                        $q->whereColumn(
+                            'terbaru.tgl_pemeriksaan',
+                            '>',
+                            'pemeriksaan_posyandu.tgl_pemeriksaan'
+                        )->orWhere(function ($sameDate) {
+                            $sameDate->whereColumn(
+                                'terbaru.tgl_pemeriksaan',
+                                '=',
+                                'pemeriksaan_posyandu.tgl_pemeriksaan'
+                            )->whereColumn(
+                                'terbaru.id',
+                                '>',
+                                'pemeriksaan_posyandu.id'
+                            );
+                        });
+                    })
+                    ->when($batasTanggal, function ($q) use ($batasTanggal) {
+                        $q->whereDate('terbaru.tgl_pemeriksaan', '<=', $batasTanggal);
+                    });
+            });
+    }
+
     private function puskesmasMappingType(): string
     {
         if (Schema::hasColumn('wilayah_kerja', 'puskesmas_id')) {
@@ -637,15 +733,10 @@ $latestAnakQuery = function () use (
         }
 
         throw new RuntimeException(
-            'Hubungan wilayah kerja dengan Puskesmas belum ditemukan. '
-            .'Pastikan tersedia wilayah_kerja.puskesmas_id atau hubungan '
-            .'melalui kelurahan_desa.'
+            'Hubungan wilayah kerja dengan Puskesmas belum ditemukan.'
         );
     }
 
-    /**
-     * Menerapkan filter Puskesmas pada query WilayahKerja.
-     */
     private function applyPuskesmasToWilayah(
         $query,
         int $puskesmasId,
@@ -653,17 +744,13 @@ $latestAnakQuery = function () use (
     ): void {
         if ($mappingType === 'wilayah') {
             $query->where('puskesmas_id', $puskesmasId);
-
             return;
         }
 
         if ($mappingType === 'kelurahan') {
-            $query->whereHas('kelurahanDesa', function ($kelurahan) use (
-                $puskesmasId
-            ) {
-                $kelurahan->where('puskesmas_id', $puskesmasId);
+            $query->whereHas('kelurahanDesa', function ($q) use ($puskesmasId) {
+                $q->where('puskesmas_id', $puskesmasId);
             });
-
             return;
         }
 
@@ -671,16 +758,11 @@ $latestAnakQuery = function () use (
             ->where('id', $puskesmasId)
             ->value('kecamatan_id');
 
-        $query->whereHas('kelurahanDesa', function ($kelurahan) use (
-            $kecamatanId
-        ) {
-            $kelurahan->where('kecamatan_id', $kecamatanId);
+        $query->whereHas('kelurahanDesa', function ($q) use ($kecamatanId) {
+            $q->where('kecamatan_id', $kecamatanId);
         });
     }
 
-    /**
-     * Mendapatkan ID Puskesmas dari ID WilayahKerja.
-     */
     private function getPuskesmasIdForWilayah(
         int $wilayahId,
         string $mappingType
@@ -695,12 +777,7 @@ $latestAnakQuery = function () use (
 
         if ($mappingType === 'kelurahan') {
             $id = DB::table('wilayah_kerja as wk')
-                ->join(
-                    'kelurahan_desa as kd',
-                    'kd.id',
-                    '=',
-                    'wk.kelurahan_desa_id'
-                )
+                ->join('kelurahan_desa as kd', 'kd.id', '=', 'wk.kelurahan_desa_id')
                 ->where('wk.id', $wilayahId)
                 ->value('kd.puskesmas_id');
 
@@ -708,34 +785,17 @@ $latestAnakQuery = function () use (
         }
 
         $id = DB::table('wilayah_kerja as wk')
-            ->join(
-                'kelurahan_desa as kd',
-                'kd.id',
-                '=',
-                'wk.kelurahan_desa_id'
-            )
-            ->join(
-                'puskesmas as p',
-                'p.kecamatan_id',
-                '=',
-                'kd.kecamatan_id'
-            )
+            ->join('kelurahan_desa as kd', 'kd.id', '=', 'wk.kelurahan_desa_id')
+            ->join('puskesmas as p', 'p.kecamatan_id', '=', 'kd.kecamatan_id')
             ->where('wk.id', $wilayahId)
             ->value('p.id');
 
         return $id ? (int) $id : null;
     }
 
-    /**
-     * Mendeteksi kolom stunting yang benar-benar tersedia.
-     */
     private function stuntingColumn(): ?string
     {
-        foreach ([
-            'status_stunting',
-            'is_stunting',
-            'stunting',
-        ] as $column) {
+        foreach (['status_stunting', 'is_stunting', 'stunting'] as $column) {
             if (Schema::hasColumn('pemeriksaan_posyandu', $column)) {
                 return $column;
             }
@@ -744,64 +804,49 @@ $latestAnakQuery = function () use (
         return null;
     }
 
-  
-/**
- * Filter pemeriksaan anak yang berstatus stunting.
- */
-private function applyStuntingCondition($query, string $column): void
-{
-    if (in_array($column, ['is_stunting', 'stunting'], true)) {
-        $query->where($column, 1);
+    private function applyStuntingCondition($query, string $column): void
+    {
+        if (in_array($column, ['is_stunting', 'stunting'], true)) {
+            $query->where($column, 1);
+            return;
+        }
 
-        return;
+        $query->whereIn($column, ['pendek', 'sangat_pendek']);
     }
 
-    $query->whereRaw(
-        "LOWER(TRIM(`{$column}`)) IN (?, ?)",
-        ['pendek', 'sangat_pendek']
-    );
-}
+    private function getStuntingLabel($pemeriksaan, ?string $column): string
+    {
+        if (!$column) {
+            return 'Belum dihitung';
+        }
 
+        $value = $pemeriksaan->{$column} ?? null;
 
-    /**
-     * Label status stunting untuk tabel.
-     */
-   
-private function getStuntingLabel(
-    $pemeriksaan,
-    ?string $column
-): string {
-    if (!$column) {
-        return 'Belum dihitung';
+        if ($value === null || $value === '') {
+            return 'Belum dihitung';
+        }
+
+        if (in_array($column, ['is_stunting', 'stunting'], true)) {
+            return (bool) $value ? 'Stunting' : 'Tidak Stunting';
+        }
+
+        $value = strtolower(trim((string) $value));
+
+        if ($value === 'sangat_pendek') {
+            return 'Sangat Pendek';
+        }
+
+        if ($value === 'pendek') {
+            return 'Pendek';
+        }
+
+        if ($value === 'normal') {
+            return 'Normal';
+        }
+
+        return ucfirst($value);
     }
 
-    $value = $pemeriksaan->{$column} ?? null;
-
-    if ($value === null || $value === '') {
-        return 'Belum dihitung';
-    }
-
-    if (in_array($column, ['is_stunting', 'stunting'], true)) {
-        return (bool) $value ? 'Stunting' : 'Tidak Stunting';
-    }
-
-    $normalisasi = strtolower(trim((string) $value));
-
-    if (in_array($normalisasi, ['pendek', 'sangat_pendek'], true)) {
-        return 'Stunting';
-    }
-
-    if (in_array($normalisasi, ['normal', 'waspada'], true)) {
-        return 'Tidak Stunting';
-    }
-
-    return (string) $value;
-}
-
-
-    /**
-     * Nama Kelurahan/Desa dari relasi WilayahKerja.
-     */
     private function getNamaKelurahanDesa($wilayah): string
     {
         $kelurahan = $wilayah?->kelurahanDesa;
@@ -816,30 +861,19 @@ private function getStuntingLabel(
             'nama_desa',
             'nama',
         ] as $column) {
-            $value = $kelurahan->{$column} ?? null;
-
-            if ($value) {
-                return (string) $value;
+            if ($kelurahan->{$column} ?? null) {
+                return (string) $kelurahan->{$column};
             }
         }
 
         return '-';
     }
 
-    /**
-     * Nama Posyandu. Jika belum ada nama Posyandu khusus,
-     * gunakan informasi RW dari kegiatan.
-     */
     private function getNamaPosyandu($kegiatan): string
     {
-        foreach ([
-            'nama_posyandu',
-            'posyandu',
-        ] as $column) {
-            $value = $kegiatan->{$column} ?? null;
-
-            if ($value) {
-                return (string) $value;
+        foreach (['nama_posyandu', 'posyandu'] as $column) {
+            if ($kegiatan->{$column} ?? null) {
+                return (string) $kegiatan->{$column};
             }
         }
 
@@ -847,28 +881,17 @@ private function getStuntingLabel(
             return '-';
         }
 
-        $rw = DB::table('rw')
-            ->where('id', $kegiatan->rw_id)
-            ->first();
+        $rw = DB::table('rw')->where('id', $kegiatan->rw_id)->first();
 
         if (!$rw) {
             return 'RW '.$kegiatan->rw_id;
         }
 
-        foreach ([
-            'nama_posyandu',
-            'nama_rw',
-            'nomor_rw',
-            'kode_rw',
-        ] as $column) {
-            $value = $rw->{$column} ?? null;
+        foreach (['nama_posyandu', 'nama_rw', 'nomor_rw', 'kode_rw'] as $column) {
+            if ($rw->{$column} ?? null) {
+                $value = (string) $rw->{$column};
 
-            if ($value) {
-                $value = (string) $value;
-
-                return stripos($value, 'rw') === 0
-                    ? $value
-                    : 'RW '.$value;
+                return stripos($value, 'rw') === 0 ? $value : 'RW '.$value;
             }
         }
 

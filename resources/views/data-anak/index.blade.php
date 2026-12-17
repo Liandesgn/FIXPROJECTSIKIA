@@ -163,7 +163,7 @@ $sedangMencari = request()->hasAny([
                                                 <th class="whitespace-nowrap px-4 py-3">Status Perhatian</th>
                                                 <th class="whitespace-nowrap px-4 py-3">Alasan Perhatian</th>
                                             @endif
-                                            <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">JK</th>
+                                            <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Jenis Kelamin</th>
                                             <th class="hidden whitespace-nowrap px-4 py-3 2xl:table-cell">Nama Ayah</th>
                                             <th class="hidden whitespace-nowrap px-4 py-3 sm:table-cell">Nama Ibu</th>
                                             <th class="whitespace-nowrap px-3 py-3 text-center sm:px-4">Aksi</th>

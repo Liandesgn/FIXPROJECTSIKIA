@@ -421,7 +421,7 @@ class PemeriksaanIbuController extends Controller
 
         $data['skor_risiko'] = $risiko['skor_risiko'];
         $data['tingkat_risiko'] = $risiko['tingkat_risiko'];
-        $data['faktor_risiko'] = implode('; ', $risiko['faktor_risiko']);
+        $data['faktor_risiko'] = implode('; ', $risiko['kode_faktor']);
         $data['status_kesehatan'] = $risiko['tingkat_risiko'] === 'tinggi'
             ? PemeriksaanIbu::PERLU_PERHATIAN
             : PemeriksaanIbu::NORMAL;

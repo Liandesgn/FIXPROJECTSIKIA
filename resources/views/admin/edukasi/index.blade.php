@@ -16,7 +16,9 @@
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
 
-    {{-- Judul halaman --}}
+   
+{{-- Judul halaman dan tombol tambah edukasi --}}
+<div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
             Edukasi Kesehatan
@@ -25,6 +27,17 @@
             Materi edukasi kesehatan ibu dan anak.
         </p>
     </div>
+
+    <a href="{{ route('admin.edukasi.create') }}"
+       class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M12 5v14m-7-7h14"/>
+        </svg>
+        Tambah Edukasi
+    </a>
+</div>
 
     {{-- Pencarian dan filter kategori --}}
     <div class="rounded-2xl border border-[#F1D5E0] bg-[#FCE7F0] p-3 sm:p-4">
@@ -214,4 +227,111 @@
     @endif
 
 </div>
+
+
+@if ($showCreateModal ?? false)
+    <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+        <div class="my-8 w-full max-w-2xl rounded-2xl bg-white shadow-xl">
+
+            <div class="flex items-center justify-between border-b border-[#F1D5E0] px-6 py-4">
+                <h2 class="text-xl font-bold text-[#542D3D]">
+                    Tambah Edukasi
+                </h2>
+
+                <a href="{{ route('admin.edukasi.index') }}"
+                   class="text-2xl font-bold text-slate-500 hover:text-[#C9517E]"
+                   aria-label="Tutup">
+                    &times;
+                </a>
+            </div>
+
+            <form action="{{ route('admin.edukasi.store') }}"
+                  method="POST"
+                  enctype="multipart/form-data"
+                  class="space-y-4 p-6">
+                @csrf
+
+                <div>
+                    <label for="judul" class="mb-1 block text-sm font-semibold text-[#542D3D]">
+                        Judul Edukasi
+                    </label>
+                    <input type="text" id="judul" name="judul"
+                           value="{{ old('judul') }}"
+                           class="{{ $inputClass }}"
+                           required>
+                    @error('judul')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="kategori" class="mb-1 block text-sm font-semibold text-[#542D3D]">
+                        Kategori
+                    </label>
+                    <select id="kategori" name="kategori"
+                            class="{{ $inputClass }}" required>
+                        <option value="">Pilih kategori</option>
+                        @foreach ($daftarKategori as $item)
+                            <option value="{{ $item }}" @selected(old('kategori') === $item)>
+                                {{ $item }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('kategori')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="ringkasan" class="mb-1 block text-sm font-semibold text-[#542D3D]">
+                        Ringkasan
+                    </label>
+                    <textarea id="ringkasan" name="ringkasan" rows="3"
+                              class="{{ $inputClass }}"
+                              required>{{ old('ringkasan') }}</textarea>
+                    @error('ringkasan')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="isi" class="mb-1 block text-sm font-semibold text-[#542D3D]">
+                        Isi Materi
+                    </label>
+                    <textarea id="isi" name="isi" rows="6"
+                              class="{{ $inputClass }}"
+                              required>{{ old('isi') }}</textarea>
+                    @error('isi')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="file_materi" class="mb-1 block text-sm font-semibold text-[#542D3D]">
+                        File Materi (PDF, opsional)
+                    </label>
+                    <input type="file" id="file_materi" name="file_materi"
+                           accept=".pdf,application/pdf"
+                           class="{{ $inputClass }}">
+                    @error('file_materi')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="flex justify-end gap-3 border-t border-[#F1D5E0] pt-4">
+                    <a href="{{ route('admin.edukasi.index') }}"
+                       class="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#F1D5E0] px-5 text-sm font-semibold text-[#542D3D] hover:bg-[#FFF7FA]">
+                        Batal
+                    </a>
+
+                    <button type="submit"
+                            class="min-h-11 rounded-xl bg-[#C9517E] px-5 text-sm font-semibold text-white hover:bg-[#B7436D]">
+                        Simpan Edukasi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endif
+
 @endsection

@@ -111,110 +111,159 @@
         @endforeach
     </div>
 
+  
     @php
-    $warnaStatus = function ($label) {
-        $l = strtolower($label);
-        return match (true) {
-            str_contains($l, 'belum') => '#94a3b8',
-            str_contains($l, 'sangat') => '#991b1b',
-            str_contains($l, 'tinggi') => '#dc2626',
-            str_contains($l, 'sedang') => '#d97706',
-            str_contains($l, 'waspada') => '#eab308',
-            str_contains($l, 'pendek') => '#ea580c',
-            default => '#16a34a',
-        };
-    };
-    $donat = [
-        ['Risiko kehamilan', 'ibu', collect($grafikRisikoIbu)->all()],
-        ['Status stunting anak', 'anak', collect($grafikStunting)->all()],
-    ];
-@endphp
-<section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
-    <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
-        <h2 class="text-lg font-bold text-[#542D3D]">Grafik status kesehatan</h2>
-        <p class="mt-0.5 text-sm text-slate-600">Berdasarkan pemeriksaan terbaru di wilayah Puskesmas.</p>
-    </div>
-    <div class="grid grid-cols-1 divide-y divide-[#F1D5E0] md:grid-cols-2 md:divide-x md:divide-y-0">
-        @foreach ($donat as [$judul, $satuan, $items])
-            @php
-                $total = collect($items)->sum('jumlah');
-                $awal = 0;
-                $bagian = [];
-                foreach ($items as $item) {
-                    if ($total > 0 && $item['jumlah'] > 0) {
-                        $akhir = $awal + $item['jumlah'] / $total * 100;
-                        $bagian[] = $warnaStatus($item['label']) . " {$awal}% {$akhir}%";
-                        $awal = $akhir;
-                    }
-                }
-                $latar = $bagian ? 'conic-gradient(' . implode(', ', $bagian) . ')' : '#e2e8f0';
-            @endphp
-            <div class="p-5">
-                <h3 class="mb-4 text-center text-sm font-bold text-[#542D3D]">{{ $judul }}</h3>
-                <div class="flex flex-col items-center gap-5 sm:flex-row md:flex-col xl:flex-row">
-                    <div class="relative h-40 w-40 shrink-0 rounded-full" style="background: {{ $latar }}" role="img" aria-label="{{ $judul }}: total {{ $total }} {{ $satuan }}">
-                        <div class="absolute inset-7 flex flex-col items-center justify-center rounded-full bg-white">
-                            <span class="text-2xl font-bold leading-none text-[#542D3D]">{{ $total }}</span>
-                            <span class="mt-1 text-xs text-slate-500">{{ $satuan }}</span>
+        $daftarGrafik = [
+            [
+                'judul' => 'Risiko Kehamilan',
+                'deskripsi' => 'Persentase tingkat risiko ibu hamil per Kelurahan/Desa.',
+                'data' => $grafikRisikoIbuPerKelurahan,
+                'warna' => [
+                    'rendah' => '#16a34a',
+                    'sedang' => '#d97706',
+                    'tinggi' => '#dc2626',
+                ],
+            ],
+            [
+                'judul' => 'Risiko Anak',
+                'deskripsi' => 'Persentase tingkat risiko kesehatan anak per Kelurahan/Desa.',
+                'data' => $grafikRisikoAnakPerKelurahan,
+                'warna' => [
+                    'rendah' => '#16a34a',
+                    'sedang' => '#d97706',
+                    'tinggi' => '#dc2626',
+                ],
+            ],
+            [
+                'judul' => 'Status Stunting Anak',
+                'deskripsi' => 'Persentase status TB/U anak per Kelurahan/Desa.',
+                'data' => $grafikStuntingPerKelurahan,
+               'warna' => [
+                'normal' => '#16a34a',
+                'normal_waspada' => '#eab308',
+                'pendek' => '#ea580c',
+                'sangat_pendek' => '#dc2626',
+            ],
+            ],
+        ];
+    @endphp
+
+    <section class="space-y-4">
+        <div>
+            <h2 class="text-lg font-bold text-[#542D3D]">Grafik Status Kesehatan</h2>
+            <p class="mt-1 text-sm text-slate-600">
+                Perbandingan persentase pemeriksaan terbaru setiap ibu dan anak pada {{ $bulanGrafik }}.
+            </p>
+        </div>
+
+        @foreach ($daftarGrafik as $grafik)
+            <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+                <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
+                    <h3 class="text-base font-bold text-[#542D3D]">
+                        {{ $grafik['judul'] }}
+                    </h3>
+                    <p class="mt-1 text-xs text-slate-600">
+                        {{ $grafik['deskripsi'] }}
+                    </p>
+                </div>
+
+                <div class="space-y-4 p-5">
+                    {{-- Keterangan kategori --}}
+                    <div class="flex flex-wrap gap-x-5 gap-y-2">
+                        @foreach ($grafik['data'][0]['items'] ?? [] as $item)
+                            <div class="flex items-center gap-2 text-xs text-slate-600">
+                                <span
+                                    class="h-3 w-3 rounded-sm"
+                                    style="background-color: {{ $grafik['warna'][$item['nilai']] }}"
+                                ></span>
+                                {{ $item['label'] }}
+                            </div>
+                        @endforeach
+                    </div>
+
+                    {{-- Grafik batang per Kelurahan/Desa --}}
+                    <div class="overflow-x-auto">
+                        <div class="flex min-w-max gap-5 pb-3">
+                            @forelse ($grafik['data'] as $wilayah)
+                                <div class="w-44 shrink-0">
+                                    <div class="mb-3 text-center">
+                                        <p class="truncate text-xs font-bold text-[#542D3D]"
+                                           title="{{ $wilayah['nama_kelurahan_desa'] }}">
+                                            {{ $wilayah['nama_kelurahan_desa'] }}
+                                        </p>
+                                        <p class="mt-0.5 text-[10px] text-slate-500">
+                                            Total: {{ $wilayah['total'] }} pemeriksaan
+                                        </p>
+                                    </div>
+
+                                    <div class="flex gap-1">
+                                        {{-- Sumbu Y --}}
+                                        <div class="flex h-40 w-8 shrink-0 flex-col justify-between text-right text-[9px] text-slate-400">
+                                            <span>100%</span>
+                                            <span>75%</span>
+                                            <span>50%</span>
+                                            <span>25%</span>
+                                            <span>0%</span>
+                                        </div>
+
+                                        {{-- Area batang --}}
+                                        <div
+                                            class="relative h-40 flex-1 border-b border-l border-slate-300"
+                                            style="background-image: linear-gradient(to top, #f1d5e0 1px, transparent 1px); background-size: 100% 25%;"
+                                        >
+                                            <div class="absolute inset-0 flex items-end justify-around px-1">
+                                                @foreach ($wilayah['items'] as $item)
+                                                    @php
+                                                        $warnaBatang = $grafik['warna'][$item['nilai']] ?? '#94a3b8';
+                                                        $tinggiBatang = $item['persentase'];
+                                                    @endphp
+
+                                                    <div class="relative flex h-full w-9 items-end justify-center">
+                                                        <span
+                                                            class="absolute z-10 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold text-[#542D3D]"
+                                                            style="left: 50%; bottom: calc({{ $tinggiBatang }}% + 4px);"
+                                                        >
+                                                            {{ $tinggiBatang }}%
+                                                        </span>
+
+                                                        <div
+                                                            class="w-5 rounded-t-md transition-all duration-300"
+                                                            style="height: {{ $tinggiBatang }}%; background-color: {{ $warnaBatang }}; min-height: {{ $tinggiBatang > 0 ? '2px' : '0' }};"
+                                                            title="{{ $item['label'] }}: {{ $item['jumlah'] }} ({{ $tinggiBatang }}%)"
+                                                        ></div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {{-- Label kategori pada sumbu X --}}
+                                    <div class="ml-9 mt-2 flex justify-around gap-1">
+                                        @foreach ($wilayah['items'] as $item)
+                                            <span class="w-9 text-center text-[9px] leading-tight text-slate-600">
+                                                {{ $item['label'] }}
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @empty
+                                <p class="w-full py-8 text-center text-sm text-slate-500">
+                                    Belum ada data Kelurahan/Desa.
+                                </p>
+                            @endforelse
                         </div>
                     </div>
-                    <ul class="w-full min-w-0 space-y-2">
-                        @foreach ($items as $item)
-                            <li class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                                <span class="h-3 w-3 shrink-0 rounded-full" style="background-color: {{ $warnaStatus($item['label']) }}"></span>
-                                <span class="min-w-0 flex-1 text-slate-700">{{ $item['label'] }}</span>
-                                <span class="whitespace-nowrap font-bold text-[#542D3D]">{{ $item['jumlah'] }} ({{ $total > 0 ? round($item['jumlah'] / $total * 100) : 0 }}%)</span>
-                            </li>
-                        @endforeach
-                    </ul>
+
+                    @if (count($grafik['data']) === 0)
+                        <p class="text-center text-xs text-slate-500">
+                            Belum ada data untuk ditampilkan.
+                        </p>
+                    @endif
                 </div>
             </div>
         @endforeach
-    </div>
-</section>
+    </section>
 
-    {{-- Perbandingan per kelurahan --}}
-        <section class="{{ str_replace('h-[460px]', 'max-h-[460px]', $panel) }}">
-            <div class="shrink-0 border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
-                <h2 class="text-lg font-bold text-[#542D3D]">Perbandingan per kelurahan</h2>
-                <p class="mt-1 text-sm text-slate-600">
-                    Jumlah ibu hamil dan anak berdasarkan kelurahan/desa.
-                </p>
-            </div>
 
-            <div class="min-h-0 flex-1 overflow-y-auto">
-                <table class="w-full text-left text-sm">
-                    <thead class="sticky top-0 z-10 bg-[#FFF5F8]">
-                        <tr>
-                            <th class="{{ $thClass }}">Kelurahan</th>
-                            <th class="{{ $thClass }} text-center">Ibu Hamil</th>
-                            <th class="{{ $thClass }} text-center">Anak</th>
-                        </tr>
-                    </thead>
-
-                    <tbody class="divide-y divide-[#F7E6ED]">
-                        @forelse ($perKelurahan as $wilayah)
-                            <tr class="transition-colors hover:bg-[#FCE7F0]/40">
-                                <td class="px-4 py-3 font-semibold text-[#542D3D]">
-                                    {{ $wilayah->nama_kelurahan_desa }}
-                                </td>
-                                <td class="px-4 py-3 text-center text-slate-700">
-                                    {{ $wilayah->jumlah_ibu_hamil }}
-                                </td>
-                                <td class="px-4 py-3 text-center text-slate-700">
-                                    {{ $wilayah->jumlah_anak }}
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="3" class="px-4 py-8 text-center text-slate-500">
-                                    Belum ada data kelurahan/desa.
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </section>
 </div>
 @endsection

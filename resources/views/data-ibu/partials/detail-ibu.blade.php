@@ -96,6 +96,36 @@
             : ($w->getAttribute('nama_wilayah') ?: '-');
     };
 
+
+$keteranganFaktor = [
+    'T1' => 'Tekanan darah sangat tinggi (sistolik ≥160 atau diastolik ≥110 mmHg) pada usia kehamilan 20 minggu atau lebih.',
+    'T2' => 'Terdapat gejala berat pada usia kehamilan 20 minggu atau lebih.',
+    'T3' => 'Tekanan darah tinggi disertai proteinuria positif pada usia kehamilan 20 minggu atau lebih.',
+    'T4' => 'Tekanan darah tinggi sebelum usia kehamilan 20 minggu.',
+    'T5' => 'Usia kehamilan 42 minggu atau lebih dan belum melahirkan.',
+    'S1' => 'Tekanan darah meningkat tanpa proteinuria pada usia kehamilan 20 minggu atau lebih.',
+    'S2' => 'Terdapat proteinuria meskipun tekanan darah normal pada usia kehamilan 20 minggu atau lebih.',
+    'S3' => 'Terdapat gejala berat sebelum usia kehamilan 20 minggu dengan tekanan darah normal.',
+    'N1' => 'Tidak ditemukan faktor risiko berdasarkan pemeriksaan.',
+    'N2' => 'Terdapat proteinuria sebelum usia kehamilan 20 minggu tanpa gejala berat.',
+    'L1' => 'Lingkar lengan atas (LILA) kurang dari 23,5 cm.',
+    'H1' => 'Kadar hemoglobin (Hb) kurang dari 11 g/dL.',
+];
+
+$formatFaktorRisiko = function ($faktor) use ($keteranganFaktor) {
+    if (!$faktor) {
+        return '-';
+    }
+
+    return collect(explode(';', $faktor))
+        ->map(fn ($kode) => trim($kode))
+        ->filter()
+        ->map(fn ($kode) => $keteranganFaktor[$kode] ?? $kode)
+        ->unique()
+        ->implode(' ');
+};
+
+
     $warnaStatus = fn ($s) => $s === 'normal'
         ? '#16a34a'
         : '#dc2626';
@@ -476,8 +506,8 @@
                                 Penyebab
                             </p>
 
-                            <p class="mt-1 font-semibold text-[#542D3D]">
-                                {{ $pemeriksaanIbuTerakhir?->faktor_risiko ?: '-' }}
+                          <p class="mt-1 font-semibold text-[#542D3D]">
+                                {{ $formatFaktorRisiko($pemeriksaanIbuTerakhir?->faktor_risiko) }}
                             </p>
                         </div>
 
