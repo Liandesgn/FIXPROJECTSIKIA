@@ -58,6 +58,42 @@ class PemeriksaanIbuController extends Controller
             (int) $request->query('jadwal_pemeriksaan')
         ) ?? $jadwalHariIni->first();
 
+        // Data seluruh ibu hamil yang terdaftar di wilayah kerja Bidan.
+        $ibuTerdaftar = Ibu::query()
+            ->with('user')
+            ->where('wilayah_kerja_id', $bidan->wilayah_kerja_id)
+            ->where('status_kehamilan', 'hamil')
+            ->get();
+
+        // Hitung ibu yang sudah dan belum diperiksa pada jadwal aktif.
+        $jumlahKedatangan = null;
+        $jumlahBelumDiperiksa = null;
+        $ibuBelumDiperiksa = collect();
+
+        if ($jadwalAktif) {
+            $ibuSudahDiperiksaIds = PemeriksaanIbu::query()
+                ->whereIn('ibu_id', $ibuTerdaftar->pluck('id'))
+                ->where(function ($q) use ($jadwalAktif) {
+                    $q->where(
+                        'id_jadwal_pemeriksaan',
+                        $jadwalAktif->id_jadwal_pemeriksaan
+                    )->orWhere(function ($lama) {
+                        $lama->whereNull('id_jadwal_pemeriksaan')
+                            ->whereDate('tgl_pemeriksaan', today());
+                    });
+                })
+                ->distinct()
+                ->pluck('ibu_id');
+
+            $jumlahKedatangan = $ibuSudahDiperiksaIds->count();
+
+            $ibuBelumDiperiksa = $ibuTerdaftar
+                ->whereNotIn('id', $ibuSudahDiperiksaIds)
+                ->values();
+
+            $jumlahBelumDiperiksa = $ibuBelumDiperiksa->count();
+        }
+
         $query = Ibu::query()
             ->with([
                 'user',
@@ -118,7 +154,10 @@ class PemeriksaanIbuController extends Controller
             'ibu',
             'periodes',
             'jadwalHariIni',
-            'jadwalAktif'
+            'jadwalAktif',
+            'jumlahKedatangan',
+            'jumlahBelumDiperiksa',
+            'ibuBelumDiperiksa'
         ));
     }
 

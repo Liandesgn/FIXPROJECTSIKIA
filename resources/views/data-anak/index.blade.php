@@ -161,7 +161,6 @@ $sedangMencari = request()->hasAny([
                                             <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Usia</th>
                                             @if ($tampilkanStatusPerhatian)
                                                 <th class="whitespace-nowrap px-4 py-3">Status Perhatian</th>
-                                                <th class="whitespace-nowrap px-4 py-3">Alasan Perhatian</th>
                                             @endif
                                             <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Jenis Kelamin</th>
                                             <th class="hidden whitespace-nowrap px-4 py-3 2xl:table-cell">Nama Ayah</th>
@@ -206,9 +205,6 @@ $sedangMencari = request()->hasAny([
                             @endif
                         </td>
 
-                        <td class="px-4 py-3.5 text-sm text-slate-800">
-                            {{ $a->alasan_perhatian ?? '-' }}
-                        </td>
                     @endif
 
                             <td class="hidden px-4 py-3.5 text-sm text-slate-800 lg:table-cell">

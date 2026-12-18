@@ -7,7 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Anak;
 use App\Models\Ibu;
 use App\Models\KegiatanPosyandu;
-use App\Models\PemeriksaanIbu;
+use App\Models\PemerikssaanIbu;
 use App\Models\PemeriksaanPosyandu;
 use App\Models\Puskesmas;
 use Carbon\Carbon;

@@ -150,6 +150,45 @@
         @endif
     </div>
 @endif
+
+
+{{-- Ringkasan kedatangan Posyandu --}}
+@if (in_array($routePrefix, ['bidan', 'kader'], true) && $selectedKegiatanId)
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+        {{-- Jumlah Kedatangan --}}
+        <div class="rounded-2xl border border-green-200 bg-white p-4 shadow-sm">
+            <p class="text-3xl font-bold text-green-700">
+                {{ $jumlahSudahDiperiksa }}
+            </p>
+
+            <p class="mt-1 text-sm font-bold text-[#542D3D]">
+                Jumlah Kedatangan
+            </p>
+
+            <p class="mt-1 text-xs font-medium text-slate-500">
+                Sudah diinput
+            </p>
+        </div>
+
+        {{-- Belum Diperiksa --}}
+        <div class="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
+            <p class="text-3xl font-bold text-amber-600">
+                {{ $jumlahBelumDiperiksa }}
+            </p>
+
+            <p class="mt-1 text-sm font-bold text-[#542D3D]">
+                Belum Diperiksa
+            </p>
+
+            <p class="mt-1 text-xs font-medium text-slate-500">
+                Belum diinput
+            </p>
+        </div>
+
+    </div>
+@endif
+
 {{-- Daftar --}}
 <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 

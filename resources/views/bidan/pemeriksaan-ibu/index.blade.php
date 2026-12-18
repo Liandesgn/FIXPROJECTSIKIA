@@ -70,6 +70,47 @@
         @endforelse
     </div>
 
+        {{-- Ringkasan kedatangan pemeriksaan --}}
+    @if ($jadwalAktif)
+        <div class="space-y-3">
+
+            {{-- Jumlah kedatangan dan belum diperiksa --}}
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+                <div class="rounded-2xl border border-green-200 bg-white p-4 shadow-sm">
+                    <p class="text-sm font-semibold text-slate-600">
+                        Jumlah Kedatangan
+                    </p>
+
+                    <p class="mt-1 text-3xl font-bold text-green-700">
+                        {{ $jumlahKedatangan }}
+                    </p>
+
+                    <p class="mt-1 text-xs text-slate-500">
+                        Ibu sudah diperiksa
+                    </p>
+                </div>
+
+                <div class="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
+                    <p class="text-sm font-semibold text-slate-600">
+                        Belum Diperiksa
+                    </p>
+
+                    <p class="mt-1 text-3xl font-bold text-amber-600">
+                        {{ $jumlahBelumDiperiksa }}
+                    </p>
+
+                    <p class="mt-1 text-xs text-slate-500">
+                        Ibu belum diperiksa
+                    </p>
+                </div>
+
+            </div>
+
+           
+        </div>
+    @endif
+
     {{-- Daftar --}}
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 

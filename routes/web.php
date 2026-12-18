@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Bidan\LaporanPdfController as BidanLaporanPdfController;
 use App\Http\Controllers\OrangTua\KonsultasiController as OrangTuaKonsultasiController;
 use App\Http\Controllers\Bidan\KonsultasiController as BidanKonsultasiController;
 use App\Http\Controllers\OrangTua\EdukasiController as OrangTuaEdukasiController;

@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', ($base ?? 'admin') === 'bidan' ? 'Laporan Wilayah' : 'Laporan & Rekapitulasi')
@@ -14,7 +13,7 @@
         ? ($namaPosyandu ?? 'Semua Posyandu')
         : ($namaWilayah ?? 'Puskesmas');
 
-    // Kunci tab tetap dipakai untuk route dan PDF.
+    // Kunci tab dipakai untuk route dan PDF.
     $tabs = [
         'rekap-kesehatan'   => 'Rekap Kesehatan',
         'kegiatan-posyandu' => 'Laporan Kegiatan',
@@ -28,6 +27,109 @@
         $tabAktif = 'rekap-kesehatan';
     }
 
+    // Data grafik (default kosong).
+    $grafikRekapKesehatan = $grafikRekapKesehatan ?? [
+        'labels' => [], 'ibu_hamil' => [], 'anak' => [], 'risiko_tinggi' => [], 'stunting' => [],
+    ];
+
+    $grafikKegiatan = $grafikKegiatan ?? [
+        'labels' => [], 'jumlah_kegiatan' => [], 'anak_diperiksa' => [],
+    ];
+
+    $grafikRisiko = $grafikRisiko ?? [
+        'labels' => [], 'risiko_sedang' => [], 'risiko_tinggi' => [],
+    ];
+
+    $grafikPemeriksaan = $grafikPemeriksaan ?? [
+        'labels' => [], 'pemeriksaan_ibu' => [], 'pemeriksaan_anak' => [], 'kegiatan_posyandu' => [],
+    ];
+
+        $grafikRekapIbu = $grafikRekapIbu ?? [
+        'labels' => [], 'risiko_rendah' => [], 'risiko_sedang' => [], 'risiko_tinggi' => [],
+    ];
+
+    $grafikRekapAnak = $grafikRekapAnak ?? [
+        'labels' => [], 'risiko_rendah' => [], 'risiko_sedang' => [], 'risiko_tinggi' => [], 'stunting' => [],
+    ];
+
+    // Grafik tab Rekap Kesehatan: dipisah Ibu Hamil dan Anak.
+    $grupRekap = [
+        [
+            'judul' => 'Grafik Ibu Hamil: Status Risiko per Kelurahan/Desa',
+            'data'  => $grafikRekapIbu,
+            'seri'  => [
+                'risiko_rendah' => 'Risiko rendah',
+                'risiko_sedang' => 'Risiko sedang',
+                'risiko_tinggi' => 'Risiko tinggi',
+            ],
+        ],
+        [
+            'judul' => 'Grafik Anak: Status Risiko dan Stunting per Kelurahan/Desa',
+            'data'  => $grafikRekapAnak,
+            'seri'  => [
+                'risiko_rendah' => 'Risiko rendah',
+                'risiko_sedang' => 'Risiko sedang',
+                'risiko_tinggi' => 'Risiko tinggi',
+                'stunting'      => 'Stunting',
+            ],
+        ],
+    ];
+
+    $warnaRekap = [
+        'risiko_rendah' => '#E99AB7',
+        'risiko_sedang' => '#F59E0B',
+        'risiko_tinggi' => '#DC2626',
+        'stunting'      => '#542D3D',
+    ];
+
+    // Konfigurasi grafik per tab: judul, sumber data, dan seri (kunci => label).
+    $grafikConfig = match ($tabAktif) {
+        'rekap-kesehatan' => [
+            'judul' => 'Grafik Rekap Kesehatan',
+            'data'  => $grafikRekapKesehatan,
+            'seri'  => [
+                'ibu_hamil'     => 'Ibu hamil',
+                'anak'          => 'Anak',
+                'risiko_tinggi' => 'Risiko tinggi',
+                'stunting'      => 'Stunting',
+            ],
+        ],
+        'kegiatan-posyandu' => [
+            'judul' => 'Grafik Kegiatan Posyandu',
+            'data'  => $grafikKegiatan,
+            'seri'  => [
+                'jumlah_kegiatan' => 'Jumlah kegiatan',
+                'anak_diperiksa'  => 'Anak diperiksa',
+            ],
+        ],
+        'data-risiko' => [
+            'judul' => 'Grafik Risiko Ibu dan Anak',
+            'data'  => $grafikRisiko,
+            'seri'  => [
+                'risiko_sedang' => 'Risiko sedang',
+                'risiko_tinggi' => 'Risiko tinggi',
+            ],
+        ],
+        'rekap-pemeriksaan' => [
+            'judul' => 'Grafik Rekap Pemeriksaan',
+            'data'  => $grafikPemeriksaan,
+            'seri'  => [
+                'pemeriksaan_ibu'   => 'Pemeriksaan Ibu',
+                'pemeriksaan_anak'  => 'Pemeriksaan Anak',
+                'kegiatan_posyandu' => 'Kegiatan Posyandu',
+            ],
+        ],
+    };
+
+    $maksGrafik = collect(array_keys($grafikConfig['seri']))
+        ->map(fn ($k) => collect($grafikConfig['data'][$k] ?? [])->max() ?? 0)
+        ->push(1)
+        ->max();
+
+    $lebarGrafik = fn ($nilai, $maksimal) => $maksimal > 0
+        ? max(0, min(100, ($nilai / $maksimal) * 100))
+        : 0;
+
     // Filter.
     $periode = $periode ?? request('periode');
     $periodeOptions = $periodeOptions ?? collect();
@@ -40,7 +142,7 @@
         ? \Carbon\Carbon::createFromFormat('Y-m', $periode)->translatedFormat('F Y')
         : 'Semua Periode';
 
-    $wilayahLabel = $namaWilayah
+    $wilayahLabel = ($namaWilayah ?? null)
         ?? auth()->user()->admin?->wilayahKerja?->nama_wilayah
         ?? auth()->user()->bidan?->wilayahKerja?->nama_wilayah
         ?? 'Wilayah belum ditetapkan';
@@ -54,12 +156,15 @@
         'total_data' => 0,
     ], $ringkasan ?? []);
 
-    $rekapWilayah = $rekapWilayah ?? collect();
+    $rekapWilayah     = $rekapWilayah ?? collect();
     $kegiatanPosyandu = $kegiatanPosyandu ?? collect();
-    $dataRisiko = $dataRisiko ?? collect();
+    $kegiatanIbu      = $kegiatanIbu ?? collect();
+    $dataRisiko       = $dataRisiko ?? collect();
+    $dataRisikoIbu    = $dataRisikoIbu ?? collect();
+    $dataRisikoAnak   = $dataRisikoAnak ?? collect();
     $rekapPemeriksaan = $rekapPemeriksaan ?? collect();
 
-    // Pagination sisi tampilan.
+    // Pagination sisi tampilan (dipakai jika controller belum mengirim paginator).
     $perHalaman = 10;
 
     $jadikanPaginator = function ($data) use ($perHalaman) {
@@ -82,7 +187,10 @@
 
     $rekapWilayah     = $jadikanPaginator($rekapWilayah);
     $kegiatanPosyandu = $jadikanPaginator($kegiatanPosyandu);
+    $kegiatanIbu      = $jadikanPaginator($kegiatanIbu);
     $dataRisiko       = $jadikanPaginator($dataRisiko);
+    $dataRisikoIbu    = $jadikanPaginator($dataRisikoIbu);
+    $dataRisikoAnak   = $jadikanPaginator($dataRisikoAnak);
 
     $adaRutePdf = \Illuminate\Support\Facades\Route::has($base . '.laporan.pdf');
 
@@ -107,8 +215,8 @@
             + (int) $ringkasan['total_data']
         ) === 0,
 
-        'kegiatan-posyandu' => $hitung($kegiatanPosyandu) === 0,
-        'data-risiko' => $hitung($dataRisiko) === 0,
+        'kegiatan-posyandu' => ($hitung($kegiatanPosyandu) + $hitung($kegiatanIbu)) === 0,
+        'data-risiko'       => ($hitung($dataRisikoIbu) + $hitung($dataRisikoAnak)) === 0,
 
         'rekap-pemeriksaan' => (
             collect($rekapPemeriksaan)->sum('pemeriksaan_ibu')
@@ -118,46 +226,39 @@
     };
 
     $pesanKosong = match ($tabAktif) {
-        'rekap-kesehatan' => 'Data rekap belum tersedia pada periode ini.',
+        'rekap-kesehatan'   => 'Data rekap belum tersedia pada periode ini.',
         'kegiatan-posyandu' => 'Belum ada kegiatan Posyandu pada periode ini.',
-        'data-risiko' => 'Tidak ada pasien berisiko pada periode ini.',
+        'data-risiko'       => 'Tidak ada pasien berisiko pada periode ini.',
         'rekap-pemeriksaan' => 'Belum ada pemeriksaan atau kegiatan pada periode ini.',
     };
 
     // Judul card per tab.
     $judulCard = match ($tabAktif) {
-        'rekap-kesehatan' => $isBidan ? 'Rekap per Posyandu (RW)' : 'Rekap per kelurahan/desa',
+        'rekap-kesehatan'   => $isBidan ? 'Rekap per Posyandu (RW)' : 'Rekap per kelurahan/desa',
         'kegiatan-posyandu' => 'Laporan Kegiatan Posyandu',
-        'data-risiko' => 'Data Risiko Ibu dan Anak',
+        'data-risiko'       => 'Data Risiko Ibu dan Anak',
         'rekap-pemeriksaan' => 'Rekap Kegiatan per Bulan',
     };
 
-    // Pagination.
-    $pg = match ($tabAktif) {
-        'rekap-kesehatan' => $rekapWilayah,
-        'kegiatan-posyandu' => $kegiatanPosyandu,
-        'data-risiko' => $dataRisiko,
-        default => null,
-    };
+    // Parameter dan label PDF (berbeda untuk Bidan dan Admin).
+    $paramPdf = array_merge(request()->query(), [
+        'tab' => $tabAktif,
+        'periode' => $periode,
+    ]);
 
-    $pg = $pg instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator
-        ? $pg
-        : null;
-
-    if ($pg) {
-        $pg->appends(request()->query());
+    if ($isBidan) {
+        $paramPdf['rw_id'] = $rwTerpilih;
+        $labelWilayahPdf = $namaPosyandu ?? 'Semua Posyandu';
+    } else {
+        $paramPdf['wilayah_id'] = $wilayahTerpilih;
+        $labelWilayahPdf = $wilayahLabel;
     }
 
+    // Kelas CSS.
     $fieldClass = 'w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
-
-    $lockedClass = 'flex w-full items-center gap-2 rounded-xl border border-[#E99AB7] bg-slate-100 px-3.5 py-2.5 text-sm font-semibold text-slate-700';
-
     $btnTampilkan = 'w-full rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40';
-
     $btnPdf = 'w-full rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-2.5 text-center text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30';
-
     $thClass = 'whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-slate-500';
-
     $tdClass = 'px-4 py-3 text-sm text-slate-800';
 
     // Badge tabel Data Risiko.
@@ -185,7 +286,14 @@
         <nav class="flex w-max gap-1 sm:w-auto sm:flex-wrap" aria-label="Jenis laporan">
             @foreach ($tabs as $key => $label)
                 <a
-                    href="{{ route($base . '.laporan.index', array_merge(request()->query(), ['tab' => $key, 'page' => null])) }}"
+                    href="{{ route($base . '.laporan.index', array_merge(request()->query(), [
+                        'tab' => $key,
+                        'page' => null,
+                        'page_ibu' => null,
+                        'page_anak' => null,
+                        'page_posyandu' => null,
+                        'page_ibu_kegiatan' => null,
+                    ])) }}"
                     @if ($tabAktif === $key) aria-current="page" @endif
                     class="whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-semibold transition
                         {{ $tabAktif === $key
@@ -198,14 +306,10 @@
         </nav>
     </div>
 
+    {{-- Filter laporan --}}
+    <form method="GET" action="{{ route($base . '.laporan.index') }}">
+        <input type="hidden" name="tab" value="{{ $tabAktif }}">
 
-{{-- Filter laporan --}}
-<form method="GET" action="{{ route($base . '.laporan.index') }}">
-    <input type="hidden" name="tab" value="{{ $tabAktif }}">
-
-    @if ($isBidan)
-
-        {{-- Filter Bidan: periode dan Posyandu/RW --}}
         <div class="grid gap-3 sm:grid-cols-2 lg:flex lg:items-center">
 
             <div class="w-full lg:w-56">
@@ -220,23 +324,33 @@
             </div>
 
             <div class="w-full lg:w-64">
-                <label for="rw_id" class="sr-only">Posyandu</label>
-                <select
-                    id="rw_id"
-                    name="rw_id"
-                    class="{{ $fieldClass }}"
-                >
-                    <option value="">Semua Posyandu</option>
-
-                    @foreach ($daftarRw as $rw)
-                        <option
-                            value="{{ $rw->id }}"
-                            @selected((string) $rwTerpilih === (string) $rw->id)
-                        >
-                            Posyandu RW {{ $rw->nomor_rw }}
-                        </option>
-                    @endforeach
-                </select>
+                @if ($isBidan)
+                    <label for="rw_id" class="sr-only">Posyandu</label>
+                    <select id="rw_id" name="rw_id" class="{{ $fieldClass }}">
+                        <option value="">Semua Posyandu</option>
+                        @foreach ($daftarRw as $rw)
+                            <option
+                                value="{{ $rw->id }}"
+                                @selected((string) $rwTerpilih === (string) $rw->id)
+                            >
+                                Posyandu RW {{ $rw->nomor_rw }}
+                            </option>
+                        @endforeach
+                    </select>
+                @else
+                    <label for="wilayah_id" class="sr-only">Wilayah</label>
+                    <select id="wilayah_id" name="wilayah_id" class="{{ $fieldClass }}">
+                        <option value="">Semua Wilayah</option>
+                        @foreach ($wilayah as $itemWilayah)
+                            <option
+                                value="{{ $itemWilayah->id }}"
+                                @selected((string) $wilayahTerpilih === (string) $itemWilayah->id)
+                            >
+                                {{ $itemWilayah->nama_wilayah }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
             </div>
 
             <button type="submit" class="{{ $btnTampilkan }} lg:w-auto">
@@ -247,14 +361,10 @@
                 <button
                     type="button"
                     id="btnUnduhPdf"
-                    data-url="{{ route($base . '.laporan.pdf', array_merge(request()->query(), [
-                        'tab' => $tabAktif,
-                        'periode' => $periode,
-                        'rw_id' => $rwTerpilih,
-                    ])) }}"
+                    data-url="{{ route($base . '.laporan.pdf', $paramPdf) }}"
                     data-jenis="{{ $tabs[$tabAktif] }}"
                     data-periode="{{ $periodeLabel }}"
-                    data-wilayah="{{ $namaPosyandu ?? 'Semua Posyandu' }}"
+                    data-wilayah="{{ $labelWilayahPdf }}"
                     data-file="laporan-{{ $tabAktif }}-{{ $periode ?: 'semua-periode' }}.pdf"
                     data-kosong="{{ $kosong ? '1' : '0' }}"
                     class="{{ $btnPdf }} sm:col-span-2 lg:w-auto"
@@ -264,72 +374,7 @@
             @endif
 
         </div>
-
-    @else
-
-        {{-- Filter Admin: tetap menggunakan wilayah seperti sebelumnya --}}
-        <div class="grid gap-3 sm:grid-cols-2 lg:flex lg:items-center">
-
-            <div class="w-full lg:w-56">
-                <label for="periode" class="sr-only">Periode</label>
-                <input
-                    id="periode"
-                    type="month"
-                    name="periode"
-                    value="{{ $periode }}"
-                    class="{{ $fieldClass }}"
-                >
-            </div>
-
-            <div class="w-full lg:w-64">
-                <label for="wilayah_id" class="sr-only">Wilayah</label>
-                <select
-                    id="wilayah_id"
-                    name="wilayah_id"
-                    class="{{ $fieldClass }}"
-                >
-                    <option value="">Semua Wilayah</option>
-
-                    @foreach ($wilayah as $itemWilayah)
-                        <option
-                            value="{{ $itemWilayah->id }}"
-                            @selected((string) $wilayahTerpilih === (string) $itemWilayah->id)
-                        >
-                            {{ $itemWilayah->nama_wilayah }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <button type="submit" class="{{ $btnTampilkan }} lg:w-auto">
-                Tampilkan
-            </button>
-
-            @if ($adaRutePdf)
-                <button
-                    type="button"
-                    id="btnUnduhPdf"
-                    data-url="{{ route($base . '.laporan.pdf', array_merge(request()->query(), [
-                        'tab' => $tabAktif,
-                        'periode' => $periode,
-                        'wilayah_id' => $wilayahTerpilih,
-                    ])) }}"
-                    data-jenis="{{ $tabs[$tabAktif] }}"
-                    data-periode="{{ $periodeLabel }}"
-                    data-wilayah="{{ $wilayahLabel }}"
-                    data-file="laporan-{{ $tabAktif }}-{{ $periode ?: 'semua-periode' }}.pdf"
-                    data-kosong="{{ $kosong ? '1' : '0' }}"
-                    class="{{ $btnPdf }} sm:col-span-2 lg:w-auto"
-                >
-                    Unduh PDF
-                </button>
-            @endif
-
-        </div>
-
-    @endif
-</form>
-
+    </form>
 
     @if ($kosong)
 
@@ -360,22 +405,46 @@
 
     @else
 
-        {{-- Kartu ringkasan: hanya tab Rekap Kesehatan --}}
+              {{-- Kartu ringkasan: hanya tab Rekap Kesehatan, dipisah Ibu Hamil dan Anak --}}
         @if ($tabAktif === 'rekap-kesehatan')
-            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                @foreach ($kartu as [$labelKartu, $nilai])
-                    <div class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm">
-                        <p class="text-sm font-semibold text-[#542D3D]">
-                            {{ $labelKartu }}
-                        </p>
 
-                        <p class="mt-2 text-2xl font-bold leading-none text-[#C9517E]">
-                            {{ $nilai }}
-                        </p>
-                    </div>
-                @endforeach
+            <div>
+                <h2 class="mb-2 text-sm font-bold text-[#542D3D]">Ibu Hamil</h2>
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    @foreach ([
+                        ['Ibu hamil terdaftar', $ringkasan['ibu_hamil']],
+                        ['Risiko rendah', $ringkasan['ibu_rendah'] ?? 0],
+                        ['Risiko sedang', $ringkasan['ibu_sedang'] ?? 0],
+                        ['Risiko tinggi', $ringkasan['ibu_tinggi'] ?? 0],
+                    ] as [$labelKartu, $nilai])
+                        <div class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm">
+                            <p class="text-sm font-semibold text-[#542D3D]">{{ $labelKartu }}</p>
+                            <p class="mt-2 text-2xl font-bold leading-none text-[#C9517E]">{{ $nilai }}</p>
+                        </div>
+                    @endforeach
+                </div>
             </div>
+
+            <div>
+                <h2 class="mb-2 text-sm font-bold text-[#542D3D]">Anak</h2>
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+                    @foreach ([
+                        ['Anak terdaftar', $ringkasan['anak']],
+                        ['Risiko rendah', $ringkasan['anak_rendah'] ?? 0],
+                        ['Risiko sedang', $ringkasan['anak_sedang'] ?? 0],
+                        ['Risiko tinggi', $ringkasan['anak_tinggi'] ?? 0],
+                        ['Stunting', $ringkasan['anak_stunting']],
+                    ] as [$labelKartu, $nilai])
+                        <div class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm">
+                            <p class="text-sm font-semibold text-[#542D3D]">{{ $labelKartu }}</p>
+                            <p class="mt-2 text-2xl font-bold leading-none text-[#C9517E]">{{ $nilai }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
         @endif
+
 
         <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
@@ -383,58 +452,144 @@
                 {{ $judulCard }}
             </h2>
 
-            <div class="overflow-x-auto">
+                       {{-- Grafik --}}
+            @if ($tabAktif === 'rekap-kesehatan')
 
-                {{-- 1. REKAP KESEHATAN --}}
-                @if ($tabAktif === 'rekap-kesehatan')
+                @foreach ($grupRekap as $grup)
+                    @php
+                        $maksRekap = collect(array_keys($grup['seri']))
+                            ->map(fn ($k) => collect($grup['data'][$k] ?? [])->max() ?? 0)
+                            ->push(1)
+                            ->max();
+                    @endphp
 
-                    <table class="w-full min-w-[40rem] text-left">
-                        <thead class="border-b border-[#F1D5E0]">
+                    <div class="mx-4 mb-4 mt-3 rounded-xl border border-[#F1D5E0] bg-white p-4">
+                        <h3 class="mb-4 text-sm font-bold text-[#542D3D]">{{ $grup['judul'] }}</h3>
+
+                        @forelse ($grup['data']['labels'] as $i => $labelGrafik)
+                            <div class="mb-5">
+                                <p class="mb-2 text-sm font-bold text-[#542D3D]">{{ $labelGrafik }}</p>
+
+                                @foreach ($grup['seri'] as $kunci => $namaSeri)
+                                    @php $nilai = $grup['data'][$kunci][$i] ?? 0; @endphp
+
+                                    <div class="mb-2">
+                                        <div class="mb-1 flex justify-between text-xs text-slate-600">
+                                            <span>{{ $namaSeri }}</span>
+                                            <span class="font-semibold">{{ $nilai }}</span>
+                                        </div>
+                                        <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
+                                            <div
+                                                class="h-full rounded-full"
+                                                style="width: {{ $lebarGrafik($nilai, $maksRekap) }}%; background: {{ $warnaRekap[$kunci] ?? '#C9517E' }}"
+                                            ></div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @empty
+                            <p class="text-sm text-slate-500">Data grafik belum tersedia.</p>
+                        @endforelse
+                    </div>
+                @endforeach
+
+            @else
+
+                <div class="mx-4 mb-4 mt-3 rounded-xl border border-[#F1D5E0] bg-white p-4">
+                    <h3 class="mb-4 text-sm font-bold text-[#542D3D]">
+                        {{ $grafikConfig['judul'] }}
+                    </h3>
+
+                    @forelse ($grafikConfig['data']['labels'] as $i => $labelGrafik)
+                        <div class="mb-5">
+                            <p class="mb-2 text-sm font-bold text-[#542D3D]">{{ $labelGrafik }}</p>
+
+                            @foreach ($grafikConfig['seri'] as $kunci => $namaSeri)
+                                @php $nilai = $grafikConfig['data'][$kunci][$i] ?? 0; @endphp
+
+                                <div class="mb-2">
+                                    <div class="mb-1 flex justify-between text-xs text-slate-600">
+                                        <span>{{ $namaSeri }}</span>
+                                        <span class="font-semibold">{{ $nilai }}</span>
+                                    </div>
+                                    <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
+                                        <div
+                                            class="h-full rounded-full bg-[#C9517E]"
+                                            style="width: {{ $lebarGrafik($nilai, $maksGrafik) }}%"
+                                        ></div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @empty
+                        <p class="text-sm text-slate-500">Data grafik belum tersedia.</p>
+                    @endforelse
+                </div>
+
+            @endif
+
+            {{-- 1. REKAP KESEHATAN: hanya kartu dan grafik, tabel dihapus --}}
+            @if ($tabAktif === 'rekap-kesehatan')
+
+                <div class="pb-1"></div>
+
+            {{-- 2. LAPORAN KEGIATAN --}}
+            @elseif ($tabAktif === 'kegiatan-posyandu')
+
+                <h3 class="px-4 pb-2 pt-4 text-sm font-bold text-[#542D3D]">Jadwal Kegiatan Ibu Hamil</h3>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[48rem] text-left">
+                        <thead class="border-y border-[#F1D5E0]">
                             <tr>
-                              <th class="{{ $thClass }}">
-                                    {{ $isBidan ? 'Posyandu' : 'Kelurahan/Desa' }}
-                                </th>
-                                <th class="{{ $thClass }}">Ibu Hamil</th>
-                                <th class="{{ $thClass }}">Anak</th>
-                                <th class="{{ $thClass }}">Risiko Rendah</th>
-                                <th class="{{ $thClass }}">Risiko Sedang</th>
-                                <th class="{{ $thClass }}">Risiko Tinggi</th>
-                                <th class="{{ $thClass }}">Stunting</th>
+                                <th class="{{ $thClass }}">Tanggal</th>
+                                <th class="{{ $thClass }}">Jenis Kegiatan</th>
+                                <th class="{{ $thClass }}">Kelurahan/Desa</th>
+                                <th class="{{ $thClass }}">Lokasi</th>
+                                <th class="{{ $thClass }}">Ibu Sudah Diperiksa</th>
+                                <th class="{{ $thClass }}">Ibu Belum Diperiksa</th>
                             </tr>
                         </thead>
-
                         <tbody class="divide-y divide-[#F7E6ED]">
-                            @foreach ($rekapWilayah as $item)
+                            @forelse ($kegiatanIbu as $item)
                                 <tr class="transition hover:bg-[#FCE7F0]/50">
-                                    <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama_wilayah }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->ibu_hamil }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->anak }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->risiko_rendah }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->risiko_sedang }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->risiko_tinggi }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->stunting }}</td>
+                                    <td class="{{ $tdClass }} whitespace-nowrap">
+                                        {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
+                                    </td>
+                                    <td class="{{ $tdClass }}">{{ $item->jenis_kegiatan ?? '-' }}</td>
+                                    <td class="{{ $tdClass }}">{{ $item->kelurahan ?? '-' }}</td>
+                                    <td class="{{ $tdClass }}">{{ $item->lokasi ?? '-' }}</td>
+                                    <td class="{{ $tdClass }}">{{ $item->ibu_diperiksa ?? 0 }}</td>
+                                    <td class="{{ $tdClass }}">{{ $item->ibu_belum ?? 0 }}</td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="{{ $tdClass }} text-center text-slate-500">Belum ada jadwal kegiatan ibu hamil.</td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
+                </div>
 
-                {{-- 2. LAPORAN KEGIATAN --}}
-                @elseif ($tabAktif === 'kegiatan-posyandu')
+                @include('admin.laporan._pagination', ['pg' => $kegiatanIbu])
 
-                    <table class="w-full min-w-[44rem] text-left">
-                        <thead class="border-b border-[#F1D5E0]">
+                <h3 class="px-4 pb-2 pt-6 text-sm font-bold text-[#542D3D]">Jadwal Kegiatan Posyandu (Anak)</h3>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[52rem] text-left">
+                        <thead class="border-y border-[#F1D5E0]">
                             <tr>
                                 <th class="{{ $thClass }}">Tanggal</th>
                                 <th class="{{ $thClass }}">Jenis Kegiatan</th>
                                 <th class="{{ $thClass }}">Kelurahan/Desa</th>
                                 <th class="{{ $thClass }}">Posyandu</th>
                                 <th class="{{ $thClass }}">Lokasi</th>
-                                <th class="{{ $thClass }}">Anak Diperiksa</th>
+                                <th class="{{ $thClass }}">Anak Sudah Diperiksa</th>
+                                <th class="{{ $thClass }}">Anak Belum Diperiksa</th>
                             </tr>
                         </thead>
-
                         <tbody class="divide-y divide-[#F7E6ED]">
-                            @foreach ($kegiatanPosyandu as $item)
+                            @forelse ($kegiatanPosyandu as $item)
                                 <tr class="transition hover:bg-[#FCE7F0]/50">
                                     <td class="{{ $tdClass }} whitespace-nowrap">
                                         {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
@@ -444,19 +599,70 @@
                                     <td class="{{ $tdClass }}">{{ $item->posyandu ?? '-' }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->lokasi ?? '-' }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->anak_diperiksa ?? 0 }}</td>
+                                    <td class="{{ $tdClass }}">{{ $item->anak_belum ?? 0 }}</td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="{{ $tdClass }} text-center text-slate-500">Belum ada jadwal kegiatan Posyandu.</td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
+                </div>
 
-                {{-- 3. DATA RISIKO --}}
-                @elseif ($tabAktif === 'data-risiko')
+                @include('admin.laporan._pagination', ['pg' => $kegiatanPosyandu])
 
-                    <table class="w-full min-w-[52rem] text-left">
-                        <thead class="border-b border-[#F1D5E0]">
+            {{-- 3. DATA RISIKO --}}
+            @elseif ($tabAktif === 'data-risiko')
+
+                <h3 class="px-4 pb-2 pt-4 text-sm font-bold text-[#542D3D]">Data Risiko Ibu Hamil</h3>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[40rem] text-left">
+                        <thead class="border-y border-[#F1D5E0]">
                             <tr>
                                 <th class="{{ $thClass }}">Nama</th>
-                                <th class="{{ $thClass }}">Kategori</th>
+                                <th class="{{ $thClass }}">Kelurahan/Desa</th>
+                                <th class="{{ $thClass }}">Risiko</th>
+                                <th class="{{ $thClass }}">Pemeriksaan Terakhir</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#F7E6ED]">
+                            @forelse ($dataRisikoIbu as $item)
+                                <tr class="transition hover:bg-[#FCE7F0]/50">
+                                    <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama }}</td>
+                                    <td class="{{ $tdClass }}">{{ $item->wilayah }}</td>
+                                    <td class="{{ $tdClass }}">
+                                        @if (! empty($item->risiko))
+                                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold {{ $item->risiko === 'Sedang' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-600' }}">
+                                                {{ $item->risiko }}
+                                            </span>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
+                                    <td class="{{ $tdClass }} whitespace-nowrap">
+                                        {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="{{ $tdClass }} text-center text-slate-500">Tidak ada ibu hamil berisiko.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+
+                @include('admin.laporan._pagination', ['pg' => $dataRisikoIbu])
+
+                <h3 class="px-4 pb-2 pt-6 text-sm font-bold text-[#542D3D]">Data Risiko Anak (Posyandu)</h3>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[48rem] text-left">
+                        <thead class="border-y border-[#F1D5E0]">
+                            <tr>
+                                <th class="{{ $thClass }}">Nama</th>
                                 <th class="{{ $thClass }}">Kelurahan/Desa</th>
                                 <th class="{{ $thClass }}">Posyandu</th>
                                 <th class="{{ $thClass }}">Risiko</th>
@@ -464,25 +670,21 @@
                                 <th class="{{ $thClass }}">Pemeriksaan Terakhir</th>
                             </tr>
                         </thead>
-
                         <tbody class="divide-y divide-[#F7E6ED]">
-                            @foreach ($dataRisiko as $item)
+                            @forelse ($dataRisikoAnak as $item)
                                 <tr class="transition hover:bg-[#FCE7F0]/50">
                                     <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->jenis }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->wilayah }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->posyandu ?? '-' }}</td>
-
                                     <td class="{{ $tdClass }}">
                                         @if (! empty($item->risiko))
-                                            <span class="inline-flex rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-600">
+                                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold {{ $item->risiko === 'Sedang' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-600' }}">
                                                 {{ $item->risiko }}
                                             </span>
                                         @else
                                             -
                                         @endif
                                     </td>
-
                                     <td class="{{ $tdClass }}">
                                         @if (! empty($item->stunting))
                                             <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeStunting[$item->stunting] ?? 'bg-red-100 text-red-600' }}">
@@ -492,20 +694,27 @@
                                             -
                                         @endif
                                     </td>
-
                                     <td class="{{ $tdClass }} whitespace-nowrap">
                                         {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="{{ $tdClass }} text-center text-slate-500">Tidak ada anak berisiko.</td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
+                </div>
 
-                {{-- 4. REKAP KEGIATAN --}}
-                @else
+                @include('admin.laporan._pagination', ['pg' => $dataRisikoAnak])
 
+            {{-- 4. REKAP KEGIATAN --}}
+            @else
+
+                <div class="overflow-x-auto">
                     <table class="w-full min-w-[30rem] text-left">
-                        <thead class="border-b border-[#F1D5E0]">
+                        <thead class="border-y border-[#F1D5E0]">
                             <tr>
                                 <th class="{{ $thClass }}">Bulan</th>
                                 <th class="{{ $thClass }}">Pemeriksaan Ibu Hamil</th>
@@ -513,7 +722,6 @@
                                 <th class="{{ $thClass }}">Kegiatan Posyandu</th>
                             </tr>
                         </thead>
-
                         <tbody class="divide-y divide-[#F7E6ED]">
                             @foreach ($rekapPemeriksaan as $item)
                                 <tr class="transition hover:bg-[#FCE7F0]/50">
@@ -525,76 +733,10 @@
                             @endforeach
                         </tbody>
                     </table>
-
-                @endif
-            </div>
-
-            {{-- Pagination --}}
-            @if ($pg)
-                @php
-                    $awal = max($pg->currentPage() - 1, 1);
-                    $akhir = min($pg->currentPage() + 1, $pg->lastPage());
-
-                    $btn = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-[#F1D5E0] bg-white px-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0]';
-
-                    $btnOff = 'inline-flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-lg border border-[#F1D5E0] bg-white text-lg text-slate-300';
-                @endphp
-
-                <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
-                    <nav class="flex flex-col items-center justify-between gap-3 sm:flex-row" aria-label="Navigasi halaman">
-                        <p class="text-xs font-medium text-slate-500">
-                            Menampilkan
-                            {{ $pg->firstItem() ?? 0 }}–{{ $pg->lastItem() ?? 0 }}
-                            dari {{ $pg->total() }} data
-                        </p>
-
-                        @if ($pg->hasPages())
-                            <div class="inline-flex items-center gap-1">
-
-                                @if ($pg->onFirstPage())
-                                    <span class="{{ $btnOff }}" aria-disabled="true">‹</span>
-                                @else
-                                    <a href="{{ $pg->previousPageUrl() }}" aria-label="Halaman sebelumnya" class="{{ $btn }} text-lg text-[#C9517E]">‹</a>
-                                @endif
-
-                                @if ($awal > 1)
-                                    <a href="{{ $pg->url(1) }}" class="{{ $btn }}">1</a>
-
-                                    @if ($awal > 2)
-                                        <span class="px-1 text-slate-400">…</span>
-                                    @endif
-                                @endif
-
-                                @for ($i = $awal; $i <= $akhir; $i++)
-                                    @if ($i === $pg->currentPage())
-                                        <span
-                                            aria-current="page"
-                                            class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-[#C9517E] px-2 text-sm font-bold text-white shadow-sm"
-                                        >{{ $i }}</span>
-                                    @else
-                                        <a href="{{ $pg->url($i) }}" class="{{ $btn }}">{{ $i }}</a>
-                                    @endif
-                                @endfor
-
-                                @if ($akhir < $pg->lastPage())
-                                    @if ($akhir < $pg->lastPage() - 1)
-                                        <span class="px-1 text-slate-400">…</span>
-                                    @endif
-
-                                    <a href="{{ $pg->url($pg->lastPage()) }}" class="{{ $btn }}">{{ $pg->lastPage() }}</a>
-                                @endif
-
-                                @if ($pg->hasMorePages())
-                                    <a href="{{ $pg->nextPageUrl() }}" aria-label="Halaman berikutnya" class="{{ $btn }} text-lg text-[#C9517E]">›</a>
-                                @else
-                                    <span class="{{ $btnOff }}" aria-disabled="true">›</span>
-                                @endif
-
-                            </div>
-                        @endif
-                    </nav>
                 </div>
+
             @endif
+
         </div>
 
     @endif

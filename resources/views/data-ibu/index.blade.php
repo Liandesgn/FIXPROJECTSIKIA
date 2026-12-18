@@ -231,7 +231,6 @@
                         <th class="whitespace-nowrap px-4 py-3">Usia Kehamilan</th>
                         <th class="whitespace-nowrap px-4 py-3">HPL</th>
                         <th class="whitespace-nowrap px-4 py-3">Status Perhatian</th>
-                        <th class="whitespace-nowrap px-4 py-3">Alasan Perhatian</th>
                         <th class="whitespace-nowrap px-4 py-3 text-center">Aksi</th>
                     </tr>
                 </thead>
@@ -303,10 +302,6 @@
                                         Belum Ada Pemeriksaan
                                     </span>
                                 @endif
-                            </td>
-
-                            <td class="px-4 py-3.5 text-sm text-slate-800">
-                                {{ $formatAlasanPerhatian($ibu->alasan_perhatian) }}
                             </td>
 
                             <td class="whitespace-nowrap px-4 py-3.5">
@@ -427,13 +422,6 @@
                                     Belum Ada Pemeriksaan
                                 </span>
                             @endif
-                        </div>
-
-                        <div>
-                            <p class="text-xs text-slate-500">Alasan Perhatian</p>
-                            <p class="font-medium text-slate-800">
-                                {{ $formatAlasanPerhatian($ibu->alasan_perhatian) }}
-                            </p>
                         </div>
                     </div>
 
