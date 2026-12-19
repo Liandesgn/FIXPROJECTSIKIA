@@ -14,7 +14,7 @@
     };
 
     $isAdmin = $base === 'admin';
-    $tampilkanStatusPerhatian = in_array($base, ['admin', 'bidan', 'kader']);
+    $tampilkanStatusPerhatian = true;
 
     $pg            = $anaks instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $anaks : null;
     $daftarWilayah = collect($wilayahs ?? []);
@@ -152,66 +152,63 @@ $sedangMencari = request()->hasAny([
                             {{-- Tabel (sama untuk Admin, Bidan, dan Kader) --}}
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left">
-                                    <thead class="bg-[#FCE7F0] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
-                                        <tr>
-                                            <th class="whitespace-nowrap px-3 py-3 sm:px-4">No</th>
-                                            <th class="hidden whitespace-nowrap px-4 py-3 md:table-cell">NIK Anak</th>
-                                            <th class="whitespace-nowrap px-3 py-3 sm:px-4">Nama Anak</th>
-                                            <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Tempat, Tgl Lahir</th>
-                                            <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Usia</th>
-                                            @if ($tampilkanStatusPerhatian)
-                                                <th class="whitespace-nowrap px-4 py-3">Status Perhatian</th>
-                                            @endif
-                                            <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Jenis Kelamin</th>
-                                            <th class="hidden whitespace-nowrap px-4 py-3 2xl:table-cell">Nama Ayah</th>
-                                            <th class="hidden whitespace-nowrap px-4 py-3 sm:table-cell">Nama Ibu</th>
-                                            <th class="whitespace-nowrap px-3 py-3 text-center sm:px-4">Aksi</th>
-                                        </tr>
-                                    </thead>
+                                  <thead class="bg-[#FCE7F0] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
+                                    <tr>
+                                        <th class="whitespace-nowrap px-3 py-3 sm:px-4">No</th>
+                                        <th class="whitespace-nowrap px-3 py-3 sm:px-4">Nama Anak</th>
+                                        <th class="whitespace-nowrap px-4 py-3">Tempat, Tgl Lahir</th>
+                                        <th class="whitespace-nowrap px-4 py-3">Jenis Kelamin</th>
+                                        <th class="whitespace-nowrap px-4 py-3">Usia</th>
+                                        <th class="whitespace-nowrap px-4 py-3">Status Perhatian</th>
+                                        <th class="whitespace-nowrap px-3 py-3 text-center sm:px-4">Aksi</th>
+                                    </tr>
+                                </thead>
 
                                     <tbody class="divide-y divide-[#F7E6ED]">
                                         @forelse ($anaks as $a)
                                             <tr class="transition-colors hover:bg-[#FCE7F0]/50">
                                                 <td class="px-3 py-3.5 text-sm font-semibold text-slate-700 sm:px-4">{{ $nomorAwal + $loop->index }}</td>
-                                                <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 md:table-cell">{{ $a->nik_anak ?? '-' }}</td>
-
+                                        
                                                 <td class="px-3 py-3.5 sm:px-4">
-                                                    <p class="break-words text-sm font-bold text-[#542D3D]">{{ $a->nama_anak }}</p>
-                                                    <p class="text-xs text-slate-700 md:hidden">NIK {{ $a->nik_anak ?? '-' }}</p>
-                                                    <p class="text-xs text-slate-700 sm:hidden">Ibu: {{ $a->ibu?->user?->name ?? '(belum terhubung)' }}</p>
+                                                    <p class="break-words text-sm font-bold text-[#542D3D]">
+                                                        {{ $a->nama_anak }}
+                                                    </p>
+                                                    <p class="text-xs text-slate-700">
+                                                        NIK {{ $a->nik_anak ?? '-' }}
+                                                    </p>
                                                 </td>
 
                                             <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 lg:table-cell">
                                                     {{ $a->tempat_lahir ?? '-' }}, {{ $a->tgl_lahir?->format('d/m/Y') ?? '-' }}
                                                 </td>
 
+                                               <td class="hidden px-4 py-3.5 text-sm text-slate-800 lg:table-cell">
+                                                    {{ $a->jenis_kelamin ?? '-' }}
+                                                </td>
+
                                                 <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm font-medium text-slate-800 lg:table-cell">
                                                     {{ $formatUsia($a->tgl_lahir) }}
                                                 </td>
                                                 @if ($tampilkanStatusPerhatian)
-                        <td class="px-4 py-3.5">
-                            @if ($a->status_perhatian === 'Perlu Perhatian')
-                                <span class="inline-flex whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
-                                    Perlu Perhatian
-                                </span>
-                            @elseif ($a->status_perhatian === 'Tidak Perlu Perhatian')
-                                <span class="inline-flex whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                                    Tidak Perlu Perhatian
-                                </span>
-                            @else
-                                <span class="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                                    Belum Ada Pemeriksaan
-                                </span>
-                            @endif
-                        </td>
+                                                <td class="px-4 py-3.5">
+                                                    @if ($a->status_perhatian === 'Perlu Perhatian')
+                                                        <span class="inline-flex whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                                                            Perlu Perhatian
+                                                        </span>
+                                                    @elseif ($a->status_perhatian === 'Tidak Perlu Perhatian')
+                                                        <span class="inline-flex whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                                                            Tidak Perlu Perhatian
+                                                        </span>
+                                                    @else
+                                                        <span class="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                                                            Belum Ada Pemeriksaan
+                                                        </span>
+                                                    @endif
+                                                </td>
 
-                    @endif
+                                            @endif
 
-                            <td class="hidden px-4 py-3.5 text-sm text-slate-800 lg:table-cell">
-                                {{ $a->jenis_kelamin ?? '-' }}
-                            </td>
-                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 2xl:table-cell">{{ $a->nama_ayah ?? '-' }}</td>
-                            <td class="hidden whitespace-nowrap px-4 py-3.5 text-sm text-slate-800 sm:table-cell">{{ $a->ibu?->user?->name ?? '(belum terhubung)' }}</td>
+
 
                             {{-- Detail untuk Admin, Bidan, dan Kader. Edit hanya untuk Admin. --}}
                             <td class="whitespace-nowrap px-3 py-3.5 sm:px-4">
@@ -230,7 +227,7 @@ $sedangMencari = request()->hasAny([
                         </tr>
                     @empty
                         <tr>
-                                <td colspan="{{ $tampilkanStatusPerhatian ? 11 : 9 }}" class="px-5 py-12 text-center">
+                                <td colspan="7" class="px-5 py-12 text-center">
                                 <p class="font-bold text-[#542D3D]">{{ $sedangMencari ? 'Data tidak ditemukan.' : 'Belum ada data anak.' }}</p>
                             </td>
                         </tr>

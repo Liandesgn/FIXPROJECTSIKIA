@@ -136,6 +136,12 @@ public function show(Konsultasi $konsultasi)
 
     $kelurahanDesaId = $this->kelurahanDesaBidan();
 
+    // Tandai pesan dari Ibu sebagai sudah dibaca saat Bidan membuka chat.
+    PesanKonsultasi::where('id_konsultasi', $konsultasi->id)
+        ->where('pengirim', 'ibu')
+        ->whereNull('dibaca_at')
+        ->update(['dibaca_at' => now()]);
+
     // Ambil daftar konsultasi untuk panel kiri.
     $konsultasiList = Konsultasi::query()
         ->whereHas('ibu.wilayahKerja', function ($wilayah) use ($kelurahanDesaId) {
@@ -295,6 +301,12 @@ public function pesanTerbaru(Request $request, Konsultasi $konsultasi)
     // Arsipkan sesi dari hari sebelumnya.
     $this->arsipkanSesiLewatTengahMalam($konsultasi->id);
 
+    // Saat chat dibuka, pesan baru dari Ibu dianggap sudah dibaca.
+    PesanKonsultasi::where('id_konsultasi', $konsultasi->id)
+        ->where('pengirim', 'ibu')
+        ->whereNull('dibaca_at')
+        ->update(['dibaca_at' => now()]);
+
     // Ambil informasi aktivitas terakhir Ibu.
     $konsultasi->loadMissing('ibu.user');
 
@@ -322,6 +334,7 @@ public function pesanTerbaru(Request $request, Konsultasi $konsultasi)
     if (! $sesiAktif) {
         return response()->json(array_merge($statusIbu, [
             'pesan' => [],
+            'dibaca_ids' => [],
         ]));
     }
 
@@ -336,12 +349,20 @@ public function pesanTerbaru(Request $request, Konsultasi $konsultasi)
                 'pengirim' => $item->pengirim,
                 'isi' => $item->isi,
                 'jenis' => $item->jenis,
+                'dibaca_at' => $item->dibaca_at?->toISOString(),
                 'created_at' => $item->created_at->toISOString(),
             ];
         });
 
+    // ID pesan milik Bidan yang sudah dibaca Ibu (untuk update centang).
+    $dibacaIds = $sesiAktif->pesan()
+        ->where('pengirim', 'bidan')
+        ->whereNotNull('dibaca_at')
+        ->pluck('id');
+
     return response()->json(array_merge($statusIbu, [
         'pesan' => $pesan,
+        'dibaca_ids' => $dibacaIds,
     ]));
 }
 

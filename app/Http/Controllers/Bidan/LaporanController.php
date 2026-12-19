@@ -37,7 +37,7 @@ class LaporanController extends Controller
 
         /* 1. Wilayah Bidan */
 
-        $bidan = Bidan::with('wilayahKerja.kelurahanDesa')
+        $bidan = Bidan::with('wilayahKerja.kelurahanDesa', 'wilayahKerja.puskesmas')
             ->where('user_id', auth()->id())
             ->firstOrFail();
 
@@ -53,6 +53,9 @@ class LaporanController extends Controller
 
         $namaDesa = $wilayahKerja->kelurahanDesa?->nama_kelurahan_desa
             ?? $wilayahKerja->nama_wilayah;
+        $namaPuskesmas = $wilayahKerja->puskesmas?->nama_puskesmas
+            ?? $wilayahKerja->nama_wilayah
+            ?? $namaDesa;
 
         /* 2. Daftar RW */
 
@@ -406,7 +409,7 @@ if ($periode) {
 
             $dataRisiko->push((object) [
                 'nama' => $item->ibu?->user?->name ?? '-',
-                'jenis' => 'Ibu',
+                'jenis' => 'Ibu Hamil',
                 'wilayah' => $namaDesa,
                 'posyandu' => $labelPosyandu($item->ibu?->rt?->rw),
                 'risiko' => $tingkat,
@@ -488,10 +491,15 @@ if ($periode) {
 
         $grafikBidan = [
             'rekap-kesehatan' => [
-                $grafikPerPosyandu(
-                    'Ibu hamil: risiko tinggi per Posyandu',
-                    ['Risiko tinggi' => 'ibu_tinggi']
-                ),
+                [
+                    'judul' => 'Ibu hamil: risiko per Puskesmas',
+                    'labels' => [$namaPuskesmas],
+                    'seri' => [
+                        ['nama' => 'Risiko rendah', 'values' => [$rekapWilayah->sum('ibu_rendah')]],
+                        ['nama' => 'Risiko sedang', 'values' => [$rekapWilayah->sum('ibu_sedang')]],
+                        ['nama' => 'Risiko tinggi', 'values' => [$rekapWilayah->sum('ibu_tinggi')]],
+                    ],
+                ],
                 $grafikPerPosyandu(
                     'Anak: risiko tinggi dan stunting per Posyandu',
                     ['Risiko tinggi' => 'anak_tinggi', 'Stunting' => 'stunting']
@@ -554,6 +562,9 @@ if ($periode) {
             ]],
         ];
 
+        $dataRisikoIbu = $dataRisiko->where('jenis', 'Ibu Hamil')->values();
+        $dataRisikoAnak = $dataRisiko->where('jenis', 'Anak')->values();
+
         $wilayah = collect([$wilayahKerja]);
 
         return compact(
@@ -565,11 +576,14 @@ if ($periode) {
             'grafikBidan',
             'kegiatanPosyandu',
             'dataRisiko',
+            'dataRisikoIbu',
+            'dataRisikoAnak',
             'rekapPemeriksaan',
             'daftarRw',
             'rwTerpilih',
             'rwIds',
             'namaDesa',
+            'namaPuskesmas',
             'namaPosyandu',
             'tanggalMulai',
             'tanggalAkhir',

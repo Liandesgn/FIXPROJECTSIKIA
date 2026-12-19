@@ -36,7 +36,7 @@
                             data-filter="menunggu"
                             class="filter-konsultasi rounded-md bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-600">
                         Belum dibalas
-                    </button>
+                    </bAutton>
                 </div>
             </div>
 

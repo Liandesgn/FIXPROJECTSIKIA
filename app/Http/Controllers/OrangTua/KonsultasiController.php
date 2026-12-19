@@ -173,6 +173,14 @@ public function index()
         ->with('bidan.user')
         ->first();
 
+    // Tandai pesan dari Bidan sebagai sudah dibaca saat Ibu membuka chat.
+    if ($konsultasi) {
+        PesanKonsultasi::where('id_konsultasi', $konsultasi->id)
+            ->where('pengirim', 'bidan')
+            ->whereNull('dibaca_at')
+            ->update(['dibaca_at' => now()]);
+    }
+
     // Jika konsultasi sudah ada, gunakan Bidan yang tersimpan.
     // Jika belum ada, tentukan Bidan dari kelurahan/desa Ibu.
     $bidan = $konsultasi
@@ -247,6 +255,12 @@ public function pesanTerbaru(Request $request)
         ]));
     }
 
+    // Saat chat dibuka, pesan baru dari Bidan dianggap sudah dibaca.
+    PesanKonsultasi::where('id_konsultasi', $konsultasi->id)
+        ->where('pengirim', 'bidan')
+        ->whereNull('dibaca_at')
+        ->update(['dibaca_at' => now()]);
+
     // Ambil hanya sesi yang masih aktif.
     $sesiAktif = $konsultasi->sesi()
         ->where('status', 'aktif')
@@ -257,6 +271,7 @@ public function pesanTerbaru(Request $request)
     if (! $sesiAktif) {
         return response()->json(array_merge($statusBidan, [
             'pesan' => [],
+            'dibaca_ids' => [],
         ]));
     }
 
@@ -271,12 +286,20 @@ public function pesanTerbaru(Request $request)
                 'pengirim' => $item->pengirim,
                 'isi' => $item->isi,
                 'jenis' => $item->jenis,
+                'dibaca_at' => $item->dibaca_at?->toISOString(),
                 'created_at' => $item->created_at->toISOString(),
             ];
         });
 
+    // ID pesan milik Ibu yang sudah dibaca Bidan (untuk update centang).
+    $dibacaIds = $sesiAktif->pesan()
+        ->where('pengirim', 'ibu')
+        ->whereNotNull('dibaca_at')
+        ->pluck('id');
+
     return response()->json(array_merge($statusBidan, [
         'pesan' => $pesan,
+        'dibaca_ids' => $dibacaIds,
     ]));
 }
 

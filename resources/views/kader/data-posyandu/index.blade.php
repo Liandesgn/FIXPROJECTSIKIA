@@ -163,7 +163,7 @@
             </p>
 
             <p class="mt-1 text-sm font-bold text-[#542D3D]">
-                Jumlah Kedatangan
+                Kehadiran
             </p>
 
             <p class="mt-1 text-xs font-medium text-slate-500">
@@ -200,30 +200,7 @@
             method="GET"
             class="grid w-full grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.2fr_2fr_1.3fr_1.3fr]"
         >
-        
-   {{-- Dropdown kegiatan untuk Bidan dan Kader --}}
-@if (in_array($routePrefix, ['bidan', 'kader'], true))
-        <div>
-            <label for="filterKegiatan" class="mb-1 block text-sm font-semibold text-[#542D3D]">
-                Pilih Kegiatan Posyandu
-            </label>
-
-            <select id="filterKegiatan"
-                    name="kegiatan"
-                    class="{{ $pilihClass }}"
-                    onchange="this.form.submit()">
-                <option value="">Pilih Kegiatan Posyandu</option>
-
-                @foreach ($kegiatanHariIni as $kegiatan)
-                    <option value="{{ $kegiatan->id }}"
-                        @selected((int) $selectedKegiatanId === (int) $kegiatan->id)>
-                        {{ $kegiatan->jenis_kegiatan }}
-                        ({{ \Carbon\Carbon::parse($kegiatan->tanggal)->format('d/m/Y') }})
-                    </option>
-                @endforeach
-            </select>
-        </div>
-    @endif
+  
 
     {{-- Input nama / NIK --}}
 

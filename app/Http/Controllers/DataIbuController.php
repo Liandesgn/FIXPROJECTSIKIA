@@ -152,6 +152,8 @@ class DataIbuController extends Controller
 
             'anak.pemeriksaanPosyandu.imunisasiAnak.jadwalImunisasi',
             'anak.pemeriksaanPosyandu.pemberianVitaminAnak.jadwalVitamin',
+            'anak.imunisasiAnak.jadwalImunisasi',
+            'anak.pemberianVitaminAnak.jadwalVitamin',
         ]);
 
         $riwayatPemeriksaanIbu = PemeriksaanIbu::query()
@@ -164,6 +166,8 @@ class DataIbuController extends Controller
             'base' => $this->base($request),
             'riwayatPemeriksaanIbu' => $riwayatPemeriksaanIbu,
             'pemeriksaanIbuTerakhir' => $riwayatPemeriksaanIbu->first(),
+            'jadwalImunisasi' => JadwalImunisasi::orderBy('usia_min_bulan')->get(),
+            'jadwalVitamin' => JadwalVitamin::orderBy('usia_min_bulan')->get(),
         ]);
     }
 
@@ -381,7 +385,7 @@ public function statusKehamilan(Request $request, Ibu $ibu): View
                 'alamat_lengkap' => $data['alamat_lengkap'] ?? null,
                 'nik' => $data['nik'],
                 'tempat_lahir' => $data['tempat_lahir'],
-                'tgl_lahir' => $data['tgl_lahir'],
+                'tgl_lahir' => $ibu->tgl_lahir?->format('Y-m-d'),
                 'status_kehamilan' => $data['status_kehamilan'],
                 'usia_kehamilan' => $hamil
                     ? (int) $data['usia_kehamilan']

@@ -110,6 +110,9 @@ $daftarKeteranganFaktor = [
     if ($base === 'admin') {
         $remahRoti = 'Data Master / Data Ibu / Detail / Detail Status';
         $urlKembali = route('admin.data-ibu.show', $ibu->id);
+    } elseif ($base === 'ibu') {
+        $remahRoti = 'Data Ibu / Detail / Detail Status';
+        $urlKembali = route('ibu.data-ibu.show', $ibu->id);
     } else {
         $remahRoti = $dariDataIbu
             ? 'Data Ibu / Detail / Detail Status'
@@ -264,21 +267,33 @@ $daftarKeteranganFaktor = [
         </dd>
     </div>
 
-    {{-- Aturan dan Saran --}}
+    {{-- Dampak faktor --}}
+    @php
+        $dampakFaktor = match ($tingkatRisiko) {
+            'tinggi' => 'Pada ibu: kejang (eklamsia), stroke, gangguan fungsi hati dan ginjal, perdarahan, bahkan kematian ibu. Pada bayi: pertumbuhan terhambat, lahir prematur, gawat janin, dan kematian dalam kandungan.',
+            'sedang' => 'Bisa berkembang menjadi preeklamsia. Meningkatkan risiko gangguan aliran darah ke plasenta, janin tumbuh kurang optimal, dan persalinan lebih awal.',
+            'rendah' => 'Kehamilan berjalan normal. Tetap lanjutkan pemeriksaan rutin supaya perubahan kondisi cepat terdeteksi.',
+            default => 'Belum ada data dampak karena status risiko belum diklasifikasikan.',
+        };
+    @endphp
     <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
         <dt class="font-semibold text-slate-600">
-            Aturan dan Saran
+            Dampak 
+        </dt>
+        <dd class="text-slate-700 leading-relaxed">
+            {{ $dampakFaktor }}
+        </dd>
+    </div>
+
+    {{-- Aturan --}}
+    <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
+        <dt class="font-semibold text-slate-600">
+            Aturan
         </dt>
 
         <dd class="space-y-3">
             <div>
-                <p class="font-bold text-[#542D3D]">Aturan</p>
                 <p class="mt-1 text-slate-700">{{ $aturan }}</p>
-            </div>
-
-            <div>
-                <p class="font-bold text-[#542D3D]">Saran</p>
-                <p class="mt-1 text-slate-700">{{ $saran }}</p>
             </div>
         </dd>
     </div>

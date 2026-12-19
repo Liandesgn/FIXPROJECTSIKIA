@@ -1,98 +1,178 @@
-
-<div>
-    <h2 class="text-base font-bold text-[#542D3D]">
-        Riwayat Imunisasi
-    </h2>
-    <p class="mb-4 mt-0.5 text-sm text-slate-600">
-        Vaksin yang sudah diberikan akan menampilkan tanggal dan tempat pemberian.
-        Centang vaksin yang belum diberikan untuk mencatat pemberiannya.
-    </p>
-
-    @php
-        $vaksinDipilih = old('vaksin', $vaksinTerpilih ?? []);
-        $vaksinDipilih = array_map('intval', (array) $vaksinDipilih);
-    @endphp
-
-    <div class="mb-2 grid grid-cols-2 gap-3 px-4">
-        <span class="text-xs font-bold uppercase tracking-wide text-[#542D3D]">
-            Jenis Vaksin
-        </span>
-        <span class="text-xs font-bold uppercase tracking-wide text-[#542D3D]">
-            Dosis
-        </span>
+<div class="space-y-5">
+    <div>
+        <h2 class="text-base font-bold text-[#C9517E]">
+            Riwayat Imunisasi
+        </h2>
+        <p class="mt-1 text-sm text-slate-600">
+            Status awal dicatat oleh Admin saat pendaftaran anak;
+            vaksin yang diberikan di Posyandu ditambahkan oleh Bidan.
+        </p>
     </div>
 
-    <div class="space-y-2">
+    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0]">
+        <div class="grid grid-cols-12 gap-3 border-b border-[#F1D5E0] bg-[#FCE7F0]/40 px-4 py-3 text-xs font-bold uppercase text-[#542D3D]">
+            <div class="col-span-2">Usia</div>
+            <div class="col-span-3">Jenis imunisasi</div>
+            <div class="col-span-2">Dosis &amp; cara pemberian</div>
+            <div class="col-span-2">Status</div>
+            <div class="col-span-3">Keterangan</div>
+        </div>
+
         @forelse (($jadwalImunisasi ?? []) as $jadwal)
-            @if ($jadwal->sudah_diberikan)
-                <div class="grid grid-cols-2 items-center gap-3 rounded-xl border border-[#F1D5E0] bg-[#FCE7F0]/40 px-4 py-3">
-                    <span class="flex items-center gap-2.5">
-                        <span class="text-sm font-semibold text-[#542D3D]">
-                            {{ $jadwal->jenis_vaksin }}
+            <div class="grid grid-cols-12 items-start gap-3 border-b border-[#F1D5E0]/70 px-4 py-3 last:border-b-0">
+                <div class="col-span-2 text-xs font-semibold text-[#542D3D]">
+                    {{ $jadwal->usia_tampil ?? '-' }}
+                </div>
+
+                <div class="col-span-3 text-sm font-semibold text-[#542D3D]">
+                    {{ $jadwal->jenis_vaksin }}
+                </div>
+
+                <div class="col-span-2 text-xs leading-relaxed text-slate-600">
+                    {{ $jadwal->dosis ?: '-' }}
+                </div>
+
+                <div class="col-span-2">
+                    @if (($jadwal->status_tampil ?? 'Belum') === 'Sudah')
+                        <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                            Sudah
                         </span>
-                    </span>
-
-                    <span class="text-sm text-slate-700">
-                        {{ $jadwal->dosis ?? '-' }}
-                    </span>
-
-                    <div class="col-span-2 pl-1 text-xs text-slate-600">
-                        <span class="font-semibold text-green-700">Sudah diberikan</span>
-                        <span class="mx-1">|</span>
-                        Tanggal: {{ $jadwal->tanggal_pemberian_tampil ?? '-' }}
-                        <span class="mx-1">|</span>
-                        Tempat: {{ $jadwal->tempat_pemberian_tampil ?? 'Posyandu' }}
-                    </div>
-
-                    @if ($jadwal->keterangan)
-                        <span class="col-span-2 pl-1 text-xs text-slate-600">
-                            {{ $jadwal->keterangan }}
+                    @elseif ($umurBulan > 36)
+                        <span class="inline-flex rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-500">
+                            Belum
+                        </span>
+                    @else
+                        <span class="inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+                            Belum
                         </span>
                     @endif
                 </div>
-            @else
-                <label class="grid cursor-pointer grid-cols-2 items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-3 transition hover:border-[#E99AB7] hover:bg-[#FCE7F0]/40">
-                    <span class="flex items-center gap-2.5">
-                        <input
-                            type="checkbox"
-                            name="vaksin[]"
-                            value="{{ $jadwal->id_jadwal_imunisasi }}"
-                            @checked(in_array((int) $jadwal->id_jadwal_imunisasi, $vaksinDipilih, true))
-                            class="h-4 w-4 rounded border-[#E99AB7] text-[#C9517E] focus:ring-[#C9517E]"
-                        >
 
-                        <span class="text-sm font-semibold text-[#542D3D]">
-                            {{ $jadwal->jenis_vaksin }}
-                        </span>
-                    </span>
-
-                    <span class="text-sm text-slate-700">
-                        {{ $jadwal->dosis ?? '-' }}
-                    </span>
-
-                    <span class="col-span-2 pl-6 text-xs font-semibold text-amber-700">
-                        Belum diberikan
-                    </span>
-
-                    @if ($jadwal->keterangan)
-                        <span class="col-span-2 pl-6 text-xs text-slate-600">
-                            {{ $jadwal->keterangan }}
-                        </span>
+                <div class="col-span-3 text-xs leading-relaxed text-slate-600">
+                    @if (($jadwal->status_tampil ?? 'Belum') === 'Sudah')
+                        Sudah diberikan tanggal
+                        {{ $jadwal->riwayat_sudah['tanggal'] ?? '-' }}
+                        di {{ $jadwal->riwayat_sudah['tempat'] ?? 'Posyandu' }}.
+                        @if ($jadwal->pilihan)
+                            <br>
+                            Dosis berikutnya: {{ $jadwal->pilihan->dosis ?: '-' }}
+                            ({{ $jadwal->pilihan->usia_label }}).
+                        @endif
+                    @elseif ($umurBulan > 36 && ! $jadwal->is_hepatitis_b)
+                        Belum diberikan. Input vaksin sudah tidak tersedia karena usia anak lebih dari 3 tahun.
+                    @else
+                        {{ $jadwal->keterangan ?: 'Belum diberikan.' }}
                     @endif
-                </label>
-            @endif
+                </div>
+            </div>
         @empty
-            <div class="rounded-xl bg-[#FCE7F0]/50 px-4 py-3 text-sm font-medium text-slate-700">
-                Tidak ada jadwal vaksin yang tersedia untuk umur anak ini.
+            <div class="px-4 py-5 text-center text-sm text-slate-500">
+                Belum ada riwayat imunisasi yang tersedia.
             </div>
         @endforelse
     </div>
 
-    @error('vaksin')
-        <p class="mt-2 text-xs font-medium text-red-600">{{ $message }}</p>
-    @enderror
+    @php
+        $vaksinTerpilihLama = collect(old('id_jadwal_imunisasi', []))
+            ->flatten()
+            ->map(fn ($id) => (string) $id)
+            ->all();
+    @endphp
 
-    @error('vaksin.*')
-        <p class="mt-2 text-xs font-medium text-red-600">{{ $message }}</p>
-    @enderror
+    @if (($pilihanVaksin ?? collect())->isNotEmpty())
+        <div class="space-y-4">
+            <div>
+                <h2 class="text-base font-bold text-[#C9517E]">
+                    Input Vaksin
+                </h2>
+                <p class="mt-1 text-xs text-slate-500">
+                    Centang vaksin yang diberikan pada kunjungan ini. Satu jenis vaksin hanya satu dosis.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                @foreach ($pilihanVaksin as $jadwal)
+                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-3 transition hover:border-[#E99AB7] hover:bg-[#FCE7F0]/30">
+                        <input
+                            type="checkbox"
+                            name="id_jadwal_imunisasi[]"
+                            value="{{ $jadwal->id_jadwal_imunisasi }}"
+                            data-jenis="{{ $jadwal->jenis_vaksin }}"
+                            @checked(in_array((string) $jadwal->id_jadwal_imunisasi, $vaksinTerpilihLama, true))
+                            class="mt-0.5 h-4 w-4 rounded border-[#E99AB7] text-[#C9517E] focus:ring-[#E99AB7]/40"
+                        >
+                        <span class="min-w-0">
+                            <span class="block text-sm font-semibold text-[#542D3D]">
+                                {{ $jadwal->jenis_vaksin }}
+                            </span>
+                            <span class="mt-0.5 block text-xs leading-relaxed text-slate-500">
+                                Usia {{ $jadwal->usia_label }} &middot; {{ $jadwal->dosis ?: '-' }}
+                            </span>
+                        </span>
+                    </label>
+                @endforeach
+            </div>
+
+            @error('id_jadwal_imunisasi')
+                <p class="text-xs font-medium text-red-600">{{ $message }}</p>
+            @enderror
+            @error('id_jadwal_imunisasi.0')
+                <p class="text-xs font-medium text-red-600">{{ $message }}</p>
+            @enderror
+
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                    <label class="text-sm font-semibold text-[#542D3D]">
+                        Tanggal Pemberian
+                    </label>
+                    <input
+                        type="text"
+                        value="{{ $pemeriksaan->tgl_pemeriksaan?->format('d/m/Y') ?? \Carbon\Carbon::parse($pemeriksaan->tgl_pemeriksaan)->format('d/m/Y') }}"
+                        readonly
+                        class="mt-1.5 w-full rounded-xl border border-[#F1D5E0] bg-slate-50 px-3.5 py-3 text-sm text-slate-600"
+                    >
+                </div>
+
+                <div>
+                    <label class="text-sm font-semibold text-[#542D3D]">
+                        Tempat Pemberian
+                    </label>
+                    <input
+                        type="text"
+                        value="Posyandu (otomatis)"
+                        readonly
+                        class="mt-1.5 w-full rounded-xl border border-[#F1D5E0] bg-slate-50 px-3.5 py-3 text-sm text-slate-600"
+                    >
+                </div>
+            </div>
+        </div>
+    @elseif ($umurBulan > 36)
+        <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-500">
+            Input vaksin tidak tersedia karena usia anak sudah lebih dari 3 tahun, kecuali Hepatitis B.
+        </div>
+    @else
+        <div class="rounded-xl border border-[#F1D5E0] bg-[#FCE7F0]/30 px-4 py-4 text-sm text-slate-500">
+            Semua vaksin yang tersedia sudah tercatat.
+        </div>
+    @endif
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const checkboxVaksin = document.querySelectorAll('input[name="id_jadwal_imunisasi[]"][data-jenis]');
+
+        checkboxVaksin.forEach(function (checkbox) {
+            checkbox.addEventListener('change', function () {
+                if (!this.checked) {
+                    return;
+                }
+
+                checkboxVaksin.forEach(function (lain) {
+                    if (lain !== checkbox && lain.dataset.jenis === checkbox.dataset.jenis) {
+                        lain.checked = false;
+                    }
+                });
+            });
+        });
+    });
+</script>

@@ -7,7 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Anak;
 use App\Models\Ibu;
 use App\Models\KegiatanPosyandu;
-use App\Models\PemerikssaanIbu;
+use App\Models\PemeriksaanIbu;
 use App\Models\PemeriksaanPosyandu;
 use App\Models\Puskesmas;
 use Carbon\Carbon;
@@ -53,7 +53,8 @@ class LaporanController extends Controller
 
         $batasTanggal = $tanggalAkhir?->toDateString();
 
-        $puskesmas = Puskesmas::with('kecamatan')
+                $puskesmas = Puskesmas::with('kecamatan')
+            ->whereHas('wilayahKerja')
             ->orderBy('nama_puskesmas')
             ->get();
 
@@ -61,9 +62,9 @@ class LaporanController extends Controller
 
         $namaPuskesmas = $puskesmasTerpilih
             ? $puskesmasTerpilih->nama_puskesmas
-                .' — Kecamatan '
+                .' - Kecamatan '
                 .($puskesmasTerpilih->kecamatan?->nama_kecamatan ?? '-')
-            : 'Semua Puskesmas';
+            : 'Semua Puskesmas (Terdaftar)';
 
         $mappingType = $this->puskesmasMappingType();
         $stuntingColumn = $this->stuntingColumn();
@@ -226,6 +227,8 @@ if ($stuntingColumn === 'status_stunting') {
  * 2. LAPORAN KEGIATAN
  */
 
+$puskesmasTerdaftarIds = $puskesmas->pluck('id')->map(fn ($id) => (int) $id)->all();
+
 // A. Jadwal pemeriksaan Ibu Hamil.
 $jadwalPemeriksaanIbu = JadwalPemeriksaan::query()
     ->with(['jadwal', 'wilayahKerja'])
@@ -265,31 +268,28 @@ $jadwalPemeriksaanIbu = JadwalPemeriksaan::query()
         }
     })
 
-    ->when($puskesmasId, function ($q) use ($puskesmasId, $mappingType) {
-        $q->whereHas('wilayahKerja', function ($wilayah) use (
-            $puskesmasId,
+    ->whereHas('wilayahKerja', function ($wilayah) use ($puskesmasId, $puskesmasTerdaftarIds, $mappingType) {
+        $this->applyPuskesmasToWilayah(
+            $wilayah,
+            $puskesmasId ? (int) $puskesmasId : $puskesmasTerdaftarIds,
             $mappingType
-        ) {
-            $this->applyPuskesmasToWilayah(
-                $wilayah,
-                (int) $puskesmasId,
-                $mappingType
-            );
-        });
+        );
     })
 
     ->get();
 
 $jadwalPemeriksaanIbu->transform(function ($item) use (
     $puskesmas,
-    $mappingType
+    $mappingType,
+    $puskesmasTerdaftarIds
 ) {
     $wilayah = $item->wilayahKerja;
 
     $idPuskesmas = $wilayah
         ? $this->getPuskesmasIdForWilayah(
             (int) $wilayah->id,
-            $mappingType
+            $mappingType,
+            $puskesmasTerdaftarIds
         )
         : null;
 
@@ -314,8 +314,9 @@ $item->nama_wilayah = $item->wilayahKerja?->rw?->nomor_rw
 });
 
 // B. Kegiatan pemeriksaan Anak (Posyandu).
+
 $kegiatanPosyandu = KegiatanPosyandu::query()
-    ->with('wilayah')
+    ->with(['wilayah.rw.kelurahanDesa'])
     ->select('kegiatan_posyandu.*')
 
     // Total Anak terdaftar pada RW kegiatan Posyandu.
@@ -352,17 +353,39 @@ $kegiatanPosyandu = KegiatanPosyandu::query()
         ]);
     })
 
-    ->when($puskesmasId, function ($q) use ($puskesmasId, $mappingType) {
-        $q->whereHas('wilayah', function ($wilayah) use (
-            $puskesmasId,
-            $mappingType
-        ) {
-            $this->applyPuskesmasToWilayah(
-                $wilayah,
-                (int) $puskesmasId,
-                $mappingType
-            );
+    ->where(function ($q) use ($puskesmasId, $puskesmasTerdaftarIds, $mappingType) {
+        $ids = $puskesmasId ? [(int) $puskesmasId] : $puskesmasTerdaftarIds;
+        $q->whereHas('wilayah', function ($wilayah) use ($ids, $mappingType) {
+            $this->applyPuskesmasToWilayah($wilayah, $ids, $mappingType);
         });
+        $q->orWhereIn('rw_id', function ($sub) use ($ids, $mappingType) {
+            $sub->from('wilayah_kerja')->select('rw_id')->whereNotNull('rw_id');
+            if ($mappingType === 'wilayah') {
+                $sub->whereIn('puskesmas_id', $ids);
+            } elseif ($mappingType === 'kelurahan') {
+                $sub->whereIn('kelurahan_desa_id', function ($s2) use ($ids) {
+                    $s2->from('kelurahan_desa')->select('id')->whereIn('puskesmas_id', $ids);
+                });
+            } else {
+                $kecamatanIds = DB::table('puskesmas')->whereIn('id', $ids)->pluck('kecamatan_id')->filter()->all();
+                $sub->whereIn('kelurahan_desa_id', function ($s2) use ($kecamatanIds) {
+                    $s2->from('kelurahan_desa')->select('id')->whereIn('kecamatan_id', $kecamatanIds ?: [-1]);
+                });
+            }
+        });
+        if (Schema::hasTable('rw') && Schema::hasColumn('rw', 'kelurahan_desa_id')) {
+            $q->orWhereIn('rw_id', function ($sub) use ($ids) {
+                $sub->from('rw')
+                    ->join('kelurahan_desa as kd', 'kd.id', '=', 'rw.kelurahan_desa_id')
+                    ->select('rw.id');
+                if (Schema::hasColumn('kelurahan_desa', 'puskesmas_id')) {
+                    $sub->whereIn('kd.puskesmas_id', $ids);
+                } else {
+                    $kecamatanIds = DB::table('puskesmas')->whereIn('id', $ids)->pluck('kecamatan_id')->filter()->all();
+                    $sub->whereIn('kd.kecamatan_id', $kecamatanIds ?: [-1]);
+                }
+            });
+        }
     })
 
     ->orderByDesc('tanggal')
@@ -370,14 +393,19 @@ $kegiatanPosyandu = KegiatanPosyandu::query()
 
 $kegiatanPosyandu->transform(function ($item) use (
     $puskesmas,
-    $mappingType
+    $mappingType,
+    $puskesmasTerdaftarIds
 ) {
     $idPuskesmas = $item->id_wilayah
         ? $this->getPuskesmasIdForWilayah(
             (int) $item->id_wilayah,
-            $mappingType
+            $mappingType,
+            $puskesmasTerdaftarIds
         )
         : null;
+    if (!$idPuskesmas && $item->rw_id) {
+        $idPuskesmas = $this->getPuskesmasIdForWilayahByRw((int) $item->rw_id, $mappingType, $puskesmasTerdaftarIds);
+    }
 
     $puskesmasItem = $puskesmas->firstWhere('id', $idPuskesmas);
 
@@ -399,14 +427,15 @@ $ringkasanKegiatan = [
 ];
 
 $grafikLaporanKegiatan = $kegiatanPosyandu
-    ->groupBy('nama_posyandu')
-    ->map(function ($items, $nama) {
+    ->groupBy(fn ($item) => $item->nama_puskesmas.'|'.$item->nama_posyandu)
+    ->map(function ($items) {
+        $first = $items->first();
         return (object) [
-            'nama_posyandu' => $nama,
+            'nama_posyandu' => $first->nama_posyandu,
             'jumlah_kegiatan' => $items->count(),
             'anak_diperiksa' => $items->sum('pemeriksaan_count'),
-            'nama_puskesmas' => $items->first()->nama_puskesmas,
-            'nama_kecamatan' => $items->first()->nama_kecamatan,
+            'nama_puskesmas' => $first->nama_puskesmas,
+            'nama_kecamatan' => $first->nama_kecamatan,
         ];
     })
     ->sortByDesc('jumlah_kegiatan')
@@ -466,7 +495,8 @@ foreach ($risikoIbu as $pemeriksaan) {
     $idPuskesmas = $wilayah
         ? $this->getPuskesmasIdForWilayah(
             (int) $wilayah->id,
-            $mappingType
+            $mappingType,
+            $puskesmasTerdaftarIds
         )
         : null;
 
@@ -492,7 +522,8 @@ foreach ($risikoAnak as $pemeriksaan) {
     $idPuskesmas = $wilayah
         ? $this->getPuskesmasIdForWilayah(
             (int) $wilayah->id,
-            $mappingType
+            $mappingType,
+            $puskesmasTerdaftarIds
         )
         : null;
 
@@ -739,33 +770,71 @@ $grafikDataRisiko = $daftarPuskesmas->map(function ($item) use ($dataRisiko) {
 
     private function applyPuskesmasToWilayah(
         $query,
-        int $puskesmasId,
+        int|array $puskesmasId,
         string $mappingType
     ): void {
+        $ids = is_array($puskesmasId) ? array_values($puskesmasId) : [$puskesmasId];
+        $useIn = is_array($puskesmasId);
+
         if ($mappingType === 'wilayah') {
-            $query->where('puskesmas_id', $puskesmasId);
+            $useIn ? $query->whereIn('puskesmas_id', $ids) : $query->where('puskesmas_id', $ids[0]);
             return;
         }
 
         if ($mappingType === 'kelurahan') {
-            $query->whereHas('kelurahanDesa', function ($q) use ($puskesmasId) {
-                $q->where('puskesmas_id', $puskesmasId);
+            $query->whereHas('kelurahanDesa', function ($q) use ($ids, $useIn) {
+                $useIn ? $q->whereIn('puskesmas_id', $ids) : $q->where('puskesmas_id', $ids[0]);
             });
             return;
         }
 
-        $kecamatanId = DB::table('puskesmas')
-            ->where('id', $puskesmasId)
-            ->value('kecamatan_id');
+        $kecamatanIds = DB::table('puskesmas')
+            ->whereIn('id', $ids)
+            ->pluck('kecamatan_id')
+            ->filter()
+            ->all();
 
-        $query->whereHas('kelurahanDesa', function ($q) use ($kecamatanId) {
-            $q->where('kecamatan_id', $kecamatanId);
+        $query->whereHas('kelurahanDesa', function ($q) use ($kecamatanIds) {
+            $q->whereIn('kecamatan_id', $kecamatanIds ?: [-1]);
         });
+    }
+
+    private function getPuskesmasIdForWilayahByRw(int $rwId, string $mappingType, array $allowedIds = []): ?int
+    {
+        if ($rwId <= 0) {
+            return null;
+        }
+        $wilayahId = DB::table('wilayah_kerja')->where('rw_id', $rwId)->value('id');
+        if ($wilayahId) {
+            $id = $this->getPuskesmasIdForWilayah((int) $wilayahId, $mappingType, $allowedIds);
+            if ($id) return $id;
+        }
+
+        if (Schema::hasTable('rw') && Schema::hasColumn('rw', 'kelurahan_desa_id')) {
+            $kelurahanId = DB::table('rw')->where('id', $rwId)->value('kelurahan_desa_id');
+            if ($kelurahanId) {
+                if (Schema::hasColumn('kelurahan_desa', 'puskesmas_id')) {
+                    $id = DB::table('kelurahan_desa')->where('id', $kelurahanId)->value('puskesmas_id');
+                    if ($id && (empty($allowedIds) || in_array((int) $id, $allowedIds, true))) {
+                        return (int) $id;
+                    }
+                }
+                $id = DB::table('kelurahan_desa as kd')
+                    ->join('puskesmas as p', 'p.kecamatan_id', '=', 'kd.kecamatan_id')
+                    ->where('kd.id', $kelurahanId)
+                    ->when(!empty($allowedIds), fn ($q) => $q->whereIn('p.id', $allowedIds))
+                    ->value('p.id');
+                if ($id) return (int) $id;
+            }
+        }
+
+        return null;
     }
 
     private function getPuskesmasIdForWilayah(
         int $wilayahId,
-        string $mappingType
+        string $mappingType,
+        array $allowedIds = []
     ): ?int {
         if ($mappingType === 'wilayah') {
             $id = DB::table('wilayah_kerja')
@@ -784,11 +853,14 @@ $grafikDataRisiko = $daftarPuskesmas->map(function ($item) use ($dataRisiko) {
             return $id ? (int) $id : null;
         }
 
-        $id = DB::table('wilayah_kerja as wk')
+        $q = DB::table('wilayah_kerja as wk')
             ->join('kelurahan_desa as kd', 'kd.id', '=', 'wk.kelurahan_desa_id')
             ->join('puskesmas as p', 'p.kecamatan_id', '=', 'kd.kecamatan_id')
-            ->where('wk.id', $wilayahId)
-            ->value('p.id');
+            ->where('wk.id', $wilayahId);
+        if (!empty($allowedIds)) {
+            $q->whereIn('p.id', $allowedIds);
+        }
+        $id = $q->value('p.id');
 
         return $id ? (int) $id : null;
     }
@@ -877,24 +949,31 @@ $grafikDataRisiko = $daftarPuskesmas->map(function ($item) use ($dataRisiko) {
             }
         }
 
-        if (!$kegiatan->rw_id || !Schema::hasTable('rw')) {
-            return '-';
+        $rw = null;
+        if ($kegiatan->rw_id && Schema::hasTable('rw')) {
+            $rw = \App\Models\Rw::with('kelurahanDesa')->find($kegiatan->rw_id);
         }
-
-        $rw = DB::table('rw')->where('id', $kegiatan->rw_id)->first();
-
-        if (!$rw) {
-            return 'RW '.$kegiatan->rw_id;
-        }
-
-        foreach (['nama_posyandu', 'nama_rw', 'nomor_rw', 'kode_rw'] as $column) {
-            if ($rw->{$column} ?? null) {
-                $value = (string) $rw->{$column};
-
-                return stripos($value, 'rw') === 0 ? $value : 'RW '.$value;
+        if (!$rw && $kegiatan->relationLoaded('wilayah') && $kegiatan->wilayah) {
+            $rw = $kegiatan->wilayah->rw;
+            if (!$rw && $kegiatan->wilayah->rw_id && Schema::hasTable('rw')) {
+                $rw = \App\Models\Rw::with('kelurahanDesa')->find($kegiatan->wilayah->rw_id);
+            }
+            if ($rw && !$rw->relationLoaded('kelurahanDesa')) {
+                $rw->load('kelurahanDesa');
             }
         }
 
-        return 'RW '.$kegiatan->rw_id;
+        if ($rw) {
+            $no = $rw->nomor_rw ?? $rw->nama_rw ?? $rw->kode_rw ?? null;
+            $namaRw = $no ? (stripos((string) $no, 'rw') === 0 ? (string) $no : 'RW '.(string) $no) : ('RW '.$rw->id);
+            $desa = $rw->kelurahanDesa?->nama_kelurahan_desa;
+            return $desa ? $namaRw.' - '.$desa : $namaRw;
+        }
+
+        if ($kegiatan->rw_id) {
+            return 'RW '.$kegiatan->rw_id;
+        }
+
+        return 'Posyandu';
     }
 }

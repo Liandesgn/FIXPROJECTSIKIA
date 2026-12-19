@@ -69,16 +69,6 @@
         return $bagian ? implode(', ', $bagian) : ($w->getAttribute('nama_wilayah') ?: '-');
     };
 
-    // Nama Posyandu (RW) dari wilayah kerja ibu
-    $posyanduDari = function ($w) use ($relasi) {
-        $rw   = $relasi($w, 'rw');
-        $desa = $relasi($w, 'kelurahanDesa');
-
-        if (! $rw?->nomor_rw) return '-';
-
-        return trim('Posyandu RW ' . $rw->nomor_rw . ' ' . ($desa?->nama_kelurahan_desa ?? ''));
-    };
-
     // Status kesehatan umum
     $labelStatus = fn ($s) => match ($s) {
         'normal' => 'Normal',
@@ -150,48 +140,6 @@
         return [null, null];
     };
 
-  
-   
-// Mengambil daftar imunisasi dan vitamin beserta tanggal dan tempat pemberian.
-$daftarPemberian = function ($pemeriksaan, string $jenis) {
-    if (! $pemeriksaan) {
-        return collect();
-    }
-
-    // Menentukan relasi berdasarkan jenis pemberian.
-    if ($jenis === 'imunisasi') {
-        $data = $pemeriksaan->relationLoaded('imunisasiAnak')
-            ? $pemeriksaan->getRelation('imunisasiAnak')
-            : $pemeriksaan->imunisasiAnak()
-                ->with('jadwalImunisasi')
-                ->get();
-
-        return $data->map(function ($item) {
-            return [
-                'nama' => $item->jadwalImunisasi?->jenis_vaksin ?? '-',
-                'tanggal' => $item->tanggal_pemberian,
-                'tempat' => $item->tempat_pemberian ?? '-',
-            ];
-        })->values();
-    }
-
-    // Mengambil riwayat pemberian vitamin.
-    $data = $pemeriksaan->relationLoaded('pemberianVitaminAnak')
-        ? $pemeriksaan->getRelation('pemberianVitaminAnak')
-        : $pemeriksaan->pemberianVitaminAnak()
-            ->with('jadwalVitamin')
-            ->get();
-
-    return $data->map(function ($item) {
-        return [
-            'nama' => $item->jadwalVitamin?->jenis_vitamin ?? '-',
-            'tanggal' => $item->tanggal_pemberian,
-            'tempat' => $item->tempat_pemberian ?? '-',
-        ];
-    })->values();
-};
-
-
     // Pemeriksaan terakhir
     $statusTerakhir  = $pemeriksaanTerakhir?->status_kesehatan;
     $beratTerakhir   = $pemeriksaanTerakhir?->berat_badan;
@@ -204,35 +152,33 @@ $daftarPemberian = function ($pemeriksaan, string $jenis) {
 
     [$statusGiziLabel, $statusGiziWarna] = $statusGizi($pemeriksaanTerakhir);
 
-
     // Semua imunisasi dan vitamin anak: dari Admin (tanpa pemeriksaan) dan dari Posyandu.
     $idPemeriksaan = $riwayatPemeriksaan->map(fn ($item) => $item->getKey())->all();
     $milikAnak = fn ($q) => $q->where('anak_id', $anak->id)
         ->orWhereIn('id_pemeriksaan', $idPemeriksaan);
 
-    $imunTerakhir = \App\Models\ImunisasiAnak::query()
+    $semuaImun = \App\Models\ImunisasiAnak::query()
         ->with('jadwalImunisasi')
         ->where($milikAnak)
-        ->get()
-        ->map(fn ($item) => $item->jadwalImunisasi?->jenis_vaksin)
-        ->filter()
-        ->unique()
-        ->implode(', ');
+        ->get();
 
-    $vitTerakhir = \App\Models\PemberianVitaminAnak::query()
+    $semuaVit = \App\Models\PemberianVitaminAnak::query()
         ->with('jadwalVitamin')
         ->where($milikAnak)
-        ->get()
-        ->map(fn ($item) => $item->jadwalVitamin?->jenis_vitamin)
-        ->filter()
-        ->unique()
-        ->implode(', ');
+        ->get();
 
+    $imunTerakhir = $semuaImun
+        ->map(fn ($item) => $item->jadwalImunisasi?->jenis_vaksin)
+        ->filter()->unique()->implode(', ');
+
+    $vitTerakhir = $semuaVit
+        ->map(fn ($item) => $item->jadwalVitamin?->jenis_vitamin)
+        ->filter()->unique()->implode(', ');
 
     // Identitas anak
     $nikAnak          = $ambil($anak, ['nik_anak', 'nik']);
     $tanggalLahirAnak = $ambil($anak, ['tanggal_lahir', 'tgl_lahir']);
-    
+
     $tempatLahirAnak  = $ambil($anak, ['tempat_lahir']);
     $jenisKelaminAnak = match (strtoupper((string) $ambil($anak, ['jenis_kelamin', 'jk']))) {
         'L', 'LAKI-LAKI' => 'Laki-laki',
@@ -270,24 +216,26 @@ $daftarPemberian = function ($pemeriksaan, string $jenis) {
         }
     }
 
+    // Usia dalam bulan penuh (untuk jadwal jatuh tempo dan subjudul riwayat)
+    $usiaBulanAnak = ($tglLahir && $tglLahir->lte(now())) ? (int) $tglLahir->diffInMonths(now()) : 0;
+
     // Identitas ibu
     $nikIbu          = $ambil($ibu, ['nik']);
     $tanggalLahirIbu = $ambil($ibu, ['tanggal_lahir', 'tgl_lahir']);
     $keysHp          = ['nomor_hp', 'no_hp', 'no_telepon', 'telepon', 'phone'];
     $nomorHp         = $ambil($ibu, $keysHp) ?? $ambil($ibu?->user, $keysHp);
 
-    
-// Identitas Anak untuk semua role
-$judulIdentitas = 'Identitas Anak';
+    // Identitas Anak untuk semua role
+    $judulIdentitas = 'Data Anak';
 
-$dataIdentitas = [
-    'NIK'           => $nikAnak ?: '-',
-    'Nama'          => $anak->nama_anak ?: '-',
-    'Tanggal Lahir' => $formatTanggal($tanggalLahirAnak),
-    'Tempat Lahir'  => $tempatLahirAnak ?: '-',
-    'Jenis Kelamin' => $jenisKelaminAnak,
-];
-
+    $dataIdentitas = [
+        'NIK'           => $nikAnak ?: '-',
+        'Nama'          => $anak->nama_anak ?: '-',
+        'Tanggal Lahir' => $formatTanggal($tanggalLahirAnak),
+        'Usia'          => $labelUsia ?: '-',
+        'Tempat Lahir'  => $tempatLahirAnak ?: '-',
+        'Jenis Kelamin' => $jenisKelaminAnak,
+    ];
 
     $dataIbu = [
         'NIK'           => $nikIbu ?: '-',
@@ -296,7 +244,95 @@ $dataIdentitas = [
         'Nomor HP'      => $nomorHp ?: '-',
         'Alamat'        => $alamatDari($ibu?->wilayahKerja),
     ];
-   
+
+    // ------------------------------------------------------------------
+    // Riwayat Imunisasi dan Vitamin (tampilan sama untuk semua role)
+    // ------------------------------------------------------------------
+    $pemeriksaanById = $riwayatPemeriksaan->keyBy(fn ($item) => $item->getKey());
+
+    // Nama petugas pencatat: "Bidan Ratna", "Kader Sari", atau "Admin".
+    $pencatatDari = function ($p) {
+        if (! $p) return 'Admin';
+
+        if ($p->bidan?->user?->name) return 'Bidan ' . $p->bidan->user->name;
+        if ($p->kader?->user?->name) return  $p->kader->user->name;
+        if ($p->pencatat?->name)     return $p->pencatat->name;
+
+        return '-';
+    };
+
+    // Dosis dan cara pemberian dari data jadwal.
+    $dosisDari = function ($jadwal) use ($ambil) {
+        $teks = collect([
+            $ambil($jadwal, ['dosis']),
+            $ambil($jadwal, ['cara_pemberian', 'rute_pemberian', 'rute']),
+        ])->filter()->implode(', ');
+
+        return $teks !== '' ? $teks : '-';
+    };
+
+    // Menyusun baris riwayat pemberian (imunisasi atau vitamin), terbaru di atas.
+    $susunBaris = function ($koleksi, string $relasiJadwal, string $kolomNama) use ($pemeriksaanById, $pencatatDari, $dosisDari) {
+        return $koleksi->map(function ($item) use ($pemeriksaanById, $pencatatDari, $dosisDari, $relasiJadwal, $kolomNama) {
+            $p      = $item->id_pemeriksaan ? $pemeriksaanById->get($item->id_pemeriksaan) : null;
+            $jadwal = $item->{$relasiJadwal};
+
+            return [
+                'tanggal'  => $item->tanggal_pemberian,
+                'kegiatan' => $p?->kegiatan?->jenis_kegiatan,
+                'lokasi'   => $p?->kegiatan?->lokasi,
+                'nama'     => $jadwal?->{$kolomNama} ?? '-',
+                'dosis'    => $dosisDari($jadwal),
+                'sumber'   => $p ? 'Posyandu' : 'Admin',
+                'petugas'  => $pencatatDari($p),
+                'tempat'   => $item->tempat_pemberian,
+            ];
+        })->sortByDesc('tanggal')->values();
+    };
+
+    // Jadwal yang sudah jatuh tempo menurut usia anak tetapi belum tercatat.
+    $susunBelum = function ($modelJadwal, $sudahId) use ($ambil, $usiaBulanAnak) {
+        return $modelJadwal::query()
+            ->orderBy('usia_min_bulan')
+            ->get()
+            ->filter(fn ($j) => (int) ($ambil($j, ['usia_min_bulan']) ?? 0) <= $usiaBulanAnak
+                && ! $sudahId->contains($j->getKey()))
+            ->values();
+    };
+
+    // Kalimat: "DPT-HB-Hib 1, PCV 1 - jatuh tempo pada usia 2 bulan"
+    $teksBelum = function ($belum, string $kolomNama) use ($ambil) {
+        return $belum
+            ->groupBy(fn ($j) => (int) ($ambil($j, ['usia_min_bulan']) ?? 0))
+            ->map(fn ($grup, $usia) => $grup->map(fn ($j) => $j->{$kolomNama})->filter()->implode(', ')
+                . ' - jatuh tempo pada usia ' . $usia . ' bulan')
+            ->implode('; ');
+    };
+
+    $barisImun = $susunBaris($semuaImun, 'jadwalImunisasi', 'jenis_vaksin');
+    $barisVit  = $susunBaris($semuaVit, 'jadwalVitamin', 'jenis_vitamin');
+
+    $belumImun = $susunBelum(\App\Models\JadwalImunisasi::class, $semuaImun->pluck('id_jadwal_imunisasi')->filter()->unique());
+    $belumVit  = $susunBelum(\App\Models\JadwalVitamin::class, $semuaVit->pluck('id_jadwal_vitamin')->filter()->unique());
+
+    $panelPemberian = [
+        'imunisasi' => [
+            'kolomNama'   => 'Jenis Vaksin',
+            'baris'       => $barisImun,
+            'belum'       => $belumImun,
+            'teksBelum'   => $teksBelum($belumImun, 'jenis_vaksin'),
+            'kosong'      => 'Belum ada riwayat pemberian imunisasi.',
+            'semuaSudah'  => 'Semua imunisasi yang jatuh tempo sudah diberikan.',
+        ],
+        'vitamin' => [
+            'kolomNama'   => 'Jenis Vitamin',
+            'baris'       => $barisVit,
+            'belum'       => $belumVit,
+            'teksBelum'   => $teksBelum($belumVit, 'jenis_vitamin'),
+            'kosong'      => 'Belum ada riwayat pemberian vitamin.',
+        ],
+    ];
+
     // Data grafik
     $standarMedian = $standarMedian ?? [];
 
@@ -420,14 +456,16 @@ $dataIdentitas = [
         ];
     }
 
-
     // Riwayat terbaru di atas
     $riwayatTerbaru = $riwayatPemeriksaan
         ->sortByDesc(fn ($item) => $item->kegiatan?->tanggal)
         ->values();
 
-    $perHalaman  = 10;
-    $jumlahKolom = $isIbu ? 5 : ($isAdmin ? 7 : 8);
+$perHalaman = 10;
+
+// Admin: Tanggal, BB, TB, LK, Status, Detail = 6 kolom.
+// Ibu, Bidan, Kader: ditambah LILA = 7 kolom.
+$jumlahKolom = $isAdmin ? 6 : 7;
 
     $filterPeriode = ! empty($tampilanGabungan);
 
@@ -462,6 +500,9 @@ $dataIdentitas = [
 
     $urlDetailStatus = route($base . '.data-anak.detail-status', $anak)
         . ($dariPosyandu ? '?dari=posyandu' : '');
+
+    $tabAktif   = 'rounded-full bg-[#C9517E] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition';
+    $tabNonaktif = 'rounded-full px-5 py-2.5 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0]';
 @endphp
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
@@ -518,67 +559,49 @@ $dataIdentitas = [
                 </h2>
             </div>
 
-            <div class="flex flex-1 flex-col gap-3 p-5 text-sm">
-                @if ($isIbu)
-                    <div class="flex flex-wrap gap-2">
-                        <span class="inline-flex justify-center rounded-xl px-3 py-2 text-sm font-bold {{ $warnaStunting($statusStunting) }}">{{ $labelStunting($statusStunting) }}</span>
+        <div class="flex flex-1 flex-col gap-3 p-5 text-sm">
 
-                        @if ($labelRisiko($risikoTerakhir))
-                            <span class="inline-flex justify-center rounded-xl px-3 py-2 text-sm font-bold {{ $warnaRisiko($risikoTerakhir) }}">{{ $labelRisiko($risikoTerakhir) }}</span>
-                        @endif
-                    </div>
+    @if ($statusGiziLabel)
+        <span class="inline-flex justify-center rounded-xl px-3 py-2 text-sm font-bold {{ $statusGiziWarna }}">
+            {{ $statusGiziLabel }}
+        </span>
+    @else
+        <span class="inline-flex justify-center rounded-xl px-3 py-2 text-sm font-bold {{ $badge($statusTerakhir) }}">
+            {{ $labelStatus($statusTerakhir) }}
+        </span>
+    @endif
 
-                    <dl class="grid flex-1 auto-rows-fr grid-cols-2 gap-2 text-slate-600">
-                        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
-                            <dt>Z-score TBU</dt>
-                            <dd class="break-words text-base font-bold text-[#542D3D]">{{ $zScoreTbu !== null ? number_format((float) $zScoreTbu, 2, '.', '') : '-' }}</dd>
-                        </div>
-                        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
-                            <dt>Pemeriksaan terakhir</dt>
-                            <dd class="break-words text-base font-bold text-[#542D3D]">{{ $formatTanggal($tanggalTerakhir) }}</dd>
-                        </div>
-                    </dl>
-                @else
-                    @if ($isAdmin)
-                        @if ($statusGiziLabel)
-                            <span class="inline-flex justify-center rounded-xl px-3 py-2 text-sm font-bold {{ $statusGiziWarna }}">{{ $statusGiziLabel }}</span>
-                        @else
-                            <span class="inline-flex justify-center rounded-xl px-3 py-2 text-sm font-bold {{ $badge($statusTerakhir) }}">{{ $labelStatus($statusTerakhir) }}</span>
-                        @endif
-                    @endif
+    <dl class="grid flex-1 auto-rows-fr grid-cols-2 gap-2 text-slate-600">
 
-                    <dl class="grid flex-1 auto-rows-fr grid-cols-2 gap-2 text-slate-600">
-                        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
-                            <dt>Berat badan</dt>
-                            <dd class="break-words text-base font-bold text-[#542D3D]">{{ $satuan($beratTerakhir, 'kg') }}</dd>
-                        </div>
-                        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
-                            <dt>Tinggi badan</dt>
-                            <dd class="break-words text-base font-bold text-[#542D3D]">{{ $satuan($tinggiTerakhir, 'cm') }}</dd>
-                        </div>
-                        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
-                            <dt>{{ $isAdmin ? 'Pemeriksaan' : 'Pengukuran terakhir' }}</dt>
-                            <dd class="break-words text-base font-bold text-[#542D3D]">{{ $formatTanggal($tanggalTerakhir) }}</dd>
-                        </div>
+        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs">
+            <dt>Berat badan</dt>
+            <dd class="break-words text-base font-bold text-[#542D3D]">
+                {{ $satuan($beratTerakhir, 'kg') }}
+            </dd>
+        </div>
 
-                        @if ($isStaf)
-                            <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
-                                <dt>Imunisasi</dt>
-                                <dd class="break-words text-sm font-bold text-[#542D3D]">{{ $imunTerakhir ?: 'Belum Diberikan' }}</dd>
-                            </div>
-                            <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs last:odd:col-span-2">
-                                <dt>Pemberian vitamin</dt>
-                                <dd class="break-words text-sm font-bold text-[#542D3D]">{{ $vitTerakhir ?: 'Belum Diberikan' }}</dd>
-                            </div>
-                        @endif
-                    </dl>
-                @endif
+        <div class="flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs">
+            <dt>Tinggi badan</dt>
+            <dd class="break-words text-base font-bold text-[#542D3D]">
+                {{ $satuan($tinggiTerakhir, 'cm') }}
+            </dd>
+        </div>
 
-                <a href="{{ $urlDetailStatus }}"
-                   class="mt-auto inline-flex w-full items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-4 py-2 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
-                    Lihat Detail Status
-                </a>
-            </div>
+        <div class="col-span-2 flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs">
+            <dt>{{ $isAdmin ? 'Pemeriksaan' : 'Pengukuran terakhir' }}</dt>
+            <dd class="break-words text-base font-bold text-[#542D3D]">
+                {{ $formatTanggal($tanggalTerakhir) }}
+            </dd>
+        </div>
+
+    </dl>
+
+    <a href="{{ $urlDetailStatus }}"
+       class="mt-auto inline-flex w-full items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-4 py-2 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
+        Lihat Detail Status
+    </a>
+
+</div>
         </section>
     </div>
 
@@ -603,7 +626,6 @@ $dataIdentitas = [
         </section>
     @endif
 
-
     {{-- Grafik pertumbuhan --}}
     <section data-grafik-box class="{{ $kartu }}">
         <div class="{{ $kepala }}">
@@ -616,7 +638,7 @@ $dataIdentitas = [
                 aria-label="Pilih indikator grafik"
                 class="{{ $selectClass }}"
             >
-               <option value="berat_badan">Berat Badan (kg)</option>
+                <option value="berat_badan">Berat Badan (kg)</option>
                 <option value="tinggi_badan">Tinggi Badan (cm)</option>
                 <option value="lingkar_kepala">Lingkar Kepala (cm)</option>
             </select>
@@ -726,149 +748,129 @@ $dataIdentitas = [
                                 </aside>
                             </div>
                         @endif
-
-
-{{-- Keterangan grafik --}}
-@php
-    $judulIndikator = match ($kolom) {
-        'berat_badan' => 'BB/U (Berat Badan menurut Umur)',
-        'tinggi_badan' => 'TB/U (Tinggi Badan menurut Umur)',
-        'lingkar_kepala' => 'LK/U (Lingkar Kepala menurut Umur)',
-        default => $grafik['label'],
-    };
-@endphp
-
                     </div>
                 @endforeach
             @endif
         </div>
     </section>
 
-    {{-- Riwayat pemeriksaan (paginasi 10 baris) --}}
-    
-{{-- Riwayat pemeriksaan dengan detail yang bisa dibuka --}}
-<section id="riwayat-pemeriksaan" data-pager data-per-page="{{ $perHalaman }}" class="{{ $kartu }}">
-    <div class="{{ $kepala }}">
-        <h2 class="text-base font-bold text-[#542D3D]">
-            {{ $isIbu ? 'Riwayat Pengukuran' : 'Riwayat Pemeriksaan' }}
-        </h2>
+    {{-- Riwayat Pemeriksaan: tab Pengukuran, Imunisasi, Vitamin (sama untuk semua role) --}}
+    <section id="riwayat-pemeriksaan-{{ $anak->id }}" data-riwayat data-pager data-per-page="{{ $perHalaman }}" class="{{ $kartu }}">
 
-        @if ($filterPeriode && $daftarPeriode->isNotEmpty())
-            <select data-periode-filter aria-label="Filter periode" class="{{ $selectClass }}">
-                <option value="">Semua Periode</option>
-                @foreach ($daftarPeriode as $periode)
-                    <option value="{{ $periode }}">
-                        {{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode.'-01')->translatedFormat('F Y') }}
-                    </option>
-                @endforeach
-            </select>
-        @endif
-    </div>
+        {{-- Judul dan identitas --}}
+        <div class="border-b border-[#F1D5E0] bg-white px-5 pb-4 pt-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-[#542D3D]">Riwayat Pemeriksaan</h2>
 
-    @if ($riwayatTerbaru->isNotEmpty())
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[720px] text-left text-sm">
-                <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
-                    <tr>
-                        <th class="px-5 py-3">Tanggal</th>
-                        <th class="px-4 py-3 text-center">BB</th>
-                        <th class="px-4 py-3 text-center">TB</th>
+                    <p class="mt-1 text-sm text-slate-500">
+                        {{ $anak->nama_anak }}
+                        <span class="mx-1">-</span>
+                        {{ $usiaBulanAnak }} bulan
+                        <span class="mx-1">-</span>
+                        Ibu: {{ $ibu?->user?->name ?? '-' }}
+                    </p>
+                </div>
 
-                        @if ($isIbu)
-                            <th class="px-4 py-3 text-center">Z-score</th>
-                        @else
+                @if ($filterPeriode && $daftarPeriode->isNotEmpty())
+                    <select data-periode-filter aria-label="Filter periode" class="{{ $selectClass }}">
+                        <option value="">Semua Periode</option>
+                        @foreach ($daftarPeriode as $periode)
+                            <option value="{{ $periode }}">
+                                {{ \Carbon\Carbon::createFromFormat('Y-m-d', $periode.'-01')->translatedFormat('F Y') }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
+            </div>
+
+            {{-- Tab --}}
+            <div class="mt-4 flex flex-wrap items-center gap-2" role="tablist">
+                <button type="button" role="tab" aria-selected="true" data-riwayat-tab="pengukuran"
+                        data-kelas-aktif="{{ $tabAktif }}" data-kelas-nonaktif="{{ $tabNonaktif }}"
+                        class="{{ $tabAktif }}">
+                    Pengukuran
+                </button>
+
+                <button type="button" role="tab" aria-selected="false" data-riwayat-tab="imunisasi"
+                        data-kelas-aktif="{{ $tabAktif }}" data-kelas-nonaktif="{{ $tabNonaktif }}"
+                        class="{{ $tabNonaktif }}">
+                    Imunisasi
+                </button>
+
+                <button type="button" role="tab" aria-selected="false" data-riwayat-tab="vitamin"
+                        data-kelas-aktif="{{ $tabAktif }}" data-kelas-nonaktif="{{ $tabNonaktif }}"
+                        class="{{ $tabNonaktif }}">
+                    Vitamin
+                </button>
+            </div>
+        </div>
+
+        {{-- Panel: Pengukuran --}}
+        <div data-riwayat-panel="pengukuran">
+            @if ($riwayatTerbaru->isNotEmpty())
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[720px] text-left text-sm">
+                       <thead class="bg-[#FFF5F8] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
+                        <tr>
+                            <th class="px-5 py-3">Tanggal</th>
+                            <th class="px-4 py-3 text-center">BB</th>
+                            <th class="px-4 py-3 text-center">TB</th>
                             <th class="px-4 py-3 text-center">Lingkar Kepala</th>
 
-                            @if ($isStaf)
+                            @if (! $isAdmin)
                                 <th class="px-4 py-3 text-center">LILA</th>
                             @endif
-                        @endif
 
-                        <th class="px-4 py-3 text-center">Status Stunting</th>
-                        <th class="px-4 py-3 text-center">Detail</th>
-                    </tr>
-                </thead>
+                            <th class="px-4 py-3 text-center">Status Stunting</th>
+                            <th class="px-4 py-3 text-center">Detail</th>
+                        </tr>
+                    </thead>
 
-                <tbody class="divide-y divide-[#F7E6ED]">
-                    @foreach ($riwayatTerbaru as $item)
-                        @php
-                            $tglRow = $item->tgl_pemeriksaan ?? $item->kegiatan?->tanggal;
+                        <tbody class="divide-y divide-[#F7E6ED]">
+                            @foreach ($riwayatTerbaru as $item)
+                                @php
+                                    $tglRow = $item->tgl_pemeriksaan ?? $item->kegiatan?->tanggal;
 
-                            $lk = $ambil($item, ['lingkar_kepala', 'lk']);
-                            $lila = $ambil($item, ['lila', 'lingkar_lengan_atas', 'lingkar_lengan']);
-                            $zRow = $ambil($item, ['z_score_tbu']);
+                                    $lk   = $ambil($item, ['lingkar_kepala', 'lk']);
+                                    $lila = $ambil($item, ['lila', 'lingkar_lengan_atas', 'lingkar_lengan']);
+                                    $zRow = $ambil($item, ['z_score_tbu']);
 
-                            [$statusLabelRow, $statusWarnaRow] = $statusGizi($item);
+                                    [$statusLabelRow, $statusWarnaRow] = $statusGizi($item);
 
-                           $imunRow = $daftarPemberian($item, 'imunisasi');
-                            $vitRow = $daftarPemberian($item, 'vitamin');
+                                    $catatanRow = $ambil($item, ['catatan', 'keterangan', 'catatan_pemeriksaan']);
+                                    $detailId   = 'detail-pemeriksaan-' . $item->getKey();
+                                @endphp
 
-                            // Kolom tambahan untuk detail pemeriksaan.
-                            // Nama kolom alternatif diperiksa secara aman.
-                            $dosisImun = $ambil($item, [
-                                'dosis_imunisasi',
-                                'dosis_vaksin',
-                                'dosis'
-                            ]);
-
-                            $dosisVit = $ambil($item, [
-                                'dosis_vitamin',
-                                'jumlah_vitamin'
-                            ]);
-
-                            $catatanRow = $ambil($item, [
-                                'catatan',
-                                'keterangan',
-                                'catatan_pemeriksaan'
-                            ]);
-
-                            $detailId = 'detail-pemeriksaan-' . $item->getKey();
-                        @endphp
-
-                        {{-- Baris utama --}}
-                        <tr
-                            data-row
-                            data-periode="{{ $tglRow ? \Carbon\Carbon::parse($tglRow)->format('Y-m') : '' }}"
-                            class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40"
-                        >
-                            <td class="whitespace-nowrap px-5 py-3">
-                                {{ $formatTanggal($tglRow) }}
-                            </td>
-
-                            <td class="whitespace-nowrap px-4 py-3 text-center">
-                                {{ $satuan($item->berat_badan, 'kg') }}
-                            </td>
-
-                            <td class="whitespace-nowrap px-4 py-3 text-center">
-                                {{ $satuan($item->tinggi_badan, 'cm') }}
-                            </td>
-
-                            @if ($isIbu)
-                                <td class="whitespace-nowrap px-4 py-3 text-center">
-                                    {{ $zRow !== null ? number_format((float) $zRow, 2, '.', '') : '-' }}
+                                {{-- Baris utama --}}
+                               <tr
+                                data-row
+                                data-periode="{{ $tglRow ? \Carbon\Carbon::parse($tglRow)->format('Y-m') : '' }}"
+                                class="text-slate-700 transition-colors hover:bg-[#FCE7F0]/40"
+                            >
+                                <td class="whitespace-nowrap px-5 py-3">
+                                    {{ $formatTanggal($tglRow) }}
                                 </td>
-                            @else
+
+                                <td class="whitespace-nowrap px-4 py-3 text-center">
+                                    {{ $satuan($item->berat_badan, 'kg') }}
+                                </td>
+
+                                <td class="whitespace-nowrap px-4 py-3 text-center">
+                                    {{ $satuan($item->tinggi_badan, 'cm') }}
+                                </td>
+
                                 <td class="whitespace-nowrap px-4 py-3 text-center">
                                     {{ $satuan($lk, 'cm') }}
                                 </td>
 
-                                @if ($isStaf)
+                                @if (! $isAdmin)
                                     <td class="whitespace-nowrap px-4 py-3 text-center">
                                         {{ $satuan($lila, 'cm') }}
                                     </td>
                                 @endif
-                            @endif
 
-                            <td class="whitespace-nowrap px-4 py-3 text-center">
-                                @if ($isIbu)
-                                    @if ($item->status_stunting)
-                                        <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $warnaStunting($item->status_stunting) }}">
-                                            {{ $labelStunting($item->status_stunting) }}
-                                        </span>
-                                    @else
-                                        <span class="text-slate-400">-</span>
-                                    @endif
-                                @else
+                                <td class="whitespace-nowrap px-4 py-3 text-center">
                                     @if ($statusLabelRow)
                                         <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $statusWarnaRow }}">
                                             {{ $statusLabelRow }}
@@ -876,153 +878,224 @@ $dataIdentitas = [
                                     @else
                                         <span class="text-slate-400">-</span>
                                     @endif
-                                @endif
-                            </td>
+                                </td>
 
-                            <td class="px-4 py-3 text-center">
-                                <button
-                                    type="button"
-                                    data-detail-toggle="{{ $detailId }}"
-                                    aria-expanded="{{ $loop->first ? 'true' : 'false' }}"
-                                    aria-controls="{{ $detailId }}"
-                                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#C9517E] transition hover:bg-[#FCE7F0]"
-                                    title="Lihat detail pemeriksaan"
-                                >
-                                    <svg
-                                        class="h-5 w-5 transition-transform {{ $loop->first ? 'rotate-180' : '' }}"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-width="2"
+                                <td class="px-4 py-3 text-center">
+                                    <button
+                                        type="button"
+                                        data-detail-toggle="{{ $detailId }}"
+                                        aria-expanded="{{ $loop->first ? 'true' : 'false' }}"
+                                        aria-controls="{{ $detailId }}"
+                                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#C9517E] transition hover:bg-[#FCE7F0]"
+                                        title="Lihat detail pemeriksaan"
                                     >
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/>
-                                    </svg>
-                                </button>
-                            </td>
-                        </tr>
+                                        <svg
+                                            class="h-5 w-5 transition-transform {{ $loop->first ? 'rotate-180' : '' }}"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            stroke-width="2"
+                                        >
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/>
+                                        </svg>
+                                    </button>
+                                </td>
+                            </tr>
 
-                        {{-- Baris detail --}}
-                        <tr
-                            id="{{ $detailId }}"
-                            data-detail-row
-                            data-parent-row
-                            class="{{ $loop->first ? '' : 'hidden' }} bg-[#FFFBFC]"
-                        >
-                            <td colspan="{{ $jumlahKolom }}" class="px-5 py-4">
-                                <div class="rounded-xl border border-[#F1D5E0] bg-white p-4">
-                                    <h3 class="mb-3 text-sm font-bold text-[#542D3D]">
-                                        Detail Pemeriksaan
-                                    </h3>
+                                {{-- Baris detail --}}
+                                <tr id="{{ $detailId }}" data-detail-row class="{{ $loop->first ? '' : 'hidden' }} bg-[#FFFBFC]">
+                                    <td colspan="{{ $jumlahKolom }}" class="px-5 py-4">
+                                        <div class="rounded-xl border border-[#F1D5E0] bg-white p-4">
+                                            <h3 class="mb-3 text-sm font-bold text-[#542D3D]">Detail Pemeriksaan</h3>
 
-                                   
-<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                            @php
+                                                $kegiatan = $item->kegiatan;
+                                                $nomorRw = $kegiatan?->rw?->nomor_rw;
+                                                $nomorRwBersih = $nomorRw !== null ? preg_replace('/[^0-9]/', '', (string) $nomorRw) : '';
+                                                $labelRw = $nomorRwBersih !== ''
+                                                    ? str_pad($nomorRwBersih, 3, '0', STR_PAD_LEFT)
+                                                    : ($kegiatan ? str_pad((string) $kegiatan->rw_id, 3, '0', STR_PAD_LEFT) : null);
+                                                $desa = $kegiatan?->rw?->kelurahanDesa?->nama_kelurahan_desa;
+                                                $namaKegiatan = $kegiatan
+                                                    ? ('Posyandu RW ' . $labelRw . ($desa ? ', ' . $desa : ''))
+                                                    : '-';
+                                            @endphp
+                                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                                <div class="rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] p-3">
+                                                    <p class="text-xs text-slate-500">Kegiatan</p>
+                                                    <p class="mt-1 text-sm font-bold text-[#542D3D]">{{ $namaKegiatan }}</p>
+                                                </div>
 
-    {{-- Riwayat imunisasi --}}
-    <div>
-        <p class="text-xs font-semibold text-slate-500">Imunisasi / Vaksin</p>
+                                                <div class="rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] p-3">
+                                                    <p class="text-xs text-slate-500">Lokasi</p>
+                                                    <p class="mt-1 text-sm font-bold text-[#542D3D]">{{ $kegiatan?->lokasi ?? '-' }}</p>
+                                                </div>
 
-        @forelse ($imunRow as $vaksin)
-            <div class="mt-2 rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] p-3">
-                <p class="text-sm font-bold text-[#542D3D]">
-                    {{ $vaksin['nama'] }}
+                                                <div class="rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] p-3">
+                                                    <p class="text-xs text-slate-500">Dicatat oleh</p>
+                                                    <p class="mt-1 text-sm font-bold text-[#542D3D]">{{ $pencatatDari($item) }}</p>
+                                                </div>
+
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+
+                            <tr data-pager-empty class="hidden">
+                                <td colspan="{{ $jumlahKolom }}" class="px-5 py-10 text-center text-sm font-medium text-slate-600">
+                                    Data tidak ditemukan.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-4 py-3 sm:flex-row">
+                    <p data-pager-info class="text-xs font-medium text-slate-600"></p>
+                    <div data-pager-nav class="inline-flex items-center gap-1"></div>
+                </div>
+            @else
+                <div class="px-5 py-10 text-center">
+                    <p class="text-sm font-semibold text-slate-600">Tidak ada riwayat pemeriksaan anak.</p>
+                    <p class="mt-1 text-xs text-slate-500">Data akan ditampilkan setelah pemeriksaan tersimpan.</p>
+                </div>
+            @endif
+        </div>
+
+      
+{{-- Panel: Imunisasi dan Vitamin --}}
+@foreach ($panelPemberian as $kunci => $panel)
+    <div data-riwayat-panel="{{ $kunci }}" class="hidden">
+        <div class="p-5">
+            @if ($panel['baris']->isNotEmpty())
+                <div class="overflow-x-auto rounded-xl border border-[#F1D5E0]">
+                    <table class="w-full min-w-[860px] text-left text-sm">
+                        <thead class="bg-[#FCE7F0] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
+                            <tr>
+                                <th class="px-5 py-4">Tanggal</th>
+                                <th class="px-5 py-4">Kegiatan</th>
+                                <th class="px-5 py-4">{{ $panel['kolomNama'] }}</th>
+                                <th class="px-5 py-4">Dosis &amp; Cara Pemberian</th>
+                                <th class="px-5 py-4">Sumber</th>
+                                <th class="px-5 py-4">Dicatat Oleh</th>
+                            </tr>
+                        </thead>
+
+                        <tbody class="divide-y divide-[#F7E6ED] bg-white">
+                            @foreach ($panel['baris'] as $b)
+                                <tr class="text-slate-700 transition-colors hover:bg-[#FFF7FA]">
+                                    <td class="whitespace-nowrap px-5 py-4 font-medium text-[#542D3D]">
+                                        {{ $formatTanggal($b['tanggal']) }}
+                                    </td>
+
+                                    <td class="px-5 py-4">
+                                        @if ($b['kegiatan'])
+                                            <p class="font-bold text-[#542D3D]">{{ $b['kegiatan'] }}</p>
+                                            @if ($b['lokasi'])
+                                                <p class="mt-0.5 text-xs text-slate-500">{{ $b['lokasi'] }}</p>
+                                            @endif
+                                        @else
+                                            <span class="text-slate-500">Saat pendaftaran anak</span>
+                                        @endif
+                                    </td>
+
+                                    <td class="px-5 py-4 font-bold text-[#542D3D]">{{ $b['nama'] }}</td>
+                                    <td class="px-5 py-4">{{ $b['dosis'] }}</td>
+
+                                    <td class="whitespace-nowrap px-5 py-4">
+                                        @if ($b['sumber'] === 'Posyandu')
+                                            <span class="inline-flex rounded-full bg-pink-100 px-3 py-1 text-xs font-bold text-pink-700">Posyandu</span>
+                                        @else
+                                            <span class="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">Admin</span>
+                                        @endif
+                                    </td>
+
+                                    <td class="whitespace-nowrap px-5 py-4">{{ $b['petugas'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @elseif ($kunci !== 'vitamin')
+                <p class="rounded-xl bg-[#FFF5F8] px-4 py-6 text-center text-sm text-slate-500">
+                    {{ $panel['kosong'] }}
                 </p>
+            @endif
 
-                <p class="mt-1 text-xs text-green-700 font-semibold">
-                    Sudah diberikan
-                </p>
+           {{-- Keterangan vitamin --}}
+            @if ($kunci === 'vitamin')
+                @if ($panel['belum']->isNotEmpty())
+                    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                        <p class="text-sm font-bold text-amber-800">
+                            Vitamin Belum Diberikan
+                        </p>
 
-                <p class="mt-1 text-xs text-slate-600">
-                    Tanggal: {{ $formatTanggal($vaksin['tanggal']) }}
-                </p>
+                        <p class="mt-2 text-sm leading-relaxed text-amber-700">
+                            {{ $panel['teksBelum'] }}
+                        </p>
+                    </div>
 
-                <p class="text-xs text-slate-600">
-                    Tempat: {{ $vaksin['tempat'] ?: '-' }}
-                </p>
-            </div>
-        @empty
-            <p class="mt-1 text-sm text-slate-500">Belum ada imunisasi.</p>
-        @endforelse
+                @elseif ($panel['baris']->isEmpty())
+                    <p class="rounded-xl bg-[#FFF5F8] px-4 py-6 text-center text-sm text-slate-500">
+                        {{ $panel['kosong'] }}
+                    </p>
+
+                @else
+                    <p class="mt-4 rounded-xl bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
+                        {{ $panel['semuaSudah'] }}
+                    </p>
+                @endif
+@endif
+        </div> 
     </div>
+@endforeach
 
-    {{-- Riwayat vitamin --}}
-    <div>
-        <p class="text-xs font-semibold text-slate-500">Pemberian Vitamin</p>
-
-        @forelse ($vitRow as $vitamin)
-            <div class="mt-2 rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] p-3">
-                <p class="text-sm font-bold text-[#542D3D]">
-                    {{ $vitamin['nama'] }}
-                </p>
-
-                <p class="mt-1 text-xs text-green-700 font-semibold">
-                    Sudah diberikan
-                </p>
-
-                <p class="mt-1 text-xs text-slate-600">
-                    Tanggal: {{ $formatTanggal($vitamin['tanggal']) }}
-                </p>
-
-                <p class="text-xs text-slate-600">
-                    Tempat: {{ $vitamin['tempat'] ?: '-' }}
-                </p>
-            </div>
-        @empty
-            <p class="mt-1 text-sm text-slate-500">Belum ada vitamin.</p>
-        @endforelse
-    </div>
-
-</div>
-                            </td>
-                        </tr>
-                    @endforeach
-
-                    <tr data-pager-empty class="hidden">
-                        <td colspan="{{ $jumlahKolom }}" class="px-5 py-10 text-center text-sm font-medium text-slate-600">
-                            Data tidak ditemukan.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-4 py-3 sm:flex-row">
-            <p data-pager-info class="text-xs font-medium text-slate-600"></p>
-            <div data-pager-nav class="inline-flex items-center gap-1"></div>
-        </div>
-    @else
-        <div class="px-5 py-10 text-center">
-            <p class="text-sm font-semibold text-slate-600">Tidak ada riwayat pemeriksaan anak.</p>
-            <p class="mt-1 text-xs text-slate-500">Data akan ditampilkan setelah pemeriksaan tersimpan.</p>
-        </div>
-    @endif
-</section>
-
+    </section>
 
 </div>
 
 @once
     @push('scripts')
         <script>
+            // Tab riwayat: Pengukuran, Imunisasi, Vitamin.
+            document.addEventListener('click', function (e) {
+                const tab = e.target.closest('[data-riwayat-tab]');
+                if (!tab) return;
+
+                const box = tab.closest('[data-riwayat]');
+                if (!box) return;
+
+                const nama = tab.dataset.riwayatTab;
+
+                box.querySelectorAll('[data-riwayat-tab]').forEach(function (t) {
+                    const aktif = t === tab;
+                    t.className = aktif ? t.dataset.kelasAktif : t.dataset.kelasNonaktif;
+                    t.setAttribute('aria-selected', aktif ? 'true' : 'false');
+                });
+
+                box.querySelectorAll('[data-riwayat-panel]').forEach(function (p) {
+                    p.classList.toggle('hidden', p.dataset.riwayatPanel !== nama);
+                });
+            });
+
             // Buka dan tutup detail setiap riwayat pemeriksaan.
-document.addEventListener('click', function (e) {
-    const tombol = e.target.closest('[data-detail-toggle]');
-    if (!tombol) return;
+            document.addEventListener('click', function (e) {
+                const tombol = e.target.closest('[data-detail-toggle]');
+                if (!tombol) return;
 
-    const id = tombol.dataset.detailToggle;
-    const detail = document.getElementById(id);
+                const detail = document.getElementById(tombol.dataset.detailToggle);
+                if (!detail) return;
 
-    if (!detail) return;
+                const sedangTerbuka = tombol.getAttribute('aria-expanded') === 'true';
 
-    const sedangTerbuka = tombol.getAttribute('aria-expanded') === 'true';
+                detail.classList.toggle('hidden', sedangTerbuka);
+                tombol.setAttribute('aria-expanded', sedangTerbuka ? 'false' : 'true');
 
-    detail.classList.toggle('hidden', sedangTerbuka);
-    tombol.setAttribute('aria-expanded', sedangTerbuka ? 'false' : 'true');
+                const ikon = tombol.querySelector('svg');
+                if (ikon) ikon.classList.toggle('rotate-180', !sedangTerbuka);
+            });
 
-    const ikon = tombol.querySelector('svg');
-    if (ikon) {
-        ikon.classList.toggle('rotate-180', !sedangTerbuka);
-    }
-});
             // Pilihan grafik: hanya memengaruhi kartu grafik milik anak yang bersangkutan
             document.addEventListener('change', function (e) {
                 const sel = e.target.closest('[data-pilihan-grafik]');
@@ -1034,7 +1107,7 @@ document.addEventListener('click', function (e) {
                 });
             });
 
-            // Paginasi riwayat (sisi tampilan saja, data tetap dari backend).
+            // Paginasi riwayat pengukuran (sisi tampilan saja, data tetap dari backend).
             (function () {
                 if (window.__sikiaPager) return;
                 window.__sikiaPager = true;
@@ -1053,6 +1126,11 @@ document.addEventListener('click', function (e) {
                     return el;
                 }
 
+                function detailDari(r) {
+                    var t = r.querySelector('[data-detail-toggle]');
+                    return t ? { tombol: t, detail: document.getElementById(t.dataset.detailToggle) } : null;
+                }
+
                 function mulai(box) {
                     var per    = parseInt(box.dataset.perPage || '10', 10);
                     var rows   = [].slice.call(box.querySelectorAll('[data-row]'));
@@ -1062,108 +1140,88 @@ document.addEventListener('click', function (e) {
                     var pilih  = box.querySelector('[data-periode-filter]');
                     var state  = { page: 1, filter: '' };
 
-                   function gambar() {
-    var daftar = rows.filter(function (r) {
-        return state.filter === '' || r.dataset.periode === state.filter;
-    });
+                    function gambar() {
+                        var daftar = rows.filter(function (r) {
+                            return state.filter === '' || r.dataset.periode === state.filter;
+                        });
 
-    var total = daftar.length;
-    var halaman = Math.max(1, Math.ceil(total / per));
+                        var total = daftar.length;
+                        var halaman = Math.max(1, Math.ceil(total / per));
 
-    if (state.page > halaman) state.page = halaman;
+                        if (state.page > halaman) state.page = halaman;
 
-    var awal = (state.page - 1) * per;
-    var akhir = Math.min(awal + per, total);
+                        var awal = (state.page - 1) * per;
+                        var akhir = Math.min(awal + per, total);
 
-    // Sembunyikan seluruh baris utama dan detail terlebih dahulu.
-    rows.forEach(function (r) {
-        r.classList.add('hidden');
+                        // Sembunyikan seluruh baris utama dan detail terlebih dahulu.
+                        rows.forEach(function (r) {
+                            r.classList.add('hidden');
+                            var d = detailDari(r);
+                            if (d && d.detail) d.detail.classList.add('hidden');
+                        });
 
-        var tombolDetail = r.querySelector('[data-detail-toggle]');
+                        // Tampilkan baris sesuai halaman; detail mengikuti status buka/tutup.
+                        daftar.slice(awal, akhir).forEach(function (r) {
+                            r.classList.remove('hidden');
+                            var d = detailDari(r);
+                            if (d && d.detail) {
+                                d.detail.classList.toggle('hidden', d.tombol.getAttribute('aria-expanded') !== 'true');
+                            }
+                        });
 
-        if (tombolDetail) {
-            var idDetail = tombolDetail.dataset.detailToggle;
-            var detail = document.getElementById(idDetail);
+                        if (kosong) kosong.classList.toggle('hidden', total > 0);
 
-            if (detail) detail.classList.add('hidden');
-        }
-    });
+                        if (info) {
+                            info.textContent = total
+                                ? 'Menampilkan ' + (awal + 1) + '–' + akhir + ' dari ' + total + ' data'
+                                : 'Tidak ada data';
+                        }
 
-    // Tampilkan baris utama sesuai halaman.
-    daftar.slice(awal, akhir).forEach(function (r) {
-        r.classList.remove('hidden');
+                        if (!nav) return;
 
-        // Detail mengikuti status buka/tutup tombolnya.
-        var tombolDetail = r.querySelector('[data-detail-toggle]');
+                        nav.innerHTML = '';
+                        if (halaman <= 1) return;
 
-        if (tombolDetail) {
-            var idDetail = tombolDetail.dataset.detailToggle;
-            var detail = document.getElementById(idDetail);
+                        var ke = function (p) {
+                            return function () { state.page = p; gambar(); };
+                        };
 
-            if (detail) {
-                var terbuka = tombolDetail.getAttribute('aria-expanded') === 'true';
-                detail.classList.toggle('hidden', !terbuka);
-            }
-        }
-    });
+                        nav.appendChild(state.page === 1
+                            ? tombol('‹', BTN_OFF)
+                            : tombol('‹', BTN + ' text-lg text-[#C9517E]', ke(state.page - 1), 'Halaman sebelumnya'));
 
-    if (kosong) kosong.classList.toggle('hidden', total > 0);
+                        var dari = Math.max(state.page - 1, 1);
+                        var sampai = Math.min(state.page + 1, halaman);
 
-    if (info) {
-        info.textContent = total
-            ? 'Menampilkan ' + (awal + 1) + '–' + akhir + ' dari ' + total + ' data'
-            : 'Tidak ada data';
-    }
+                        if (dari > 1) {
+                            nav.appendChild(tombol('1', BTN, ke(1)));
+                            if (dari > 2) nav.appendChild(tombol('…', 'px-1 text-slate-400'));
+                        }
 
-    if (!nav) return;
+                        for (var i = dari; i <= sampai; i++) {
+                            nav.appendChild(i === state.page
+                                ? tombol(String(i), BTN_ON)
+                                : tombol(String(i), BTN, ke(i)));
+                        }
 
-    nav.innerHTML = '';
+                        if (sampai < halaman) {
+                            if (sampai < halaman - 1) nav.appendChild(tombol('…', 'px-1 text-slate-400'));
+                            nav.appendChild(tombol(String(halaman), BTN, ke(halaman)));
+                        }
 
-    if (halaman <= 1) return;
-
-    var ke = function (p) {
-        return function () {
-            state.page = p;
-            gambar();
-        };
-    };
-
-    nav.appendChild(state.page === 1
-        ? tombol('‹', BTN_OFF)
-        : tombol('‹', BTN + ' text-lg text-[#C9517E]', ke(state.page - 1), 'Halaman sebelumnya'));
-
-    var dari = Math.max(state.page - 1, 1);
-    var sampai = Math.min(state.page + 1, halaman);
-
-    if (dari > 1) {
-        nav.appendChild(tombol('1', BTN, ke(1)));
-        if (dari > 2) nav.appendChild(tombol('…', 'px-1 text-slate-400'));
-    }
-
-    for (var i = dari; i <= sampai; i++) {
-        nav.appendChild(
-            i === state.page
-                ? tombol(String(i), BTN_ON)
-                : tombol(String(i), BTN, ke(i))
-        );
-    }
-
-    if (sampai < halaman) {
-        if (sampai < halaman - 1) {
-            nav.appendChild(tombol('…', 'px-1 text-slate-400'));
-        }
-
-        nav.appendChild(tombol(String(halaman), BTN, ke(halaman)));
-    }
-
-    nav.appendChild(state.page === halaman
-        ? tombol('›', BTN_OFF)
-        : tombol('›', BTN + ' text-lg text-[#C9517E]', ke(state.page + 1), 'Halaman berikutnya'));
-}
+                        nav.appendChild(state.page === halaman
+                            ? tombol('›', BTN_OFF)
+                            : tombol('›', BTN + ' text-lg text-[#C9517E]', ke(state.page + 1), 'Halaman berikutnya'));
+                    }
 
                     if (pilih) {
-                        pilih.addEventListener('change', function () { state.filter = pilih.value; state.page = 1; gambar(); });
+                        pilih.addEventListener('change', function () {
+                            state.filter = pilih.value;
+                            state.page = 1;
+                            gambar();
+                        });
                     }
+
                     gambar();
                 }
 

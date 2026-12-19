@@ -345,11 +345,33 @@
                 {{-- 1. REKAP KESEHATAN --}}
                 @if ($tabAktif === 'rekap-kesehatan')
 
-                    <table class="w-full min-w-[40rem] text-left">
+                    <h3 class="px-4 pb-2 pt-2 text-sm font-bold text-[#542D3D]">Rekap Ibu Hamil</h3>
+                    <table class="w-full min-w-[32rem] text-left">
+                        <thead class="border-b border-[#F1D5E0]">
+                            <tr>
+                                <th class="{{ $thClass }}">Puskesmas</th>
+                                <th class="{{ $thClass }}">Ibu Hamil</th>
+                                <th class="{{ $thClass }}">Risiko Rendah</th>
+                                <th class="{{ $thClass }}">Risiko Sedang</th>
+                                <th class="{{ $thClass }}">Risiko Tinggi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#F7E6ED]">
+                            <tr class="transition hover:bg-[#FCE7F0]/50">
+                                <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $namaPuskesmas ?? ($namaDesa ?? '-') }}</td>
+                                <td class="{{ $tdClass }}">{{ $ringkasan['ibu_hamil'] ?? 0 }}</td>
+                                <td class="{{ $tdClass }}">{{ $rekapWilayah->sum('ibu_rendah') }}</td>
+                                <td class="{{ $tdClass }}">{{ $rekapWilayah->sum('ibu_sedang') }}</td>
+                                <td class="{{ $tdClass }}">{{ $rekapWilayah->sum('ibu_tinggi') }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h3 class="px-4 pb-2 pt-6 text-sm font-bold text-[#542D3D]">Rekap Anak</h3>
+                    <table class="w-full min-w-[32rem] text-left">
                         <thead class="border-b border-[#F1D5E0]">
                             <tr>
                                 <th class="{{ $thClass }}">Posyandu</th>
-                                <th class="{{ $thClass }}">Ibu Hamil</th>
                                 <th class="{{ $thClass }}">Anak</th>
                                 <th class="{{ $thClass }}">Risiko Rendah</th>
                                 <th class="{{ $thClass }}">Risiko Sedang</th>
@@ -357,16 +379,14 @@
                                 <th class="{{ $thClass }}">Stunting</th>
                             </tr>
                         </thead>
-
                         <tbody class="divide-y divide-[#F7E6ED]">
                             @foreach ($rekapWilayah as $item)
                                 <tr class="transition hover:bg-[#FCE7F0]/50">
                                     <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama_wilayah }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->ibu_hamil }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->anak }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->ibu_rendah + $item->anak_rendah }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->ibu_sedang + $item->anak_sedang }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->ibu_tinggi + $item->anak_tinggi }}</td>
+                                    <td class="{{ $tdClass }}">{{ $item->anak_rendah }}</td>
+                                    <td class="{{ $tdClass }}">{{ $item->anak_sedang }}</td>
+                                    <td class="{{ $tdClass }}">{{ $item->anak_tinggi }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->stunting }}</td>
                                 </tr>
                             @endforeach
@@ -376,11 +396,43 @@
                 {{-- 3. DATA RISIKO --}}
                 @elseif ($tabAktif === 'data-risiko')
 
-                    <table class="w-full min-w-[52rem] text-left">
+                    <h3 class="px-4 pb-2 pt-2 text-sm font-bold text-[#542D3D]">Data Risiko Ibu Hamil</h3>
+                    <table class="w-full min-w-[32rem] text-left">
                         <thead class="border-b border-[#F1D5E0]">
                             <tr>
                                 <th class="{{ $thClass }}">Nama</th>
-                                <th class="{{ $thClass }}">Kategori</th>
+                                <th class="{{ $thClass }}">Kelurahan/Desa</th>
+                                <th class="{{ $thClass }}">Risiko</th>
+                                <th class="{{ $thClass }}">Pemeriksaan Terakhir</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#F7E6ED]">
+                            @forelse (($dataRisikoIbu ?? collect()) as $item)
+                                <tr class="transition hover:bg-[#FCE7F0]/50">
+                                    <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama }}</td>
+                                    <td class="{{ $tdClass }}">{{ $item->wilayah }}</td>
+                                    <td class="{{ $tdClass }}">
+                                        @if (! empty($item->risiko))
+                                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeRisiko[$item->risiko] ?? 'bg-red-100 text-red-600' }}">{{ $item->risiko }}</span>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
+                                    <td class="{{ $tdClass }} whitespace-nowrap">{{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="{{ $tdClass }} text-center text-slate-500">Tidak ada ibu hamil berisiko.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+
+                    <h3 class="px-4 pb-2 pt-6 text-sm font-bold text-[#542D3D]">Data Risiko Anak</h3>
+                    <table class="w-full min-w-[44rem] text-left">
+                        <thead class="border-b border-[#F1D5E0]">
+                            <tr>
+                                <th class="{{ $thClass }}">Nama</th>
                                 <th class="{{ $thClass }}">Kelurahan/Desa</th>
                                 <th class="{{ $thClass }}">Posyandu</th>
                                 <th class="{{ $thClass }}">Risiko</th>
@@ -388,40 +440,33 @@
                                 <th class="{{ $thClass }}">Pemeriksaan Terakhir</th>
                             </tr>
                         </thead>
-
                         <tbody class="divide-y divide-[#F7E6ED]">
-                            @foreach ($dataRisiko as $item)
+                            @forelse (($dataRisikoAnak ?? collect()) as $item)
                                 <tr class="transition hover:bg-[#FCE7F0]/50">
                                     <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama }}</td>
-                                    <td class="{{ $tdClass }}">{{ $item->jenis }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->wilayah }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->posyandu ?? '-' }}</td>
-
                                     <td class="{{ $tdClass }}">
                                         @if (! empty($item->risiko))
-                                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeRisiko[$item->risiko] ?? 'bg-red-100 text-red-600' }}">
-                                                {{ $item->risiko }}
-                                            </span>
+                                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeRisiko[$item->risiko] ?? 'bg-red-100 text-red-600' }}">{{ $item->risiko }}</span>
                                         @else
                                             -
                                         @endif
                                     </td>
-
                                     <td class="{{ $tdClass }}">
                                         @if (! empty($item->stunting))
-                                            <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeStunting[$item->stunting] ?? 'bg-red-100 text-red-600' }}">
-                                                {{ $item->stunting }}
-                                            </span>
+                                            <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeStunting[$item->stunting] ?? 'bg-red-100 text-red-600' }}">{{ $item->stunting }}</span>
                                         @else
                                             -
                                         @endif
                                     </td>
-
-                                    <td class="{{ $tdClass }} whitespace-nowrap">
-                                        {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
-                                    </td>
+                                    <td class="{{ $tdClass }} whitespace-nowrap">{{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}</td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="{{ $tdClass }} text-center text-slate-500">Tidak ada anak berisiko.</td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
 

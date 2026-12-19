@@ -159,18 +159,6 @@
             
             </div>
 
-            {{-- Vaksin dan vitamin: diisi Bidan --}}
-            <div class="grid grid-cols-1 gap-5 border-t border-[#F1D5E0] pt-5 sm:grid-cols-2">
-                <div>
-                    <span class="{{ $labelClass }}">Vaksin</span>
-                    <input type="text" disabled value="Belum diisi" class="{{ $lockedClass }}">
-                </div>
-                <div>
-                    <span class="{{ $labelClass }}">Vitamin</span>
-                    <input type="text" disabled value="Belum diisi" class="{{ $lockedClass }}">
-                </div>
-            </div>
-
             {{-- Tombol --}}
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
               <a href="{{ route($base . '.data-posyandu.index', ['kegiatan' => $kegiatan->id]) }}"

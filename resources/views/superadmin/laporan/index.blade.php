@@ -360,10 +360,10 @@
                     <div>
                         <div class="mb-1 flex flex-col justify-between gap-1 text-sm sm:flex-row">
                             <span class="font-semibold text-[#542D3D]">
-                                {{ $item->nama_posyandu }}
-                                <span class="font-normal text-slate-500">
-                                    — {{ $item->nama_puskesmas }}, {{ $item->nama_kecamatan }}
-                                </span>
+                                                                {{ $item->nama_puskesmas !== '-' ? $item->nama_puskesmas.' - ' : '' }}{{ $item->nama_posyandu }}
+                                @if ($item->nama_kecamatan !== '-')
+                                    <span class="font-normal text-slate-500">({{ $item->nama_kecamatan }})</span>
+                                @endif
                             </span>
                             <span class="font-bold text-[#C9517E]">
                                 {{ $item->jumlah_kegiatan }} kegiatan

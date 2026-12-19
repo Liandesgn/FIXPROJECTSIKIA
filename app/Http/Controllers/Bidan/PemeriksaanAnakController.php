@@ -141,6 +141,57 @@ $kegiatan->load('rw');
         $tanggalPemeriksaan
     );
 
+    $riwayatImunisasiTampil = $jadwalImunisasi
+        ->groupBy('jenis_vaksin')
+        ->map(function ($items) use ($umurBulan) {
+            $belum = $items->where('sudah_diberikan', false)->values();
+            $sudah = $items->where('sudah_diberikan', true);
+
+            $pilihan = $belum
+                ->filter(fn ($i) => (int) $i->usia_min_bulan <= $umurBulan)
+                ->sortByDesc('usia_min_bulan')
+                ->first() ?? $belum->sortBy('usia_min_bulan')->first();
+
+            $representatif = $pilihan ?? $items->sortByDesc('usia_min_bulan')->first();
+
+            $labelUsia = $items->map(function ($i) {
+                $min = (int) $i->usia_min_bulan;
+                $max = $i->usia_maks_bulan !== null ? (int) $i->usia_maks_bulan : null;
+                $nama = Str::lower($i->jenis_vaksin ?? '');
+                if ($min === 0 && $max === null && Str::contains($nama, 'hepatitis b')) {
+                    return '< 24 jam';
+                }
+                $label = $max !== null && $max !== $min ? $min . '-' . $max : (string) $min;
+                return $label . ' bulan';
+            })->unique()->implode(', ');
+
+            $terakhirSudah = $sudah
+                ->sortByDesc(fn ($i) => $i->tanggal_pemberian ?? $i->pemeriksaan?->tgl_pemeriksaan)
+                ->first();
+
+            $representatif->usia_tampil = $labelUsia;
+            $representatif->status_tampil = $sudah->isNotEmpty() ? 'Sudah' : 'Belum';
+            $representatif->is_hepatitis_b = Str::contains(Str::lower($representatif->jenis_vaksin ?? ''), 'hepatitis b');
+            $representatif->riwayat_sudah = $terakhirSudah ? [
+                'tanggal' => $terakhirSudah->tanggal_pemberian_tampil ?? '-',
+                'tempat' => $terakhirSudah->tempat_pemberian_tampil ?? 'Posyandu',
+            ] : null;
+            $representatif->pilihan = $pilihan;
+            if ($pilihan) {
+                $pMin = (int) $pilihan->usia_min_bulan;
+                $pMax = $pilihan->usia_maks_bulan !== null ? (int) $pilihan->usia_maks_bulan : null;
+                $pNama = Str::lower($pilihan->jenis_vaksin ?? '');
+                if ($pMin === 0 && $pMax === null && Str::contains($pNama, 'hepatitis b')) {
+                    $pilihan->usia_label = '< 24 jam';
+                } else {
+                    $pilihan->usia_label = ($pMax !== null && $pMax !== $pMin ? $pMin . '-' . $pMax : (string) $pMin) . ' bulan';
+                }
+            }
+
+            return $representatif;
+        })
+        ->values();
+
     // Periode vitamin mengikuti bulan pemeriksaan.
     $bulan = $tanggalPemeriksaan->month;
     $tahun = $tanggalPemeriksaan->year;
@@ -155,16 +206,26 @@ $kegiatan->load('rw');
         $periodeVitamin
     );
 
-    return view('bidan.pemeriksaan-anak.edit', [
-        'kegiatan' => $kegiatan,
-        'anak' => $anak,
-        'pemeriksaan' => $pemeriksaan,
-        'umurBulan' => $umurBulan,
-        'jadwalImunisasi' => $jadwalImunisasi,
-        'jadwalVitamin' => $jadwalVitamin,
-        'vaksinTerpilih' => [],
-        'vitaminTerpilih' => null,
-    ]);
+    $pilihanVaksin = $riwayatImunisasiTampil
+        ->map(fn ($r) => $r->pilihan)
+        ->filter()
+        ->filter(function ($p) use ($umurBulan) {
+            $isHepB = Str::contains(Str::lower($p->jenis_vaksin), 'hepatitis b');
+            return $umurBulan <= 36 || $isHepB;
+        })
+        ->values();
+
+return view('bidan.pemeriksaan-anak.edit', [
+    'kegiatan' => $kegiatan,
+    'anak' => $anak,
+    'pemeriksaan' => $pemeriksaan,
+    'umurBulan' => $umurBulan,
+    'jadwalImunisasi' => $riwayatImunisasiTampil,
+    'pilihanVaksin' => $pilihanVaksin,
+    'jadwalVitamin' => $jadwalVitamin,
+    'vaksinTerpilih' => [],
+    'vitaminTerpilih' => null,
+]);
 }
 
     /**
@@ -203,20 +264,19 @@ $kegiatan->load('rw');
         'Pemeriksaan yang dapat diperbarui hanya pemeriksaan hari ini.'
     );
 
-    $data = $request->validate([
-        'vaksin' => ['nullable', 'array'],
-        'vaksin.*' => [
-            'required',
-            'integer',
-            'distinct',
-            'exists:jadwal_imunisasi,id_jadwal_imunisasi',
-        ],
-        'id_jadwal_vitamin' => [
-            'nullable',
-            'integer',
-            'exists:jadwal_vitamin,id_jadwal_vitamin',
-        ],
-    ]);
+ $data = $request->validate([
+    'id_jadwal_imunisasi' => ['nullable', 'array'],
+    'id_jadwal_imunisasi.*' => [
+        'integer',
+        'distinct',
+        'exists:jadwal_imunisasi,id_jadwal_imunisasi',
+    ],
+    'id_jadwal_vitamin' => [
+        'nullable',
+        'integer',
+        'exists:jadwal_vitamin,id_jadwal_vitamin',
+    ],
+]);
 
     abort_unless($anak->tgl_lahir, 422, 'Tanggal lahir anak belum tersedia.');
 
@@ -224,10 +284,12 @@ $kegiatan->load('rw');
     $tanggalLahir = Carbon::parse($anak->tgl_lahir);
     $umurBulan = (int) $tanggalLahir->diffInMonths($tanggalPemeriksaan);
 
-    $vaksinIds = collect($data['vaksin'] ?? [])
+    $vaksinIds = collect($data['id_jadwal_imunisasi'] ?? [])
+        ->filter()
         ->map(fn ($id) => (int) $id)
         ->unique()
-        ->values();
+        ->values()
+        ->all();
 
     // Ambil imunisasi yang sudah pernah diberikan kepada anak.
     $vaksinSudahDiberikan = ImunisasiAnak::query()
@@ -238,23 +300,47 @@ $kegiatan->load('rw');
         ->map(fn ($id) => (int) $id)
         ->all();
 
-    // Jadwal yang memang sudah boleh diterima berdasarkan umur dan ketentuan.
-    $jadwalBolehDiberikan = $this->jadwalImunisasiTersedia(
-            $anak,
-            $umurBulan,
-            $pemeriksaan,
-            collect(),
-            $tanggalLahir,
-            $tanggalPemeriksaan
-    )->pluck('id_jadwal_imunisasi')->map(fn ($id) => (int) $id)->all();
+    // Ambil jadwal vaksin yang sesuai umur dan ketentuan.
+    $jadwalBoleh = $this->jadwalImunisasiTersedia(
+        $anak,
+        $umurBulan,
+        $pemeriksaan,
+        collect(),
+        $tanggalLahir,
+        $tanggalPemeriksaan
+    );
+    $jadwalBolehDiberikan = $jadwalBoleh
+        ->pluck('id_jadwal_imunisasi')
+        ->map(fn ($id) => (int) $id)
+        ->all();
 
-    if (
-        $vaksinIds->diff($jadwalBolehDiberikan)->isNotEmpty()
-        || $vaksinIds->intersect($vaksinSudahDiberikan)->isNotEmpty()
-    ) {
+    if ($umurBulan > 36 && ! empty($vaksinIds)) {
+        $nonHepB = $jadwalBoleh->whereIn('id_jadwal_imunisasi', $vaksinIds)
+            ->filter(fn ($j) => ! Str::contains(Str::lower($j->jenis_vaksin), 'hepatitis b'));
+        if ($nonHepB->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'id_jadwal_imunisasi' => 'Input vaksin melalui Posyandu hanya tersedia untuk anak maksimal 3 tahun (kecuali Hepatitis B).',
+            ]);
+        }
+    }
+
+    $jenisDipilih = $jadwalBoleh->whereIn('id_jadwal_imunisasi', $vaksinIds)
+        ->pluck('jenis_vaksin');
+    if ($jenisDipilih->count() !== $jenisDipilih->unique()->count()) {
         throw ValidationException::withMessages([
-            'vaksin' => 'Vaksin tidak sesuai jadwal atau sudah pernah diberikan.',
+            'id_jadwal_imunisasi' => 'Satu jenis vaksin hanya boleh dipilih satu dosis per kunjungan.',
         ]);
+    }
+
+    foreach ($vaksinIds as $vaksinId) {
+        if (
+            ! in_array((int) $vaksinId, $jadwalBolehDiberikan, true)
+            || in_array((int) $vaksinId, $vaksinSudahDiberikan, true)
+        ) {
+            throw ValidationException::withMessages([
+                'id_jadwal_imunisasi' => 'Vaksin tidak sesuai jadwal atau sudah pernah diberikan.',
+            ]);
+        }
     }
 
     $vitaminId = $data['id_jadwal_vitamin'] ?? null;
@@ -329,15 +415,18 @@ DB::transaction(function () use (
         'pengubah_user_id' => $user->id,
     ]);
 
-    // Simpan vaksin yang baru diberikan.
+    $nomorRw = $kegiatan->rw?->nomor_rw;
+    $nomorRwBersih = $nomorRw !== null ? preg_replace('/[^0-9]/', '', (string) $nomorRw) : '';
+    $labelRw = $nomorRwBersih !== ''
+        ? str_pad($nomorRwBersih, 3, '0', STR_PAD_LEFT)
+        : str_pad((string) $kegiatan->rw_id, 3, '0', STR_PAD_LEFT);
+    $tempatPosyandu = 'Posyandu RW ' . $labelRw;
+
     foreach ($vaksinIds as $vaksinId) {
         $pemeriksaan->imunisasiAnak()->create([
             'id_jadwal_imunisasi' => $vaksinId,
             'tanggal_pemberian' => $tanggalPemeriksaan->toDateString(),
-            'tempat_pemberian' => 'Posyandu RW ' . (
-                $kegiatan->rw?->nama_rw
-                ?? str_pad((string) $kegiatan->rw_id, 3, '0', STR_PAD_LEFT)
-            ),
+            'tempat_pemberian' => $tempatPosyandu,
         ]);
     }
 
@@ -349,10 +438,7 @@ DB::transaction(function () use (
             'id_pemeriksaan' => $pemeriksaan->id,
             'periode' => $periodeVitamin,
             'tanggal_pemberian' => $tanggalPemeriksaan->toDateString(),
-            'tempat_pemberian' => 'Posyandu RW ' . (
-                $kegiatan->rw?->nama_rw
-                ?? str_pad((string) $kegiatan->rw_id, 3, '0', STR_PAD_LEFT)
-            ),
+            'tempat_pemberian' => $tempatPosyandu,
         ]);
 
         // Tetap isi kolom lama untuk kompatibilitas data pemeriksaan.
@@ -415,18 +501,6 @@ DB::transaction(function () use (
         $riwayat = $riwayatImunisasi->get($item->id_jadwal_imunisasi)?->first();
 
         $sudahDiberikan = $riwayat !== null;
-
-        // Hepatitis B-0 ditampilkan sampai anak berusia 7 hari.
-        // Jika sudah pernah diberikan, riwayatnya tetap ditampilkan.
-        if (Str::contains(Str::lower($item->jenis_vaksin), 'hepatitis b-0')) {
-            $umurHari = $tanggalLahir->copy()
-                ->startOfDay()
-                ->diffInDays($tanggalPemeriksaan->copy()->startOfDay());
-
-            if ($umurHari > 7 && ! $sudahDiberikan) {
-                return false;
-            }
-        }
 
         $item->sudah_diberikan = $sudahDiberikan;
         $item->tanggal_pemberian_tampil = $sudahDiberikan

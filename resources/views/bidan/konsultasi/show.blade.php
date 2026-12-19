@@ -260,11 +260,13 @@
 
                         @else
                             {{-- Balasan manual Bidan (di kanan) --}}
+                            @php $sudahDibaca = ! is_null($item->dibaca_at); @endphp
                             <div class="flex justify-end">
                                 <div class="max-w-[85%] rounded-xl rounded-br-sm border border-gray-300 bg-[#F5F5F5] px-3 py-1.5 sm:max-w-[75%]">
                                     <div class="flex items-end gap-2">
                                         <p class="min-w-0 whitespace-pre-line break-words text-sm leading-snug text-gray-800">{{ $item->isi }}</p>
                                         <span class="shrink-0 text-[11px] leading-none text-gray-500">{{ $item->created_at->format('H:i') }}</span>
+                                        <span data-status-baca="{{ $item->id }}" class="shrink-0 text-[11px] leading-none {{ $sudahDibaca ? 'text-blue-500' : 'text-gray-400' }}">✓✓</span>
                                     </div>
                                 </div>
                             </div>
@@ -391,7 +393,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Isi gelembung: teks dan jam dalam satu baris.
+    // Isi gelembung: teks, jam, dan centang untuk pesan Bidan.
     function buatIsiGelembung(pesan) {
         const baris = document.createElement('div');
         baris.className = 'flex items-end gap-2';
@@ -405,6 +407,14 @@ document.addEventListener('DOMContentLoaded', function () {
         waktu.textContent = formatWaktu(pesan.created_at);
 
         baris.append(teks, waktu);
+
+       if (pesan.pengirim === 'bidan' && pesan.jenis === 'manual') {
+            const cek = document.createElement('span');
+            cek.className = 'shrink-0 text-[11px] leading-none ' + (pesan.dibaca_at ? 'text-blue-500' : 'text-gray-400');
+            cek.textContent = '✓✓';
+            cek.dataset.statusBaca = pesan.id;
+            baris.appendChild(cek);
+        }
 
         return baris;
     }
@@ -560,6 +570,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
 
+            // Perbarui centang pada pesan Bidan yang sudah dibaca Ibu.
+           if (Array.isArray(data.dibaca_ids)) {
+            data.dibaca_ids.forEach(function (id) {
+                const el = document.querySelector('[data-status-baca=\"' + id + '\"]');
+                if (el) {
+                    el.textContent = '✓✓';
+                    el.className = 'shrink-0 text-[11px] leading-none text-blue-500';
+                }
+            });
+        }
 
             if (!Array.isArray(data.pesan) || data.pesan.length === 0) {
                 return;
@@ -713,3 +733,4 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endsection
+

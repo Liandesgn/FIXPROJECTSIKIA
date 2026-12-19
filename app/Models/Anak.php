@@ -63,4 +63,14 @@ class Anak extends Model
             'id'
         );
     }
+
+    public function imunisasiAnak(): HasMany
+    {
+        return $this->hasMany(ImunisasiAnak::class, 'anak_id', 'id');
+    }
+
+    public function pemberianVitaminAnak(): HasMany
+    {
+        return $this->hasMany(PemberianVitaminAnak::class, 'anak_id', 'id');
+    }
 }

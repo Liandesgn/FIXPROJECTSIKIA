@@ -70,31 +70,41 @@
         }
     }
 
-    $labelStunting = match ($pemeriksaan?->status_stunting) {
-        'normal' => 'Normal',
-        'pendek' => 'Pendek (Stunting)',
-        'sangat_pendek' => 'Sangat Pendek (Stunting Berat)',
+    $z = $pemeriksaan?->z_score_tbu;
+    $zFloat = $z !== null ? (float) $z : null;
+    $waspada = $zFloat !== null && $zFloat >= -2 && $zFloat < -1;
+
+    $labelStunting = match (true) {
+        $pemeriksaan?->status_stunting === null => 'Belum diperiksa',
+        $waspada => 'Normal (Waspada)',
+        $pemeriksaan->status_stunting === 'normal' => 'Normal',
+        $pemeriksaan->status_stunting === 'pendek' => 'Pendek (Stunting)',
+        $pemeriksaan->status_stunting === 'sangat_pendek' => 'Sangat Pendek (Stunting Berat)',
         default => 'Belum diperiksa',
     };
 
-    $labelRisiko = match ($pemeriksaan?->tingkat_risiko) {
-        'rendah' => 'Risiko Rendah',
-        'sedang' => 'Risiko Sedang',
-        'tinggi' => 'Risiko Tinggi',
+    $labelRisiko = match (true) {
+        $waspada => 'Risiko Sedang',
+        $pemeriksaan?->tingkat_risiko === 'rendah' => 'Risiko Rendah',
+        $pemeriksaan?->tingkat_risiko === 'sedang' => 'Risiko Sedang',
+        $pemeriksaan?->tingkat_risiko === 'tinggi' => 'Risiko Tinggi',
         default => 'Belum diketahui',
     };
 
-    $warnaStunting = match ($pemeriksaan?->status_stunting) {
-        'normal' => 'bg-green-100 text-green-700',
-        'pendek' => 'bg-orange-100 text-orange-700',
-        'sangat_pendek' => 'bg-red-100 text-red-700',
+    $warnaStunting = match (true) {
+        $pemeriksaan?->status_stunting === null => 'bg-slate-100 text-slate-600',
+        $waspada => 'bg-yellow-100 text-yellow-700',
+        $pemeriksaan->status_stunting === 'normal' => 'bg-green-100 text-green-700',
+        $pemeriksaan->status_stunting === 'pendek' => 'bg-orange-100 text-orange-700',
+        $pemeriksaan->status_stunting === 'sangat_pendek' => 'bg-red-100 text-red-700',
         default => 'bg-slate-100 text-slate-600',
     };
 
-    $warnaRisiko = match ($pemeriksaan?->tingkat_risiko) {
-        'rendah' => 'bg-green-100 text-green-700',
-        'sedang' => 'bg-yellow-100 text-yellow-700',
-        'tinggi' => 'bg-red-100 text-red-700',
+    $warnaRisiko = match (true) {
+        $waspada => 'bg-yellow-100 text-yellow-700',
+        $pemeriksaan?->tingkat_risiko === 'rendah' => 'bg-green-100 text-green-700',
+        $pemeriksaan?->tingkat_risiko === 'sedang' => 'bg-yellow-100 text-yellow-700',
+        $pemeriksaan?->tingkat_risiko === 'tinggi' => 'bg-red-100 text-red-700',
         default => 'bg-slate-100 text-slate-600',
     };
 
@@ -103,15 +113,45 @@
         && $pemeriksaan->status_stunting !== null;
 
     // Faktor stunting dihitung berdasarkan Z-score TB/U.
-    $faktorStunting = $pemeriksaan?->z_score_tbu !== null
-        ? 'Z-score TB/U: ' . $formatAngka($pemeriksaan->z_score_tbu, 2)
-        : 'Belum tersedia';
+    $z = $pemeriksaan?->z_score_tbu;
+    $zFloat = $z !== null ? (float) $z : null;
+    $zTeks = $zFloat !== null ? $formatAngka($zFloat, 2) : '-';
+    $waspada = $zFloat !== null && $zFloat >= -2 && $zFloat < -1;
 
-    $saran = match ($pemeriksaan?->status_stunting) {
-        'sangat_pendek' => 'Segera konsultasikan hasil pertumbuhan anak dengan bidan atau tenaga kesehatan untuk mendapatkan pemeriksaan dan tindak lanjut.',
-        'pendek' => 'Konsultasikan hasil pertumbuhan anak dengan bidan dan lakukan pemantauan pertumbuhan secara berkala.',
-        'normal' => 'Tetap jaga asupan gizi seimbang dan lakukan pemantauan pertumbuhan anak secara rutin.',
-        default => 'Belum ada saran karena data pemeriksaan status stunting belum tersedia.',
+    $kriteriaStunting = match (true) {
+        $zFloat === null => 'Belum ada Z-score TB/U.',
+        $waspada => "Normal (waspada): -2 <= Z-score TB/U < -1 (Z-score: {$zTeks}).",
+        $zFloat >= -1 => "Normal: Z-score TB/U >= -1 (Z-score: {$zTeks}).",
+        $zFloat >= -3 && $zFloat < -2 => "Pendek (stunting): -3 <= Z-score TB/U < -2 (Z-score: {$zTeks}).",
+        $zFloat < -3 => "Sangat pendek (stunting berat): Z-score TB/U < -3 (Z-score: {$zTeks}).",
+        default => "Z-score TB/U: {$zTeks}.",
+    };
+
+    $dampakFaktor = match (true) {
+        $zFloat === null => 'Belum ada data karena status stunting belum diperiksa.',
+        $waspada => 'Belum stunting, tetapi mendekati batas. Jika penyebabnya (asupan gizi, sering sakit, pola asuh) tidak diperbaiki, anak bisa turun menjadi stunting.',
+        $zFloat >= -1 => 'Pertumbuhan sesuai standar. Lanjutkan penimbangan dan pengukuran rutin tiap bulan.',
+        $zFloat >= -3 && $zFloat < -2 => 'Jangka pendek: mudah sakit, perkembangan motorik dan bicara lambat. Jangka panjang: kemampuan belajar dan kecerdasan berkurang, tinggi badan dewasa kurang, serta risiko penyakit tidak menular (diabetes, hipertensi) dan produktivitas lebih rendah.',
+        $zFloat < -3 => 'Dampaknya sama dengan stunting tetapi lebih berat dan lebih sulit dipulihkan, terutama kalau sudah melewati 2 tahun pertama. Perlu intervensi gizi dan pemeriksaan lanjutan (misalnya ke Puskesmas atau dokter anak) untuk mencari penyebab.',
+        default => 'Belum ada data.',
+    };
+
+    $faktorStunting = match (true) {
+        $zFloat === null => 'Belum tersedia.',
+        $waspada => "Normal (waspada) ({$kriteriaStunting}). Risiko sedang. Faktor penyebab: MP-ASI kurang beragam atau porsi kurang; infeksi ringan berulang (diare, ISPA); pola asuh makan tidak responsif; kunjungan Posyandu tidak rutin; keterbatasan ekonomi; kesalahan pengukuran atau tanda awal gagal tumbuh.",
+        $zFloat >= -1 => "Normal ({$kriteriaStunting}). Risiko rendah. Faktor pelindung: ASI eksklusif, MP-ASI bergizi, protein hewani cukup, imunisasi lengkap, sanitasi baik, pemantauan rutin.",
+        $zFloat >= -3 && $zFloat < -2 => "Pendek/stunting ({$kriteriaStunting}). Risiko tinggi. Faktor penyebab: kurang gizi kronis (energi, protein, zat besi, zinc, kalsium, vitamin A); ibu anemia/KEK saat hamil; BBLR/prematur; tidak ASI eksklusif; infeksi kronis/kecacingan; sanitasi dan air tidak layak; kemiskinan/rawan pangan; imunisasi tidak lengkap; pengetahuan gizi orang tua rendah.",
+        $zFloat < -3 => "Sangat pendek/stunting berat ({$kriteriaStunting}). Risiko tinggi. Faktor penyebab: seluruh faktor stunting ditambah kurang gizi sangat berat sejak 1.000 HPK; penyakit penyerta/kelainan medis; gizi buruk bersamaan; intervensi terlambat/gagal; kemiskinan ekstrem; pengasuhan terbatas.",
+        default => 'Belum tersedia.',
+    };
+
+    $saran = match (true) {
+        $zFloat === null => 'Belum ada saran karena data pemeriksaan status stunting belum tersedia.',
+        $waspada => 'Tambah variasi dan porsi makanan, terutama protein hewani; beri makan dengan sabar dan responsif (3x makan utama + 2x selingan); segera berobat bila sakit dan tetap lanjutkan pemberian makan saat sakit; jangan lewatkan jadwal Posyandu berikutnya.',
+        $zFloat >= -1 => 'Bawa anak ke Posyandu tiap bulan untuk ditimbang/diukur; beri makanan bergizi seimbang dengan protein hewani setiap hari (telur, ikan, ayam, daging, hati); lengkapi imunisasi; biasakan cuci tangan pakai sabun dan air bersih; ajak anak bermain dan berinteraksi.',
+        $zFloat >= -3 && $zFloat < -2 => 'Patuhi anjuran bidan, termasuk makanan tambahan/suplemen bila diberikan; beri makanan padat gizi dengan protein hewani di setiap waktu makan; tuntaskan pengobatan bila sakit; perbaiki sanitasi (air minum matang, jamban sehat); ibu hamil dalam keluarga rutin periksa dan minum TTD.',
+        $zFloat < -3 => 'Segera bawa anak ke Puskesmas/dokter sesuai rujukan, jangan ditunda; ikuti seluruh anjuran pengobatan dan gizi dari dokter; jangan memberi suplemen/obat tanpa arahan tenaga kesehatan; tetap berikan makanan bergizi dan kontrol rutin.',
+        default => 'Lakukan pemantauan pertumbuhan secara rutin.',
     };
 
     $baris = [
@@ -120,7 +160,8 @@
         'BB / TB' => $formatAngka($berat) . ' kg / ' . $formatAngka($tinggi) . ' cm',
         'Vaksin' => $imunisasi,
         'Vitamin' => $vitamin,
-     
+        'Faktor' => $faktorStunting,
+        'Dampak' => $dampakFaktor,
         'Saran' => $saran,
     ];
 
@@ -220,6 +261,21 @@
                     <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
                         <dt class="text-sm font-medium text-slate-700">Vitamin</dt>
                         <dd class="text-sm font-medium text-[#542D3D]">{{ $vitamin }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Faktor</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $faktorStunting }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Dampak</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $dampakFaktor }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Saran</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $saran }}</dd>
                     </div>
                 </dl>
             @endif

@@ -13,7 +13,7 @@
     $aksi = $pemeriksaan->bidan_id ? 'Edit' : 'Input';
 @endphp
 
-<div class="mx-auto w-full max-w-4xl space-y-5">
+<div class="mx-auto w-full max-w-6xl space-y-5">
 
     {{-- Judul --}}
     <div>
@@ -47,19 +47,26 @@
             @csrf
             @method('PUT')
 
-            {{-- Informasi anak --}}
-            <div class="border-b border-[#F1D5E0] pb-4 text-sm text-slate-700">
-                <span class="font-semibold text-slate-600">Anak :</span>
-                <span class="ml-1 font-bold text-[#542D3D]">{{ $anak->nama_anak }}</span>
-                <span class="mx-1.5 text-slate-400">-</span>
-                <span class="font-bold text-[#542D3D]">{{ $umurBulan }} bulan</span>
-                <span class="mx-1.5 text-slate-400">-</span>
-                <span class="font-semibold text-slate-600">Ibu:</span>
-                <span class="ml-1 font-bold text-[#542D3D]">{{ $anak->ibu?->user?->name ?? '-' }}</span>
-                <span class="mx-3 text-[#E99AB7]">|</span>
-                <span class="font-semibold text-slate-600">Jenis Kegiatan :</span>
-                <span class="ml-1 font-bold uppercase text-[#542D3D]">{{ $kegiatan?->jenis_kegiatan ?? '-' }}</span>
-            </div>
+{{-- Informasi anak --}}
+<div class="rounded-2xl border border-[#F1D5E0] bg-[#FCE7F0]/40 px-5 py-4">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <span class="text-base font-bold text-[#542D3D]">
+            {{ $anak->nama_anak }}
+        </span>
+
+        <span class="text-slate-500">
+            {{ $umurBulan }} bulan
+        </span>
+
+        <span class="text-slate-500">
+            {{ strtoupper($anak->jenis_kelamin ?? '-') === 'P' ? 'Perempuan' : 'Laki-laki' }}
+        </span>
+
+        <span class="text-slate-500">
+            Ibu: {{ $anak->ibu?->user?->name ?? '-' }}
+        </span>
+    </div>
+</div>
 
             {{-- Data pengukuran dari Kader: hanya dapat dilihat --}}
             <div>

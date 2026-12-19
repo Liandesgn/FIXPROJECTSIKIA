@@ -105,8 +105,9 @@
         <div>
             <label for="nik" class="{{ $labelClass }}">NIK {!! $star !!}</label>
             <input id="nik" type="text" name="nik" value="{{ old('nik', $profil?->nik) }}"
-                   maxlength="16" inputmode="numeric" required placeholder="16 digit NIK"
-                   class="{{ $fieldClass }}">
+                   maxlength="16" minlength="16" inputmode="numeric" pattern="[0-9]{16}" required
+                   oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 16)"
+                   placeholder="16 digit NIK" class="{{ $fieldClass }}">
             @error('nik') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
         </div>
 
@@ -122,7 +123,11 @@
             <label for="tgl_lahir" class="{{ $labelClass }}">Tanggal Lahir {!! $star !!}</label>
             <input id="tgl_lahir" type="date" name="tgl_lahir"
                    value="{{ old('tgl_lahir', $profil?->tgl_lahir?->format('Y-m-d')) }}" required
-                   class="{{ $fieldClass }}">
+                   @if(isset($ibu)) readonly @endif
+                   class="{{ isset($ibu) ? str_replace('bg-white', 'cursor-not-allowed bg-slate-100 text-slate-700', $fieldClass) : $fieldClass }}">
+            @if(isset($ibu))
+                <p class="mt-1 text-xs text-slate-500">Tanggal lahir tidak dapat diubah.</p>
+            @endif
             @error('tgl_lahir') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
         </div>
 

@@ -227,9 +227,7 @@
                         <th class="whitespace-nowrap px-4 py-3">Nama Ibu</th>
                         <th class="whitespace-nowrap px-4 py-3">Alamat</th>
                         <th class="whitespace-nowrap px-4 py-3">Status Kehamilan</th>
-                        <th class="whitespace-nowrap px-4 py-3">Nama Anak</th>
                         <th class="whitespace-nowrap px-4 py-3">Usia Kehamilan</th>
-                        <th class="whitespace-nowrap px-4 py-3">HPL</th>
                         <th class="whitespace-nowrap px-4 py-3">Status Perhatian</th>
                         <th class="whitespace-nowrap px-4 py-3 text-center">Aksi</th>
                     </tr>
@@ -262,32 +260,11 @@
                                 @include('data-ibu.partials.badge', ['status' => $ibu->status_kehamilan])
                             </td>
 
-                            <td class="px-4 py-3.5">
-                                @if ($ibu->anak->isNotEmpty())
-                                    <div class="space-y-2">
-                                        <span class="inline-flex rounded-full bg-[#FCE7F0] px-2.5 py-1 text-xs font-bold text-[#542D3D]">
-                                            {{ $ibu->anak->count() }} Anak
-                                        </span>
-
-                                        @foreach ($ibu->anak as $anak)
-                                            <p class="text-sm text-[#542D3D]">
-                                                {{ $loop->iteration }}. {{ $anak->nama_anak }}
-                                            </p>
-                                        @endforeach
-                                    </div>
-                                @else
-                                    <span class="text-sm text-slate-500">Belum ada anak</span>
-                                @endif
-                            </td>
 
                             <td class="whitespace-nowrap px-4 py-3.5 text-sm text-slate-800">
                                 {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang . ' minggu' : '-' }}
                             </td>
-
-                            <td class="whitespace-nowrap px-4 py-3.5 text-sm text-slate-800">
-                                {{ $ibu->hpl?->format('d/m/Y') ?? '-' }}
-                            </td>
-
+                            
                             <td class="px-4 py-3.5">
                                 @if ($ibu->status_perhatian === 'Perlu Perhatian')
                                     <span class="inline-flex whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
@@ -391,19 +368,12 @@
                         </div>
 
                         <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <p class="text-xs text-slate-500">Usia Kehamilan</p>
-                                <p class="font-medium text-slate-800">
-                                    {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang . ' minggu' : '-' }}
-                                </p>
-                            </div>
-
-                            <div>
-                                <p class="text-xs text-slate-500">HPL</p>
-                                <p class="font-medium text-slate-800">
-                                    {{ $ibu->hpl?->format('d/m/Y') ?? '-' }}
-                                </p>
-                            </div>
+                          <div>
+                            <p class="text-xs text-slate-500">Usia Kehamilan</p>
+                            <p class="font-medium text-slate-800">
+                                {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang . ' minggu' : '-' }}
+                            </p>
+                        </div>
                         </div>
 
                         <div>

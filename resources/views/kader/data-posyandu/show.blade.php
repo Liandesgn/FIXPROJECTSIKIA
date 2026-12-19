@@ -183,7 +183,7 @@
                             </td>
 
                             <td class="whitespace-nowrap px-3 py-3.5 text-sm text-slate-800 sm:px-4">
-                                @if ($usiaBulan !== null)
+                                @if ($dBulan !== null)
                                     @if (intdiv($usiaBulan, 12) > 0)
                                         {{ intdiv($usiaBulan, 12) }} th
                                     @endif

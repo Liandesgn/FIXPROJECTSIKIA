@@ -15,7 +15,15 @@ class PesanKonsultasi extends Model
         'pengirim',
         'isi',
         'jenis',
+        'dibaca_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'dibaca_at' => 'datetime',
+        ];
+    }
 
     public function konsultasi(): BelongsTo
     {

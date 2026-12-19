@@ -42,7 +42,7 @@ class DataAnakController extends Controller
 
             // Ambil semua pemeriksaan, termasuk tanpa kegiatan Posyandu.
             $riwayatSemuaAnak = PemeriksaanPosyandu::query()
-                ->with('kegiatan')
+                ->with('kegiatan.rw.kelurahanDesa')
                 ->whereIn('anak_id', $anaks->modelKeys())
                 ->orderBy('tgl_pemeriksaan')
                 ->orderBy('id')
@@ -279,9 +279,9 @@ public function store(AnakRequest $request): RedirectResponse
         ]);
 
         // Ambil semua pemeriksaan, termasuk kegiatan_posyandu_id NULL.
-       $riwayatPemeriksaan = PemeriksaanPosyandu::query()
+        $riwayatPemeriksaan = PemeriksaanPosyandu::query()
         ->with([
-            'kegiatan.rw',
+            'kegiatan.rw.kelurahanDesa',
             'imunisasiAnak.jadwalImunisasi',
             'pemberianVitaminAnak.jadwalVitamin',
         ])
@@ -382,7 +382,7 @@ public function detailStatus(Request $request, Anak $anak): View
     ]);
 }
 
-   public function update(AnakRequest $request, Anak $anak): RedirectResponse
+    public function update(AnakRequest $request, Anak $anak): RedirectResponse
 {
     $data = $request->validated();
 
@@ -399,6 +399,8 @@ public function detailStatus(Request $request, Anak $anak): View
         403,
         'Akses ditolak.'
     );
+
+    $data['tgl_lahir'] = $anak->tgl_lahir?->format('Y-m-d');
 
     $riwayatVaksin = collect($data['riwayat_vaksin'] ?? [])
         ->filter(fn ($item) => !empty($item['id_jadwal_imunisasi']))

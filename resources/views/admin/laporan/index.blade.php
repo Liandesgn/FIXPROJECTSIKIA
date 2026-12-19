@@ -228,7 +228,7 @@
     $pesanKosong = match ($tabAktif) {
         'rekap-kesehatan'   => 'Data rekap belum tersedia pada periode ini.',
         'kegiatan-posyandu' => 'Belum ada kegiatan Posyandu pada periode ini.',
-        'data-risiko'       => 'Tidak ada pasien berisiko pada periode ini.',
+        'data-risiko'       => 'Tidak ada ibu dan anak berisiko pada periode ini.',
         'rekap-pemeriksaan' => 'Belum ada pemeriksaan atau kegiatan pada periode ini.',
     };
 

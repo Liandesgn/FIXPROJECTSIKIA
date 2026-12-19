@@ -39,7 +39,7 @@ class LaporanPdfController extends Controller
         )->translatedFormat('F Y');
 
         $data['ibuRisiko'] = $data['dataRisiko']
-            ->where('jenis', 'Ibu')
+            ->where('jenis', 'Ibu Hamil')
             ->values();
 
         $data['anakRisiko'] = $data['dataRisiko']
