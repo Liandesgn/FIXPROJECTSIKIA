@@ -1310,7 +1310,7 @@
                                 <td class="whitespace-nowrap px-5 py-4 text-center">
                                     @if ($r['status'] === 'normal')
                                         <span class="inline-flex rounded-full bg-green-100 px-3 py-1.5 text-xs font-bold text-green-700">
-                                            Normal
+                                            Rendah
                                         </span>
                                     @elseif ($r['status'] === 'perlu_perhatian')
                                         <span class="inline-flex rounded-full bg-red-100 px-3 py-1.5 text-xs font-bold text-red-700">

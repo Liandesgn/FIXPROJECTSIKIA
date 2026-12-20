@@ -92,6 +92,22 @@ $hplTeks = $formatTanggal($ibu->hpl);
         'dampak' => 'Plasenta dapat mengalami penurunan fungsi, air ketuban berkurang, bayi besar, gawat janin, peningkatan risiko lahir mati, serta persalinan sulit atau operasi.',
         'saran' => 'Rujuk ke fasilitas dengan dokter kandungan untuk evaluasi dan pertimbangan persalinan. Periksa gerak dan denyut jantung janin. Pastikan HPL, idealnya dibandingkan dengan USG awal.',
     ],
+
+
+    'L1' => [
+        'alasan' => 'Lingkar lengan atas (LILA) kurang dari 23,5 cm.',
+        'penyebab' => 'Dapat menunjukkan kekurangan energi kronis pada ibu hamil. Kondisi ini dapat berkaitan dengan asupan energi dan protein yang kurang, pola makan tidak seimbang, atau kebutuhan gizi yang meningkat selama kehamilan.',
+        'dampak' => 'Ibu berisiko mengalami kekurangan gizi dan anemia. Janin berisiko mengalami pertumbuhan terhambat dan berat badan lahir rendah.',
+        'saran' => 'Konsultasikan kondisi gizi kepada bidan atau tenaga kesehatan. Perbaiki pola makan dengan gizi seimbang, konsumsi makanan sumber energi dan protein, serta lakukan pemantauan berat badan dan LILA secara berkala.',
+    ],
+
+    'H1' => [
+        'alasan' => 'Kadar hemoglobin (Hb) kurang dari 11 g/dL.',
+        'penyebab' => 'Dapat berkaitan dengan kekurangan zat besi, asupan gizi yang kurang, kekurangan folat atau vitamin B12, maupun kondisi kesehatan tertentu.',
+        'dampak' => 'Ibu dapat mengalami anemia, mudah lelah, dan lemas. Jika tidak ditangani, anemia dapat meningkatkan risiko komplikasi kehamilan dan berat badan lahir rendah.',
+        'saran' => 'Konsultasikan hasil Hb kepada tenaga kesehatan. Ikuti anjuran konsumsi tablet tambah darah, perbaiki asupan makanan kaya zat besi, dan lakukan pemeriksaan Hb ulang sesuai jadwal.',
+    ],
+
     'S1' => [
         'alasan' => 'Tekanan darah ≥ 140/90 mmHg pada usia kehamilan ≥ 20 minggu dengan protein urin negatif.',
         'penyebab' => 'Hipertensi gestasional yang dapat dipengaruhi kehamilan pertama, kehamilan kembar, obesitas, dan riwayat keluarga.',
@@ -164,7 +180,7 @@ if ($kodeFaktorDitemukan->isEmpty()) {
 }
 
 $jumlahFaktor = $kodeFaktorDitemukan
-    ->filter(fn ($kode) => str_starts_with($kode, 'T') || str_starts_with($kode, 'S'))
+    ->reject(fn ($kode) => $kode === 'N1')
     ->count();
 @endphp
 

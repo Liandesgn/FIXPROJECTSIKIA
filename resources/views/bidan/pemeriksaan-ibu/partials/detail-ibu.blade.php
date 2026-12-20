@@ -483,7 +483,7 @@
                 <td class="whitespace-nowrap px-5 py-3 text-center">
                     @if ($statusKesehatan === 'NORMAL')
                         <span class="inline-flex rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
-                            Normal
+                            Rendah
                         </span>
                     @elseif ($statusKesehatan === 'PERLU_PERHATIAN')
                         <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
@@ -706,7 +706,7 @@
                         <th class="px-3 py-3">BB</th>
                         <th class="px-3 py-3">TB</th>
                         <th class="px-3 py-3">LILA</th>
-                        <th class="px-3 py-3">Status</th>
+                        <th class="px-3 py-3">Status Perhatian</th>
                         <th class="px-3 py-3"></th>
                     </tr>
                 </thead>
