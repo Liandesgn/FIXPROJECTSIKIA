@@ -8,6 +8,8 @@
     $headClass = 'mb-3 border-b border-[#F1D5E0] pb-2 text-sm font-bold uppercase tracking-wide text-[#C9517E]';
     $star = '<span class="text-[#C9517E]">*</span>';
 
+    $hplAwal = old('hpl', $ibu?->hpl?->format('Y-m-d'));
+
     $selectedStatus = old('status_kehamilan', $profil?->status_kehamilan?->value);
     $isHamilNow = $selectedStatus === \App\Enums\StatusKehamilanEnum::Hamil->value;
 
@@ -153,9 +155,12 @@
         </div>
 
         <div data-hamil-fields class="{{ $isHamilNow ? '' : 'hidden' }}">
-            <label for="hpl" class="{{ $labelClass }}">HPL {!! $star !!}</label>
-            <input id="hpl" type="text" name="hpl" value="{{ old('hpl', $ibu?->hpl?->format('Y-m-d')) }}"
+            <label for="hpl_display" class="{{ $labelClass }}">HPL {!! $star !!}</label>
+            {{-- Tampilan: dd-mm-yyyy. Yang dikirim ke server: yyyy-mm-dd (input tersembunyi). --}}
+            <input id="hpl_display" type="text"
+                   value="{{ $hplAwal ? \Carbon\Carbon::parse($hplAwal)->format('d-m-Y') : '' }}"
                    placeholder="HPL dihitung otomatis" readonly class="{{ $lockedClass }}">
+            <input type="hidden" id="hpl" name="hpl" value="{{ $hplAwal }}">
             <p class="mt-1 text-xs text-slate-500">HPL otomatis dihitung berdasarkan usia kehamilan.</p>
             @error('hpl') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
         </div>
@@ -218,6 +223,7 @@
                 const statusKehamilan = document.getElementById('status_kehamilan');
                 const usiaKehamilan = document.getElementById('usia_kehamilan');
                 const hpl = document.getElementById('hpl');
+                const hplTampil = document.getElementById('hpl_display');
                 const TARGET_KEHAMILAN = 40;
 
                 function hitungHPL() {
@@ -227,6 +233,7 @@
 
                    if (!Number.isInteger(usia) || usia < 1 || usia > 43) {
                         hpl.value = '';
+                        if (hplTampil) hplTampil.value = '';
                         return;
                     }
 
@@ -239,7 +246,11 @@
                     const bulan = String(tanggal.getMonth() + 1).padStart(2, '0');
                     const hari = String(tanggal.getDate()).padStart(2, '0');
 
-                    hpl.value = `${hari}-${bulan}-${tahun}`;
+                    // Format untuk database
+                    hpl.value = `${tahun}-${bulan}-${hari}`;
+
+                    // Format untuk tampilan
+                    if (hplTampil) hplTampil.value = `${hari}-${bulan}-${tahun}`;
                 }
 
                 function toggleHamilFields() {
@@ -250,7 +261,10 @@
                     });
 
                     if (usiaKehamilan) usiaKehamilan.required = isHamil;
-                    if (!isHamil && hpl) hpl.value = '';
+                    if (!isHamil && hpl) {
+                        hpl.value = '';
+                        if (hplTampil) hplTampil.value = '';
+                    }
                     if (isHamil) hitungHPL();
                 }
 

@@ -1,17 +1,12 @@
 @extends('layouts.app')
 
-@section('title', ($base ?? 'admin') === 'bidan' ? 'Laporan Wilayah' : 'Laporan & Rekapitulasi')
+@section('title', 'Laporan & Rekapitulasi')
 
 @section('content')
 @php
-    $base = $base ?? 'admin';
-    $isBidan = $base === 'bidan';
+    $judul = 'Laporan & Rekapitulasi';
 
-    $judul = $isBidan ? 'Laporan Wilayah' : 'Laporan & Rekapitulasi';
-
-    $subjudul = $isBidan
-        ? ($namaPosyandu ?? 'Semua Posyandu')
-        : ($namaWilayah ?? 'Puskesmas');
+    $subjudul = $namaWilayah ?? 'Puskesmas';
 
     // Kunci tab dipakai untuk route dan PDF.
     $tabs = [
@@ -44,7 +39,7 @@
         'labels' => [], 'pemeriksaan_ibu' => [], 'pemeriksaan_anak' => [], 'kegiatan_posyandu' => [],
     ];
 
-        $grafikRekapIbu = $grafikRekapIbu ?? [
+    $grafikRekapIbu = $grafikRekapIbu ?? [
         'labels' => [], 'risiko_rendah' => [], 'risiko_sedang' => [], 'risiko_tinggi' => [],
     ];
 
@@ -135,8 +130,6 @@
     $periodeOptions = $periodeOptions ?? collect();
     $wilayah = $wilayah ?? collect();
     $wilayahTerpilih = $wilayahTerpilih ?? request('wilayah_id');
-    $rwTerpilih = $rwTerpilih ?? request('rw_id');
-    $daftarRw = $daftarRw ?? collect();
 
     $periodeLabel = $periode
         ? \Carbon\Carbon::createFromFormat('Y-m', $periode)->translatedFormat('F Y')
@@ -144,7 +137,6 @@
 
     $wilayahLabel = ($namaWilayah ?? null)
         ?? auth()->user()->admin?->wilayahKerja?->nama_wilayah
-        ?? auth()->user()->bidan?->wilayahKerja?->nama_wilayah
         ?? 'Wilayah belum ditetapkan';
 
     // Data.
@@ -192,7 +184,12 @@
     $dataRisikoIbu    = $jadikanPaginator($dataRisikoIbu);
     $dataRisikoAnak   = $jadikanPaginator($dataRisikoAnak);
 
-    $adaRutePdf = \Illuminate\Support\Facades\Route::has($base . '.laporan.pdf');
+    // Tambahkan parameter pencarian/tab ke tautan halaman
+    foreach ([$kegiatanIbu, $kegiatanPosyandu, $dataRisikoIbu, $dataRisikoAnak] as $paginator) {
+        $paginator->appends(request()->query());
+    }
+
+    $adaRutePdf = \Illuminate\Support\Facades\Route::has('admin.laporan.pdf');
 
     $hitung = fn ($x) => $x instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator
         ? $x->total()
@@ -234,25 +231,20 @@
 
     // Judul card per tab.
     $judulCard = match ($tabAktif) {
-        'rekap-kesehatan'   => $isBidan ? 'Rekap per Posyandu (RW)' : 'Rekap per kelurahan/desa',
+        'rekap-kesehatan'   => 'Rekap per kelurahan/desa',
         'kegiatan-posyandu' => 'Laporan Kegiatan Posyandu',
         'data-risiko'       => 'Data Risiko Ibu dan Anak',
         'rekap-pemeriksaan' => 'Rekap Kegiatan per Bulan',
     };
 
-    // Parameter dan label PDF (berbeda untuk Bidan dan Admin).
+    // Parameter dan label PDF.
     $paramPdf = array_merge(request()->query(), [
         'tab' => $tabAktif,
         'periode' => $periode,
     ]);
 
-    if ($isBidan) {
-        $paramPdf['rw_id'] = $rwTerpilih;
-        $labelWilayahPdf = $namaPosyandu ?? 'Semua Posyandu';
-    } else {
-        $paramPdf['wilayah_id'] = $wilayahTerpilih;
-        $labelWilayahPdf = $wilayahLabel;
-    }
+    $paramPdf['wilayah_id'] = $wilayahTerpilih;
+    $labelWilayahPdf = $wilayahLabel;
 
     // Kelas CSS.
     $fieldClass = 'w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
@@ -286,7 +278,7 @@
         <nav class="flex w-max gap-1 sm:w-auto sm:flex-wrap" aria-label="Jenis laporan">
             @foreach ($tabs as $key => $label)
                 <a
-                    href="{{ route($base . '.laporan.index', array_merge(request()->query(), [
+                    href="{{ route('admin.laporan.index', array_merge(request()->query(), [
                         'tab' => $key,
                         'page' => null,
                         'page_ibu' => null,
@@ -307,7 +299,7 @@
     </div>
 
     {{-- Filter laporan --}}
-    <form method="GET" action="{{ route($base . '.laporan.index') }}">
+    <form method="GET" action="{{ route('admin.laporan.index') }}">
         <input type="hidden" name="tab" value="{{ $tabAktif }}">
 
         <div class="grid gap-3 sm:grid-cols-2 lg:flex lg:items-center">
@@ -324,33 +316,18 @@
             </div>
 
             <div class="w-full lg:w-64">
-                @if ($isBidan)
-                    <label for="rw_id" class="sr-only">Posyandu</label>
-                    <select id="rw_id" name="rw_id" class="{{ $fieldClass }}">
-                        <option value="">Semua Posyandu</option>
-                        @foreach ($daftarRw as $rw)
-                            <option
-                                value="{{ $rw->id }}"
-                                @selected((string) $rwTerpilih === (string) $rw->id)
-                            >
-                                Posyandu RW {{ $rw->nomor_rw }}
-                            </option>
-                        @endforeach
-                    </select>
-                @else
-                    <label for="wilayah_id" class="sr-only">Wilayah</label>
-                    <select id="wilayah_id" name="wilayah_id" class="{{ $fieldClass }}">
-                        <option value="">Semua Wilayah</option>
-                        @foreach ($wilayah as $itemWilayah)
-                            <option
-                                value="{{ $itemWilayah->id }}"
-                                @selected((string) $wilayahTerpilih === (string) $itemWilayah->id)
-                            >
-                                {{ $itemWilayah->nama_wilayah }}
-                            </option>
-                        @endforeach
-                    </select>
-                @endif
+                <label for="wilayah_id" class="sr-only">Wilayah</label>
+                <select id="wilayah_id" name="wilayah_id" class="{{ $fieldClass }}">
+                    <option value="">Semua Wilayah</option>
+                    @foreach ($wilayah as $itemWilayah)
+                        <option
+                            value="{{ $itemWilayah->id }}"
+                            @selected((string) $wilayahTerpilih === (string) $itemWilayah->id)
+                        >
+                            {{ $itemWilayah->nama_wilayah }}
+                        </option>
+                    @endforeach
+                </select>
             </div>
 
             <button type="submit" class="{{ $btnTampilkan }} lg:w-auto">
@@ -361,7 +338,7 @@
                 <button
                     type="button"
                     id="btnUnduhPdf"
-                    data-url="{{ route($base . '.laporan.pdf', $paramPdf) }}"
+                    data-url="{{ route('admin.laporan.pdf', $paramPdf) }}"
                     data-jenis="{{ $tabs[$tabAktif] }}"
                     data-periode="{{ $periodeLabel }}"
                     data-wilayah="{{ $labelWilayahPdf }}"
@@ -405,7 +382,7 @@
 
     @else
 
-              {{-- Kartu ringkasan: hanya tab Rekap Kesehatan, dipisah Ibu Hamil dan Anak --}}
+        {{-- Kartu ringkasan: hanya tab Rekap Kesehatan, dipisah Ibu Hamil dan Anak --}}
         @if ($tabAktif === 'rekap-kesehatan')
 
             <div>
@@ -445,14 +422,13 @@
 
         @endif
 
-
         <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
             <h2 class="px-4 pb-1 pt-4 text-sm font-bold text-[#542D3D]">
                 {{ $judulCard }}
             </h2>
 
-                       {{-- Grafik --}}
+            {{-- Grafik --}}
             @if ($tabAktif === 'rekap-kesehatan')
 
                 @foreach ($grupRekap as $grup)
@@ -571,7 +547,9 @@
                     </table>
                 </div>
 
-                @include('admin.laporan._pagination', ['pg' => $kegiatanIbu])
+                <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+                <x-pagination :paginator="$kegiatanIbu" satuan="data" />
+            </div>
 
                 <h3 class="px-4 pb-2 pt-6 text-sm font-bold text-[#542D3D]">Jadwal Kegiatan Posyandu (Anak)</h3>
 
@@ -610,7 +588,9 @@
                     </table>
                 </div>
 
-                @include('admin.laporan._pagination', ['pg' => $kegiatanPosyandu])
+                <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+                <x-pagination :paginator="$kegiatanPosyandu" satuan="data" />
+            </div>
 
             {{-- 3. DATA RISIKO --}}
             @elseif ($tabAktif === 'data-risiko')
@@ -654,7 +634,9 @@
                     </table>
                 </div>
 
-                @include('admin.laporan._pagination', ['pg' => $dataRisikoIbu])
+                <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+                <x-pagination :paginator="$dataRisikoIbu" satuan="data" />
+            </div>
 
                 <h3 class="px-4 pb-2 pt-6 text-sm font-bold text-[#542D3D]">Data Risiko Anak (Posyandu)</h3>
 
@@ -707,7 +689,9 @@
                     </table>
                 </div>
 
-                @include('admin.laporan._pagination', ['pg' => $dataRisikoAnak])
+                <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+                <x-pagination :paginator="$dataRisikoAnak" satuan="data" />
+            </div>
 
             {{-- 4. REKAP KEGIATAN --}}
             @else

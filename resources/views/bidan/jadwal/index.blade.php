@@ -128,8 +128,6 @@ $jadwalPosyandu = collect($jadwalPosyandu ?? [])
                             <span class="break-words max-md:text-right">{{ $nilai }}</span>
                         </td>
                     @endforeach
-                 
-                    </td>
                 </tr>
             @endforeach
                 </tbody>

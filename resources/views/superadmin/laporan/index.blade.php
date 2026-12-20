@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Laporan Super Admin')
@@ -39,7 +38,6 @@
         'anak_stunting' => null,
     ];
 
-
     // Membagi data menjadi 10 baris per halaman.
     $paginasi = function ($data, int $perHalaman = 10) {
         if ($data instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator) {
@@ -62,68 +60,6 @@
         return $pg->appends(request()->except('page'));
     };
 
-    // Membuat tombol pagination.
-    $paginasiHtml = function ($pg) {
-        $awal = max($pg->currentPage() - 1, 1);
-        $akhir = min($pg->currentPage() + 1, $pg->lastPage());
-
-        $btn = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-[#F1D5E0] bg-white px-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0]';
-        $btnOff = 'inline-flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-lg border border-[#F1D5E0] bg-white text-lg text-slate-300';
-        $titik = '<span class="px-1 text-slate-400">…</span>';
-
-        $tautan = fn ($url, $label, $kelas, $aria = null) =>
-            '<a href="'.e($url).'"'
-            .($aria ? ' aria-label="'.e($aria).'"' : '')
-            .' class="'.$kelas.'">'.$label.'</a>';
-
-        $tombol = '';
-
-        if ($pg->hasPages()) {
-            $tombol .= '<div class="inline-flex items-center gap-1">';
-
-            $tombol .= $pg->onFirstPage()
-                ? '<span class="'.$btnOff.'" aria-disabled="true">‹</span>'
-                : $tautan($pg->previousPageUrl(), '‹', $btn.' text-lg text-[#C9517E]', 'Halaman sebelumnya');
-
-            if ($awal > 1) {
-                $tombol .= $tautan($pg->url(1), '1', $btn);
-
-                if ($awal > 2) {
-                    $tombol .= $titik;
-                }
-            }
-
-            for ($i = $awal; $i <= $akhir; $i++) {
-                $tombol .= $i === $pg->currentPage()
-                    ? '<span aria-current="page" class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-[#C9517E] px-2 text-sm font-bold text-white shadow-sm">'.$i.'</span>'
-                    : $tautan($pg->url($i), $i, $btn);
-            }
-
-            if ($akhir < $pg->lastPage()) {
-                if ($akhir < $pg->lastPage() - 1) {
-                    $tombol .= $titik;
-                }
-
-                $tombol .= $tautan($pg->url($pg->lastPage()), $pg->lastPage(), $btn);
-            }
-
-            $tombol .= $pg->hasMorePages()
-                ? $tautan($pg->nextPageUrl(), '›', $btn.' text-lg text-[#C9517E]', 'Halaman berikutnya')
-                : '<span class="'.$btnOff.'" aria-disabled="true">›</span>';
-
-            $tombol .= '</div>';
-        }
-
-        return new \Illuminate\Support\HtmlString(
-            '<div class="border-t border-[#F1D5E0] bg-white px-4 py-3">'
-            .'<nav class="flex flex-col items-center justify-between gap-3 sm:flex-row" aria-label="Navigasi halaman">'
-            .'<p class="text-xs font-medium text-slate-600">Menampilkan '
-            .($pg->firstItem() ?? 0).'–'.($pg->lastItem() ?? 0)
-            .' dari '.$pg->total().' data</p>'
-            .$tombol
-            .'</nav></div>'
-        );
-    };
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -337,7 +273,9 @@
                     </tbody>
                 </table>
             </div>
-            {{ $paginasiHtml($pgRekap) }}
+            <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+                <x-pagination :paginator="$pgRekap" satuan="data" />
+            </div>
         </div>
 
     {{-- LAPORAN KEGIATAN --}}
@@ -446,9 +384,10 @@
         </table>
     </div>
 
-    {{ $paginasiHtml($pgIbuHamil) }}
+    <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+                <x-pagination :paginator="$pgIbuHamil" satuan="data" />
+            </div>
 </div>
-
 
 {{-- TABEL PEMERIKSAAN ANAK --}}
 @php
@@ -511,7 +450,9 @@
         </table>
     </div>
 
-    {{ $paginasiHtml($pgKegiatan) }}
+    <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+                <x-pagination :paginator="$pgKegiatan" satuan="data" />
+            </div>
 </div>
 
   
@@ -636,7 +577,6 @@
         </p>
 
     </div>
-
 
     {{-- REKAP KEGIATAN --}}
     @elseif ($tabAktif === 'rekap-kegiatan')

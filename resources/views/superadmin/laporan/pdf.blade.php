@@ -216,7 +216,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="center">
+                    <td colspan="6" class="center">
                         Belum ada kegiatan pemeriksaan Ibu Hamil.
                     </td>
                 </tr>
@@ -256,7 +256,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="center">
+                    <td colspan="6" class="center">
                         Belum ada kegiatan Posyandu.
                     </td>
                 </tr>

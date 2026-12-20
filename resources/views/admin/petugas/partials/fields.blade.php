@@ -15,15 +15,6 @@
 
     $listWilayah = collect($wilayahs ?? []);
 
-    // Tambahkan kata "Puskesmas" hanya jika namanya belum memuatnya
-    $labelPuskesmas = function ($nama) {
-        $nama = trim((string) $nama);
-
-        return \Illuminate\Support\Str::startsWith(\Illuminate\Support\Str::lower($nama), 'puskesmas')
-            ? $nama
-            : 'Puskesmas ' . $nama;
-    };
-
     // Tambahkan kata "Desa" / "Kelurahan" hanya jika namanya belum memuatnya
     $labelKelurahan = function ($kd) {
         $nama  = trim((string) $kd->nama_kelurahan_desa);
@@ -36,20 +27,7 @@
         return $jenis . ' ' . $nama;
     };
 
-    // Tingkat 1: daftar Puskesmas
-    $daftarPuskesmas = $listWilayah
-        ->map(fn ($w) => $w->puskesmas)
-        ->filter()
-        ->unique('id')
-        ->sortBy('nama_puskesmas')
-        ->values();
-
-    $itemsPuskesmas = $daftarPuskesmas
-        ->map(fn ($p) => ['value' => $p->id, 'label' => $labelPuskesmas($p->nama_puskesmas), 'parent' => ''])
-        ->values()
-        ->all();
-
-    // Tingkat 2: Kelurahan/Desa per Puskesmas (nilai yang dikirim = wilayah_kerja_id)
+    // Daftar Kelurahan/Desa wilayah kerja (Puskesmas otomatis mengikuti Admin). Nilai yang dikirim = wilayah_kerja_id
     $itemsKelurahan = $listWilayah
         ->filter(fn ($w) => $w->puskesmas)
         ->map(function ($w) use ($labelKelurahan) {
@@ -64,10 +42,6 @@
         ->sortBy('label')
         ->values()
         ->all();
-
-    // Puskesmas milik wilayah yang sedang dipilih (untuk Edit atau validasi gagal)
-    $wilayahDipilih    = $listWilayah->first(fn ($w) => (string) $w->id === (string) $wilayahTerpilih);
-    $puskesmasTerpilih = $wilayahDipilih?->puskesmas?->id ?? '';
 @endphp
 
 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -184,7 +158,7 @@
         @enderror
     </div>
 
-    {{-- Wilayah Kerja: Puskesmas lalu Kelurahan/Desa (satu kolom) --}}
+    {{-- Wilayah Kerja: pilih Kelurahan/Desa (Puskesmas otomatis dari Admin) --}}
     <div class="sm:col-span-2">
        @include('partials.dropdown-bertingkat', [
     'ddId' => 'wilayah_kerja',

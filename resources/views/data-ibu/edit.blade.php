@@ -183,7 +183,7 @@
                         type="number"
                         name="usia_kehamilan"
                         min="1"
-                        max="42"
+                        max="43"
                         value="{{ old('usia_kehamilan', $ibu->usia_kehamilan) }}"
                         placeholder="Minggu"
                         class="{{ $fieldClass }}"
@@ -200,7 +200,7 @@
                     <input
                         id="hpl_display"
                         type="text"
-                        value="{{ old('hpl', $ibu->hpl?->format('Y-m-d')) }}"
+                        value="{{ old('hpl', $ibu->hpl?->format('Y-m-d')) ? \Carbon\Carbon::parse(old('hpl', $ibu->hpl?->format('Y-m-d')))->format('d-m-Y') : '' }}"
                         placeholder="Dihitung otomatis"
                         readonly
                         class="{{ str_replace('bg-white', 'cursor-not-allowed bg-slate-100 text-slate-700', $fieldClass) }}"
@@ -281,7 +281,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function hitungHPL() {
         const minggu = Number(usia.value);
 
-        if (!Number.isInteger(minggu) || minggu < 1 || minggu > 42) {
+        if (!Number.isInteger(minggu) || minggu < 1 || minggu > 43) {
             hpl.value = '';
             hplDisplay.value = '';
             return;

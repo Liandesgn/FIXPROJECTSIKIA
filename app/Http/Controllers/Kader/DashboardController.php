@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Kader;
 
 use App\Http\Controllers\Controller;
+use App\Models\PemeriksaanIbu;
+use App\Enums\StatusKehamilanEnum;
+use Illuminate\Support\Facades\DB;
 use App\Models\KegiatanPosyandu;
 use App\Models\PemeriksaanPosyandu;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -18,12 +20,10 @@ class DashboardController extends Controller
             'wilayahKerja',
         ]);
 
-        // Wilayah kerja Kader.
-        $wilayah = $user->kader?->wilayahKerja
-            ?? $user->wilayahKerja;
+        $wilayah = $user->kader?->wilayahKerja ?? $user->wilayahKerja;
 
-        // Cakupan Kader berdasarkan kelurahan/desa.
-        $kelurahanDesaId = $wilayah?->kelurahan_desa_id;
+        // Cakupan Kader = satu kelurahan/desa (semua RW di dalamnya).
+        $desaId = $wilayah?->kelurahan_desa_id;
 
         $stats = [
             'posyandu' => 0,
@@ -31,199 +31,223 @@ class DashboardController extends Controller
         ];
 
         $jadwalTerdekat = collect();
-        $notifikasiTerbaru = collect();
-        
+        $grafikRisikoIbuPerRw = [];
+        $grafikRisikoAnakPerRw = [];
+        $grafikStuntingPerRw = [];
 
-        // Data awal grafik.
-        $grafikRisikoIbu = [
-            ['label' => 'Rendah', 'jumlah' => 0, 'persentase' => 0],
-            ['label' => 'Sedang', 'jumlah' => 0, 'persentase' => 0],
-            ['label' => 'Tinggi', 'jumlah' => 0, 'persentase' => 0],
-        ];
+        if ($desaId) {
+            $diDesa = fn ($q) => $q->where('kelurahan_desa_id', $desaId);
 
-        $grafikStunting = [
-            ['label' => 'Normal', 'jumlah' => 0, 'persentase' => 0],
-            ['label' => 'Normal (waspada)', 'jumlah' => 0, 'persentase' => 0],
-            ['label' => 'Pendek (stunting)', 'jumlah' => 0, 'persentase' => 0],
-            ['label' => 'Sangat pendek (stunting berat)', 'jumlah' => 0, 'persentase' => 0],
-        ];
+            $awalBulan = now()->startOfMonth()->toDateString();
+            $akhirBulan = now()->endOfMonth()->toDateString();
 
-        if ($kelurahanDesaId) {
-
-            // Jumlah seluruh kegiatan Posyandu di wilayah Kader.
+            // Kartu berlabel "bulan ini", jadi dihitung bulan ini
+            // (sebelumnya menghitung semua kegiatan sepanjang waktu).
             $stats['posyandu'] = KegiatanPosyandu::query()
-                ->whereHas('rw', function ($query) use ($kelurahanDesaId) {
-                    $query->where(
-                        'kelurahan_desa_id',
-                        $kelurahanDesaId
-                    );
-                })
+                ->whereHas('rw', $diDesa)
+                ->whereBetween('tanggal', [$awalBulan, $akhirBulan])
                 ->count();
 
-            // Jumlah anak unik yang diukur pada bulan berjalan.
+            // Jumlah anak unik yang diukur bulan ini.
             $stats['pengukuran'] = PemeriksaanPosyandu::query()
-                ->whereBetween('tgl_pemeriksaan', [
-                    now()->startOfMonth()->toDateString(),
-                    now()->endOfMonth()->toDateString(),
-                ])
-                ->whereHas('kegiatan.rw', function ($query) use ($kelurahanDesaId) {
-                    $query->where(
-                        'kelurahan_desa_id',
-                        $kelurahanDesaId
-                    );
-                })
+                ->whereBetween('tgl_pemeriksaan', [$awalBulan, $akhirBulan])
+                ->whereHas('kegiatan.rw', $diDesa)
                 ->distinct()
                 ->count('anak_id');
 
-                // Jadwal Posyandu mendatang di wilayah Kader.
-                $jadwalTerdekat = KegiatanPosyandu::query()
-                    ->with('rw')
-                    ->whereHas('rw', function ($query) use ($kelurahanDesaId) {
-                        $query->where('kelurahan_desa_id', $kelurahanDesaId);
-                    })
-                    ->whereDate('tanggal', '>=', today())
-                    ->orderBy('tanggal')
-                    ->orderBy('waktu')
-                    ->limit(5)
-                    ->get();
-            /*
-             * GRAFIK RISIKO KEHAMILAN
-             * Mengambil pemeriksaan terbaru setiap ibu.
-             */
-            $pemeriksaanIbuTerbaru = DB::table('pemeriksaan_ibu as pi')
-                ->join('ibu as i', 'i.id', '=', 'pi.ibu_id')
-                ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
-                ->where('wk.kelurahan_desa_id', $kelurahanDesaId)
-                ->whereRaw("
-                    pi.id = (
-                        SELECT pi2.id
-                        FROM pemeriksaan_ibu pi2
-                        WHERE pi2.ibu_id = pi.ibu_id
-                        ORDER BY pi2.tgl_pemeriksaan DESC, pi2.id DESC
-                        LIMIT 1
-                    )
-                ")
-                ->select('pi.tingkat_risiko')
-                ->get();
-
-            foreach ($pemeriksaanIbuTerbaru as $pemeriksaan) {
-                foreach ($grafikRisikoIbu as $index => $item) {
-                    if ($item['label'] === ucfirst(strtolower($pemeriksaan->tingkat_risiko ?? ''))) {
-                        $grafikRisikoIbu[$index]['jumlah']++;
-                        break;
-                    }
-                }
-            }
-
-            $totalRisikoIbu = array_sum(array_column($grafikRisikoIbu, 'jumlah'));
-
-            foreach ($grafikRisikoIbu as $index => $item) {
-                $grafikRisikoIbu[$index]['persentase'] = $totalRisikoIbu > 0
-                    ? round(($item['jumlah'] / $totalRisikoIbu) * 100, 1)
-                    : 0;
-            }
-
-            /*
-             * GRAFIK STATUS STUNTING ANAK
-             * Mengambil pemeriksaan terbaru setiap anak.
-             */
-            $pemeriksaanAnakTerbaru = DB::table('pemeriksaan_posyandu as pp')
-                ->join('anak as a', 'a.id', '=', 'pp.anak_id')
-                ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
-                ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
-                ->where('wk.kelurahan_desa_id', $kelurahanDesaId)
-                ->whereRaw("
-                    pp.id = (
-                        SELECT pp2.id
-                        FROM pemeriksaan_posyandu pp2
-                        WHERE pp2.anak_id = pp.anak_id
-                        ORDER BY pp2.tgl_pemeriksaan DESC, pp2.id DESC
-                        LIMIT 1
-                    )
-                ")
-                ->select([
-                    'pp.status_stunting',
-                    'pp.tingkat_risiko',
-                    'pp.z_score_tbu',
-                ])
-                ->get();
-
-            foreach ($pemeriksaanAnakTerbaru as $pemeriksaan) {
-                $status = strtolower($pemeriksaan->status_stunting ?? '');
-                $risiko = strtolower($pemeriksaan->tingkat_risiko ?? '');
-                $zScore = $pemeriksaan->z_score_tbu;
-
-                $indexGrafik = null;
-
-                if (
-                    $status === 'normal'
-                    && $risiko === 'rendah'
-                    && $zScore !== null
-                    && $zScore >= -1
-                ) {
-                    $indexGrafik = 0;
-                } elseif (
-                    $status === 'normal'
-                    && $risiko === 'sedang'
-                ) {
-                    $indexGrafik = 1;
-                } elseif (
-                    $status === 'pendek'
-                    && $risiko === 'tinggi'
-                ) {
-                    $indexGrafik = 2;
-                } elseif (
-                    $status === 'sangat_pendek'
-                    && $risiko === 'tinggi'
-                ) {
-                    $indexGrafik = 3;
-                }
-
-                if ($indexGrafik !== null) {
-                    $grafikStunting[$indexGrafik]['jumlah']++;
-                }
-            }
-
-            $totalStunting = array_sum(array_column($grafikStunting, 'jumlah'));
-
-            foreach ($grafikStunting as $index => $item) {
-                $grafikStunting[$index]['persentase'] = $totalStunting > 0
-                    ? round(($item['jumlah'] / $totalStunting) * 100, 1)
-                    : 0;
-            }
-
-            // Notifikasi pemeriksaan anak yang perlu perhatian.
-            // Hanya tampil untuk H, H-1, dan H-3.
-            $notifikasiTerbaru = PemeriksaanPosyandu::query()
-                ->with([
-                    'anak.ibu.user',
-                    'kegiatan',
-                ])
-                ->whereIn('tingkat_risiko', ['sedang', 'tinggi'])
-                ->whereIn('tgl_pemeriksaan', [
-                    today()->toDateString(),
-                    today()->copy()->subDays(1)->toDateString(),
-                    today()->copy()->subDays(3)->toDateString(),
-                ])
-                ->whereHas('kegiatan.rw', function ($query) use ($kelurahanDesaId) {
-                    $query->where(
-                        'kelurahan_desa_id',
-                        $kelurahanDesaId
-                    );
-                })
-                ->orderByDesc('tgl_pemeriksaan')
-                ->orderByDesc('id')
+            $jadwalTerdekat = KegiatanPosyandu::query()
+                ->with('rw')
+                ->whereHas('rw', $diDesa)
+                ->whereDate('tanggal', '>=', today())
+                ->orderBy('tanggal')
+                ->orderBy('waktu')
                 ->limit(5)
                 ->get();
+
+            // Grafik per RW (pemeriksaan terakhir tiap ibu hamil dan tiap anak).
+            $grafik = $this->grafikPerRw($desaId);
+
+            $grafikRisikoIbuPerRw = $grafik['ibu'];
+            $grafikRisikoAnakPerRw = $grafik['anak'];
+            $grafikStuntingPerRw = $grafik['stunting'];
         }
 
-       return view('kader.dashboard', [
-    'user' => $user,
-    'wilayah' => $wilayah,
-    'stats' => $stats,
-    'jadwalTerdekat' => $jadwalTerdekat,
-    'grafikRisikoIbu' => $grafikRisikoIbu,
-    'grafikStunting' => $grafikStunting,
-]);
+        return view('kader.dashboard', [
+            'user' => $user,
+            'wilayah' => $wilayah,
+            'stats' => $stats,
+            'jadwalTerdekat' => $jadwalTerdekat,
+            'grafikRisikoIbuPerRw' => $grafikRisikoIbuPerRw,
+            'grafikRisikoAnakPerRw' => $grafikRisikoAnakPerRw,
+            'grafikStuntingPerRw' => $grafikStuntingPerRw,
+        ]);
+    }
+
+    // ------------------------------------------------------------------
+    // Hitungan grafik (dipakai hanya oleh dashboard ini)
+    // ------------------------------------------------------------------
+
+    /** nilai => label, dipakai untuk menyusun grafik. */
+    private const KATEGORI_RISIKO = [
+        'rendah' => 'Rendah',
+        'sedang' => 'Sedang',
+        'tinggi' => 'Tinggi',
+    ];
+
+    private const KATEGORI_STUNTING = [
+        'normal'        => 'Normal',
+        'waspada'       => 'Normal (Waspada)',
+        'pendek'        => 'Pendek (Stunting)',
+        'sangat_pendek' => 'Sangat Pendek (Stunting Berat)',
+    ];
+
+    /** Rendah / sedang / tinggi, atau null bila kosong/tidak dikenal. */
+    private function nilaiRisiko(?string $risiko): ?string
+    {
+        $risiko = strtolower(trim((string) $risiko));
+
+        return array_key_exists($risiko, self::KATEGORI_RISIKO) ? $risiko : null;
+    }
+
+    /**
+     * SATU aturan stunting untuk semua dashboard.
+     * Status pendek/sangat pendek diambil apa adanya. Status normal dibagi dua:
+     * risiko rendah = normal, selain itu = normal (waspada).
+     */
+    private function nilaiStunting(?string $status, ?string $risiko): ?string
+    {
+        $status = strtolower(trim((string) $status));
+        $risiko = strtolower(trim((string) $risiko));
+
+        return match (true) {
+            $status === 'sangat_pendek'            => 'sangat_pendek',
+            $status === 'pendek'                   => 'pendek',
+            $status === 'normal' && $risiko === 'rendah' => 'normal',
+            $status === 'normal'                   => 'waspada',
+            default                                => null,
+        };
+    }
+
+    /**
+     * Susun data untuk grafik batang.
+     *
+     * @param iterable $kelompok       [id => nama]. Kelompok tanpa data tetap dikirim.
+     * @param iterable $records        [['kelompok_id' => ..., 'nilai' => ...], ...]
+     * @param array    $kategori       nilai => label
+     * @param array    $statusTerakhir [id => nilai] (opsional, untuk lencana "Terakhir")
+     */
+    private function susunGrafik(iterable $kelompok, iterable $records, array $kategori, array $statusTerakhir = []): array
+    {
+        $hitung = [];
+        foreach ($kelompok as $id => $nama) {
+            $hitung[$id] = array_fill_keys(array_keys($kategori), 0);
+        }
+
+        foreach ($records as $row) {
+            $id = $row['kelompok_id'] ?? null;
+            $nilai = $row['nilai'] ?? null;
+
+            if ($id !== null && $nilai !== null && isset($hitung[$id][$nilai])) {
+                $hitung[$id][$nilai]++;
+            }
+        }
+
+        $hasil = [];
+        foreach ($kelompok as $id => $nama) {
+            $jumlah = $hitung[$id];
+            $total = array_sum($jumlah);
+
+            // Persen bulat yang totalnya pasti 100 (metode sisa terbesar).
+            $persen = array_fill_keys(array_keys($jumlah), 0);
+            if ($total > 0) {
+                $sisa = [];
+                foreach ($jumlah as $k => $v) {
+                    $mentah = $v / $total * 100;
+                    $persen[$k] = (int) floor($mentah);
+                    $sisa[$k] = $mentah - $persen[$k];
+                }
+                $kurang = 100 - array_sum($persen);
+                arsort($sisa);
+                foreach (array_keys($sisa) as $k) {
+                    if ($kurang-- <= 0) break;
+                    $persen[$k]++;
+                }
+            }
+
+            $items = [];
+            foreach ($kategori as $nilai => $label) {
+                $items[] = [
+                    'nilai'      => $nilai,
+                    'label'      => $label,
+                    'jumlah'     => $jumlah[$nilai],
+                    'persentase' => $persen[$nilai],
+                ];
+            }
+
+            $hasil[] = [
+                'nama'     => $nama,
+                'total'    => $total,
+                'items'    => $items,
+                'terakhir' => $statusTerakhir[$id] ?? null,
+            ];
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Grafik per RW untuk Bidan dan Kader (cakupan 1 kelurahan/desa).
+     * Memakai pemeriksaan TERAKHIR tiap ibu hamil dan tiap anak.
+     */
+    private function grafikPerRw(int $kelurahanDesaId): array
+    {
+        $daftarRw = DB::table('rw')
+            ->where('kelurahan_desa_id', $kelurahanDesaId)
+            ->orderBy('nomor_rw')
+            ->get()
+            ->mapWithKeys(fn ($rw) => [$rw->id => 'RW ' . str_pad((string) $rw->nomor_rw, 2, '0', STR_PAD_LEFT)])
+            ->all();
+
+        $diDesa = fn ($q) => $q->where('kelurahan_desa_id', $kelurahanDesaId);
+
+        $pemeriksaanIbu = PemeriksaanIbu::query()
+            ->terakhirPerIbu()
+            ->whereHas('ibu', function ($q) use ($diDesa) {
+                $q->where('status_kehamilan', StatusKehamilanEnum::Hamil->value)
+                  ->whereHas('wilayahKerja', $diDesa);
+            })
+            ->with('ibu.rt')
+            ->get();
+
+        $pemeriksaanAnak = PemeriksaanPosyandu::query()
+            ->terakhirPerAnak()
+            ->whereHas('anak.ibu.wilayahKerja', $diDesa)
+            ->with('anak.ibu.rt')
+            ->get();
+
+        $risikoIbu = $pemeriksaanIbu->map(fn ($p) => [
+            'kelompok_id' => $p->ibu?->rt?->rw_id,
+            'nilai'       => $this->nilaiRisiko($p->tingkat_risiko),
+        ]);
+
+        $risikoAnak = $pemeriksaanAnak->map(fn ($p) => [
+            'kelompok_id' => $p->anak?->ibu?->rt?->rw_id,
+            'nilai'       => $this->nilaiRisiko($p->tingkat_risiko),
+        ]);
+
+        $stunting = $pemeriksaanAnak->map(fn ($p) => [
+            'kelompok_id' => $p->anak?->ibu?->rt?->rw_id,
+            'nilai'       => $this->nilaiStunting($p->status_stunting, $p->tingkat_risiko),
+        ]);
+
+        $grafikIbu = $this->susunGrafik($daftarRw, $risikoIbu, self::KATEGORI_RISIKO);
+
+        return [
+            'ibu'       => $grafikIbu,
+            'anak'      => $this->susunGrafik($daftarRw, $risikoAnak, self::KATEGORI_RISIKO),
+            'stunting'  => $this->susunGrafik($daftarRw, $stunting, self::KATEGORI_STUNTING),
+            // Angka kartu dihitung dari data yang sama dengan grafik, supaya selalu cocok.
+            'ibu_tinggi' => collect($grafikIbu)->sum(fn ($g) => $g['items'][2]['jumlah']),
+        ];
     }
 }

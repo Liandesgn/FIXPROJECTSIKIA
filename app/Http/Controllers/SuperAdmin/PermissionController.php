@@ -25,6 +25,7 @@ public function index(Request $request)
             : array_search($r->name, $urutan, true))
         ->values();
 
+    // Pagination dilakukan di sini (10 data per halaman)
     $permissions = Permission::with('roles')
         ->when($request->filled('search'), function ($query) use ($request) {
             $query->where('name', 'like', '%' . $request->search . '%');
@@ -37,7 +38,8 @@ public function index(Request $request)
             }
         })
         ->orderBy('name')
-        ->get();
+        ->paginate(10)
+        ->withQueryString();
 
     return view('superadmin.permissions.index', compact('roles', 'permissions'));
 }

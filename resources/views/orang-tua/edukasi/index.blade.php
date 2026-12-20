@@ -1,9 +1,14 @@
-
 @extends('layouts.app')
 
 @section('title', 'Edukasi Kesehatan')
 
 @section('content')
+@php
+    if (method_exists($edukasis, 'appends')) {
+        $edukasis->appends(request()->query());
+    }
+@endphp
+
 <div class="min-h-screen bg-[#FFF7FA] px-6 py-7 sm:px-8">
 
     {{-- Judul halaman --}}
@@ -110,8 +115,12 @@
 
         {{-- Pagination --}}
         @if ($edukasis->hasPages())
+            @php
+                $pg     = $edukasis;
+            @endphp
+
             <div class="mt-6 rounded-xl border border-[#F1D5E0] bg-white p-3">
-                {{ $edukasis->links() }}
+                <x-pagination :paginator="$pg" satuan="materi" />
             </div>
         @endif
 

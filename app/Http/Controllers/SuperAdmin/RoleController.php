@@ -14,12 +14,19 @@ use Spatie\Permission\Models\Role;
 
 class RoleController extends Controller
 {
-    // Menampilkan daftar role
-    public function index(): View
+    // Menampilkan daftar role (pencarian dan pagination dilakukan di sini)
+    public function index(Request $request): View
     {
+        $keyword = trim((string) $request->query('search'));
+
         $roles = Role::with('permissions')
+            ->when($keyword !== '', function ($query) use ($keyword) {
+                // Nama role diawali kata yang diketik
+                $query->where('name', 'like', addcslashes($keyword, '%_\\') . '%');
+            })
             ->orderBy('name')
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         return view('superadmin.roles.index', compact('roles'));
     }

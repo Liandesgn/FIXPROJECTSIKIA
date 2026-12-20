@@ -151,7 +151,6 @@
     </div>
 @endif
 
-
 {{-- Ringkasan kedatangan Posyandu --}}
 @if (in_array($routePrefix, ['bidan', 'kader'], true) && $selectedKegiatanId)
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -200,7 +199,6 @@
             method="GET"
             class="grid w-full grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.2fr_2fr_1.3fr_1.3fr]"
         >
-  
 
     {{-- Input nama / NIK --}}
 
@@ -252,7 +250,6 @@
     </div>
 </div>
 
-
     {{-- Filter status --}}
     <div>
         <label for="filterStatus" class="mb-1 block text-sm font-semibold text-[#542D3D]">
@@ -285,7 +282,6 @@
                value="{{ request('periode') }}"
                class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-[#C9517E] focus:outline-none focus:ring-2 focus:ring-[#E99AB7]/40">
     </div>
-
 
 </form>
 
@@ -453,79 +449,9 @@
         <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
             @php
                 $pg = $anakList;
-                $awal = max($pg->currentPage() - 1, 1);
-                $akhir = min($pg->currentPage() + 1, $pg->lastPage());
-
-                $btn = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-[#F1D5E0] bg-white px-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0]';
-
-                $btnOff = 'inline-flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-lg border border-[#F1D5E0] bg-white text-lg text-slate-300';
             @endphp
 
-            <nav class="flex flex-col items-center justify-between gap-3 sm:flex-row"
-                 aria-label="Navigasi halaman">
-
-                <p class="text-xs font-medium text-slate-600">
-                    Menampilkan {{ $pg->firstItem() ?? 0 }}–{{ $pg->lastItem() ?? 0 }}
-                    dari {{ $pg->total() }} anak
-                </p>
-
-                @if ($pg->hasPages())
-                    <div class="inline-flex items-center gap-1">
-
-                        @if ($pg->onFirstPage())
-                            <span class="{{ $btnOff }}" aria-disabled="true">‹</span>
-                        @else
-                            <a href="{{ $pg->previousPageUrl() }}"
-                               aria-label="Halaman sebelumnya"
-                               class="{{ $btn }} text-lg text-[#C9517E]">
-                                ‹
-                            </a>
-                        @endif
-
-                        @if ($awal > 1)
-                            <a href="{{ $pg->url(1) }}" class="{{ $btn }}">1</a>
-
-                            @if ($awal > 2)
-                                <span class="px-1 text-slate-400">…</span>
-                            @endif
-                        @endif
-
-                        @for ($i = $awal; $i <= $akhir; $i++)
-                            @if ($i === $pg->currentPage())
-                                <span aria-current="page"
-                                      class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-[#C9517E] px-2 text-sm font-bold text-white shadow-sm">
-                                    {{ $i }}
-                                </span>
-                            @else
-                                <a href="{{ $pg->url($i) }}" class="{{ $btn }}">
-                                    {{ $i }}
-                                </a>
-                            @endif
-                        @endfor
-
-                        @if ($akhir < $pg->lastPage())
-                            @if ($akhir < $pg->lastPage() - 1)
-                                <span class="px-1 text-slate-400">…</span>
-                            @endif
-
-                            <a href="{{ $pg->url($pg->lastPage()) }}" class="{{ $btn }}">
-                                {{ $pg->lastPage() }}
-                            </a>
-                        @endif
-
-                        @if ($pg->hasMorePages())
-                            <a href="{{ $pg->nextPageUrl() }}"
-                               aria-label="Halaman berikutnya"
-                               class="{{ $btn }} text-lg text-[#C9517E]">
-                                ›
-                            </a>
-                        @else
-                            <span class="{{ $btnOff }}" aria-disabled="true">›</span>
-                        @endif
-
-                    </div>
-                @endif
-            </nav>
+            <x-pagination :paginator="$pg" satuan="anak" />
         </div>
     </div>
 

@@ -4,8 +4,6 @@
 
 @section('content')
 @php
-    $routePrefix = request()->routeIs('admin.*') ? 'admin' : 'superadmin';
-
     $systemRoles = [
         'super_admin',
         'admin',
@@ -49,7 +47,7 @@
         </div>
 
         <form method="POST"
-              action="{{ route($routePrefix . '.roles.update', $role) }}"
+              action="{{ route('superadmin.roles.update', $role) }}"
               class="space-y-5 p-4 sm:p-6">
 
             @csrf
@@ -61,7 +59,7 @@
                     Nama Role
                 </label>
 
-               <input
+                <input
                     type="text"
                     id="name"
                     name="name"
@@ -141,12 +139,12 @@
                                 name="permissions[]"
                                 value="{{ $p->name }}"
                                 @checked($terpilih)
-                                @disabled($wajib)
+                                @if ($wajib) onclick="return false" @endif
                                 class="h-5 w-5 shrink-0 rounded border-slate-400 text-[#C9517E] focus:ring-[#C9517E]"
                             >
 
                             <span class="break-all">
-                                {{ $p->label ?? $p->name }}
+                                {{ $p->name }}
                             </span>
 
                             @if ($wajib)
@@ -170,7 +168,7 @@
             {{-- Tombol --}}
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
 
-                <a href="{{ route($routePrefix . '.roles.index') }}"
+                <a href="{{ route('superadmin.roles.index') }}"
                    class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">
                     Batal
                 </a>

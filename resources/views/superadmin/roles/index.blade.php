@@ -4,41 +4,9 @@
 
 @section('content')
 @php
-    $routePrefix  = request()->routeIs('admin.*') ? 'admin' : 'superadmin';
-    $isSuperAdmin = $routePrefix === 'superadmin';
-
-    $keyword    = mb_strtolower(trim((string) request('search')));
-    $perHalaman = 10;
-
-    if ($roles instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator) {
-        // Controller sudah memakai paginate(): pencarian dilakukan di controller
-        $pg = $roles;
-    } else {
-        $semua = collect($roles)->values();
-
-        // Pencarian: nama role diawali kata yang diketik
-        if ($keyword !== '') {
-            $semua = $semua->filter(
-
-                fn ($r) => str_starts_with(mb_strtolower($r->name), $keyword)
-            )->values();
-        }
-
-        $halamanTerakhir = max(1, (int) ceil($semua->count() / $perHalaman));
-        $halaman         = min(max(1, (int) request('page', 1)), $halamanTerakhir);
-
-        $pg = new \Illuminate\Pagination\LengthAwarePaginator(
-            $semua->forPage($halaman, $perHalaman)->values(),
-            $semua->count(),
-            $perHalaman,
-            $halaman,
-            ['path' => url()->current()]
-        );
-    }
-
-    $pg->appends(request()->except('page'));
-
-    $roles     = $pg;
+    // Pencarian dan pagination dilakukan di RoleController@index
+    $pg        = $roles;
+    $keyword   = mb_strtolower(trim((string) request('search')));
     $total     = $pg->total();
     $nomorAwal = $pg->firstItem() ?? 1;
 @endphp
@@ -65,12 +33,10 @@
             </div>
         </div>
 
-        @if ($isSuperAdmin)
-            <a href="{{ route('superadmin.roles.create') }}"
-               class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
-                <span class="text-lg leading-none">+</span> Tambah Role
-            </a>
-        @endif
+        <a href="{{ route('superadmin.roles.create') }}"
+           class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
+            <span class="text-lg leading-none">+</span> Tambah Role
+        </a>
     </div>
 
     {{-- Daftar --}}
@@ -138,7 +104,7 @@
 
                                     {{-- Super Admin hanya punya Edit --}}
                                     @if ($role->name !== 'super_admin')
-                                        <form action="{{ route($routePrefix . '.roles.destroy', $role) }}" method="POST" class="m-0"
+                                        <form action="{{ route('superadmin.roles.destroy', $role) }}" method="POST" class="m-0"
                                               data-confirm-delete
                                               data-name="{{ $namaRole }}"
                                               data-title="Apakah akan menghapus role {{ $namaRole }}?"
@@ -168,51 +134,7 @@
 
         {{-- Pagination --}}
         <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
-            @php
-                $awal   = max($pg->currentPage() - 1, 1);
-                $akhir  = min($pg->currentPage() + 1, $pg->lastPage());
-                $btn    = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-[#F1D5E0] bg-white px-2 text-sm font-semibold text-[#542D3D] transition hover:bg-[#FCE7F0]';
-                $btnOff = 'inline-flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-lg border border-[#F1D5E0] bg-white text-lg text-slate-300';
-            @endphp
-            <nav class="flex flex-col items-center justify-between gap-3 sm:flex-row" aria-label="Navigasi halaman">
-                <p class="text-xs font-medium text-slate-600">
-                    Menampilkan {{ $pg->firstItem() ?? 0 }}–{{ $pg->lastItem() ?? 0 }} dari {{ $pg->total() }} data
-                </p>
-
-                @if ($pg->hasPages())
-                    <div class="inline-flex items-center gap-1">
-                        @if ($pg->onFirstPage())
-                            <span class="{{ $btnOff }}" aria-disabled="true">‹</span>
-                        @else
-                            <a href="{{ $pg->previousPageUrl() }}" aria-label="Halaman sebelumnya" class="{{ $btn }} text-lg text-[#C9517E]">‹</a>
-                        @endif
-
-                        @if ($awal > 1)
-                            <a href="{{ $pg->url(1) }}" class="{{ $btn }}">1</a>
-                            @if ($awal > 2) <span class="px-1 text-slate-400">…</span> @endif
-                        @endif
-
-                        @for ($i = $awal; $i <= $akhir; $i++)
-                            @if ($i === $pg->currentPage())
-                                <span aria-current="page" class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-[#C9517E] px-2 text-sm font-bold text-white shadow-sm">{{ $i }}</span>
-                            @else
-                                <a href="{{ $pg->url($i) }}" class="{{ $btn }}">{{ $i }}</a>
-                            @endif
-                        @endfor
-
-                        @if ($akhir < $pg->lastPage())
-                            @if ($akhir < $pg->lastPage() - 1) <span class="px-1 text-slate-400">…</span> @endif
-                            <a href="{{ $pg->url($pg->lastPage()) }}" class="{{ $btn }}">{{ $pg->lastPage() }}</a>
-                        @endif
-
-                        @if ($pg->hasMorePages())
-                            <a href="{{ $pg->nextPageUrl() }}" aria-label="Halaman berikutnya" class="{{ $btn }} text-lg text-[#C9517E]">›</a>
-                        @else
-                            <span class="{{ $btnOff }}" aria-disabled="true">›</span>
-                        @endif
-                    </div>
-                @endif
-            </nav>
+            <x-pagination :paginator="$pg" satuan="data" />
         </div>
     </div>
 </div>

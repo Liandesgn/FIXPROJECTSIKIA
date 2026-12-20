@@ -4,263 +4,237 @@
 
 @section('content')
 @php
-    $cards = [
-        ['label' => 'Kelurahan/Desa',    'value' => $stats['kelurahan'],         'icon' => 'map'],
-        ['label' => 'Posyandu',          'value' => $stats['posyandu'],          'icon' => 'house'],
-        ['label' => 'Bidan',             'value' => $stats['bidan'],             'icon' => 'user-round'],
-        ['label' => 'Kader',             'value' => $stats['kader'],             'icon' => 'users'],
-        ['label' => 'Ibu Hamil',         'value' => $stats['ibu_hamil'],         'icon' => 'heart'],
-        ['label' => 'Anak',              'value' => $stats['anak'],              'icon' => 'baby'],
-        ['label' => 'Ibu Risiko Tinggi', 'value' => $stats['ibu_risiko_tinggi'], 'icon' => 'heart-pulse'],
+    // Warna = arti status. Hijau aman, kuning perlu perhatian, oranye/merah perlu tindak lanjut.
+    $kRisiko = [
+        'rendah' => ['label' => 'Risiko Rendah', 'singkat' => 'Rendah', 'warna' => '#5B9A6F', 'arti' => 'Kondisi baik, pantau rutin'],
+        'sedang' => ['label' => 'Risiko Sedang', 'singkat' => 'Sedang', 'warna' => '#E0A63A', 'arti' => 'Perlu perhatian lebih'],
+        'tinggi' => ['label' => 'Risiko Tinggi', 'singkat' => 'Tinggi', 'warna' => '#C9504A', 'arti' => 'Perlu penanganan segera'],
+    ];
+    $kStunting = [
+        'normal'        => ['label' => 'Normal',           'singkat' => 'Normal',     'warna' => '#5B9A6F', 'arti' => 'Tinggi badan sesuai usia'],
+        'waspada'       => ['label' => 'Normal (Waspada)', 'singkat' => 'Waspada',    'warna' => '#E0A63A', 'arti' => 'Mendekati batas, pantau ketat'],
+        'pendek'        => ['label' => 'Pendek',           'singkat' => 'Pendek',     'warna' => '#DE7B3A', 'arti' => 'Stunting, perlu tindak lanjut'],
+        'sangat_pendek' => ['label' => 'Sangat Pendek',    'singkat' => 'Sgt pendek', 'warna' => '#A63A3A', 'arti' => 'Stunting berat, segera ditangani'],
     ];
 
-    // Gaya bersama (hover wajar dan sama di semua dashboard)
-    $kartu = 'group flex items-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none';
-    $ikon  = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E] transition-colors duration-200 group-hover:bg-[#C9517E] group-hover:text-white motion-reduce:transition-none';
-    $panel = 'flex h-[460px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none';
-    $thClass = 'px-4 py-3 text-xs font-bold uppercase tracking-wide text-[#542D3D]';
+    $cards = [
+        ['label' => 'Kelurahan/Desa',    'value' => $stats['kelurahan'],         'icon' => 'm3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15'],
+        ['label' => 'Posyandu',          'value' => $stats['posyandu'],          'icon' => 'm3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1v-9Z'],
+        ['label' => 'Bidan',             'value' => $stats['bidan'],             'icon' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0M12 15v4m-2-2h4'],
+        ['label' => 'Kader',             'value' => $stats['kader'],             'icon' => 'M16 11a3 3 0 1 0 0-6m-8 6a3 3 0 1 0 0-6m-6 13a6 6 0 0 1 12 0m2-5a6 6 0 0 1 6 5'],
+        ['label' => 'Ibu Hamil',         'value' => $stats['ibu_hamil'],         'icon' => 'M12 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-3 3h6l2 5-3 2v5'],
+        ['label' => 'Anak',              'value' => $stats['anak'],              'icon' => 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4 14v-6l-2-4h12l-2 4v6'],
+        ['label' => 'Ibu Risiko Tinggi', 'value' => $stats['ibu_risiko_tinggi'], 'icon' => 'M12 9v4m0 4h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13.1a2 2 0 0 0-3.4 0Z'],
+    ];
+
+    $daftarGrafik = [
+        ['judul' => 'Risiko Kehamilan', 'deskripsi' => 'Tingkat risiko ibu hamil per Kelurahan/Desa.', 'kategori' => $kRisiko,
+         'data' => $grafikRisikoIbuPerKelurahan ?? [], 'satuan' => 'ibu', 'kosong' => 'Belum ada data Kelurahan/Desa.'],
+        ['judul' => 'Risiko Anak', 'deskripsi' => 'Tingkat risiko kesehatan anak per Kelurahan/Desa.', 'kategori' => $kRisiko,
+         'data' => $grafikRisikoAnakPerKelurahan ?? [], 'satuan' => 'anak', 'kosong' => 'Belum ada data Kelurahan/Desa.'],
+        ['judul' => 'Status Stunting Anak', 'deskripsi' => 'Status tinggi badan menurut umur (TB/U) anak per Kelurahan/Desa.', 'kategori' => $kStunting,
+         'data' => $grafikStuntingPerKelurahan ?? [], 'satuan' => 'anak', 'kosong' => 'Belum ada data Kelurahan/Desa.'],
+    ];
 @endphp
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
 
-    {{-- Judul --}}
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Dashboard Admin</h1>
-        <p class="mt-1 text-sm font-medium text-slate-500">
-            {{ $puskesmas?->nama_puskesmas ?? 'Puskesmas belum ditetapkan' }}
-        </p>
+        <p class="mt-1 text-sm font-medium text-slate-500">{{ $puskesmas?->nama_puskesmas ?? 'Puskesmas belum ditetapkan' }}</p>
     </div>
 
-    {{-- Banner sapaan --}}
-    <section class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#C9517E] to-[#E99AB7] p-4 text-white shadow-md shadow-[#C9517E]/20 sm:p-5">
-        <div class="pointer-events-none absolute -right-8 -top-12 h-32 w-32 rounded-full border border-white/25"></div>
-        <div class="pointer-events-none absolute -bottom-14 right-20 h-28 w-28 rounded-full bg-white/10"></div>
-
-        <div class="relative max-w-2xl">
-            <h2 class="text-lg font-bold leading-tight sm:text-xl">
-                <span data-greeting>Selamat datang</span>, {{ auth()->user()->name }}!
-            </h2>
-
-            <p class="mt-1.5 text-xs leading-5 text-white/95 sm:text-sm">
-                Semoga harimu menyenangkan. Pantau data dan aktivitas Puskesmas melalui dashboard ini.
-            </p>
-        </div>
-    </section>
-
-    {{-- Kartu statistik (gaya sama dengan dashboard Bidan) --}}
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-        @foreach ($cards as $card)
-            <div class="{{ $kartu }}">
-                <div class="{{ $ikon }}">
-                    @switch($card['icon'])
-                        @case('map')
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/>
-                            </svg>
-                            @break
-                        @case('house')
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1v-9Z"/>
-                            </svg>
-                            @break
-                        @case('user-round')
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                <circle cx="12" cy="7" r="4"/>
-                                <path stroke-linecap="round" d="M4 21a8 8 0 0 1 16 0"/>
-                            </svg>
-                            @break
-                        @case('users')
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                <circle cx="9" cy="8" r="3"/>
-                                <path stroke-linecap="round" d="M3 20a6 6 0 0 1 12 0m2-9a3 3 0 1 0 0-6m1 9a6 6 0 0 1 4 6"/>
-                            </svg>
-                            @break
-                        @case('heart')
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M20.8 8.6c0 5.4-8.8 11-8.8 11s-8.8-5.6-8.8-11a4.6 4.6 0 0 1 8.8-1.8 4.6 4.6 0 0 1 8.8 1.8Z"/>
-                            </svg>
-                            @break
-                        @case('baby')
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                <circle cx="12" cy="12" r="9"/>
-                                <path stroke-linecap="round" d="M9 10h.01M15 10h.01M9 15a4 4 0 0 0 6 0"/>
-                            </svg>
-                            @break
-                        @case('calendar-days')
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                <rect x="3" y="5" width="18" height="16" rx="2"/>
-                                <path stroke-linecap="round" d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/>
-                            </svg>
-                            @break
-                        @case('heart-pulse')
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M20.8 8.6c0 5.4-8.8 11-8.8 11s-8.8-5.6-8.8-11a4.6 4.6 0 0 1 8.8-1.8 4.6 4.6 0 0 1 8.8 1.8Z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h3l2-3 3 6 2-3h4"/>
-                            </svg>
-                            @break
-                    @endswitch
-                </div>
-
-                <div class="min-w-0">
-                    <p class="text-xs font-semibold leading-snug text-[#542D3D]">{{ $card['label'] }}</p>
-                    <p class="mt-0.5 text-2xl font-bold leading-none text-[#C9517E]">
-                        {{ number_format($card['value'], 0, ',', '.') }}
-                    </p>
-                </div>
-            </div>
-        @endforeach
-    </div>
-
-  
     @php
-        $daftarGrafik = [
-            [
-                'judul' => 'Risiko Kehamilan',
-                'deskripsi' => 'Persentase tingkat risiko ibu hamil per Kelurahan/Desa.',
-                'data' => $grafikRisikoIbuPerKelurahan,
-                'warna' => [
-                    'rendah' => '#16a34a',
-                    'sedang' => '#d97706',
-                    'tinggi' => '#dc2626',
-                ],
-            ],
-            [
-                'judul' => 'Risiko Anak',
-                'deskripsi' => 'Persentase tingkat risiko kesehatan anak per Kelurahan/Desa.',
-                'data' => $grafikRisikoAnakPerKelurahan,
-                'warna' => [
-                    'rendah' => '#16a34a',
-                    'sedang' => '#d97706',
-                    'tinggi' => '#dc2626',
-                ],
-            ],
-            [
-                'judul' => 'Status Stunting Anak',
-                'deskripsi' => 'Persentase status TB/U anak per Kelurahan/Desa.',
-                'data' => $grafikStuntingPerKelurahan,
-               'warna' => [
-                'normal' => '#16a34a',
-                'normal_waspada' => '#eab308',
-                'pendek' => '#ea580c',
-                'sangat_pendek' => '#dc2626',
-            ],
-            ],
-        ];
+        $nama = auth()->user()->name;
+        $teks = 'Pantau kondisi kesehatan ibu dan anak di setiap kelurahan/desa, lalu buatkan akun Bidan, Kader, dan Ibu.';
+        $lokasi = null;
     @endphp
+
+
+<section class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#C9517E] to-[#E99AB7] p-4 text-white shadow-md shadow-[#C9517E]/20 sm:p-5">
+    <div class="pointer-events-none absolute -right-8 -top-12 h-32 w-32 rounded-full border border-white/25"></div>
+    <div class="pointer-events-none absolute -bottom-14 right-20 h-28 w-28 rounded-full bg-white/10"></div>
+
+    <div class="relative max-w-2xl">
+        <h2 class="text-lg font-bold leading-tight sm:text-xl">
+            <span data-greeting>Selamat datang</span>, {{ $nama }}!
+        </h2>
+        <p class="mt-1.5 text-xs leading-5 text-white/95 sm:text-sm">{{ $teks }}</p>
+
+        @if ($lokasi)
+            <span class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/20 px-3 py-1 text-xs font-semibold">
+                <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/>
+                </svg>
+                {{ $lokasi }}
+            </span>
+        @endif
+    </div>
+</section>
+
+
+@php
+    $kartu = 'group flex items-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-3.5 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transition-none';
+    $ikon  = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E] transition-colors duration-200 group-hover:bg-[#C9517E] group-hover:text-white motion-reduce:transition-none';
+@endphp
+
+<section class="grid gap-3 grid-cols-2 md:grid-cols-4" aria-label="Ringkasan data">
+    @foreach ($cards as $card)
+        @php $tag = isset($card['url']) ? 'a' : 'div'; @endphp
+
+        <{{ $tag }} @if ($tag === 'a') href="{{ $card['url'] }}" aria-label="Lihat {{ $card['label'] }}" @endif
+            class="{{ $kartu }} {{ $tag === 'a' ? 'cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#E99AB7]/40' : '' }}">
+            <div class="{{ $ikon }}">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="{{ $card['icon'] }}"/>
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <p class="text-xs font-semibold leading-snug text-[#542D3D]">{{ $card['label'] }}</p>
+                <p class="mt-0.5 text-2xl font-bold leading-none text-[#C9517E]">
+                    {{ is_numeric($card['value']) ? number_format($card['value'], 0, ',', '.') : $card['value'] }}
+                </p>
+            </div>
+        </{{ $tag }}>
+    @endforeach
+</section>
 
     <section class="space-y-4">
         <div>
-            <h2 class="text-lg font-bold text-[#542D3D]">Grafik Status Kesehatan</h2>
+            <h2 class="text-lg font-bold text-[#542D3D]">Grafik Status Kesehatan per Kelurahan/Desa</h2>
             <p class="mt-1 text-sm text-slate-600">
-                Perbandingan persentase pemeriksaan terbaru setiap ibu dan anak pada {{ $bulanGrafik }}.
+                Persentase dihitung dari pemeriksaan terbaru tiap ibu hamil dan anak pada {{ $bulanGrafik }}.
             </p>
         </div>
 
         @foreach ($daftarGrafik as $grafik)
-            <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
-                <div class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-5 py-4">
-                    <h3 class="text-base font-bold text-[#542D3D]">
-                        {{ $grafik['judul'] }}
-                    </h3>
-                    <p class="mt-1 text-xs text-slate-600">
-                        {{ $grafik['deskripsi'] }}
-                    </p>
-                </div>
+        @php
+            $judul     = $grafik['judul'];
+            $deskripsi = $grafik['deskripsi'] ?? null;
+            $periode   = $grafik['periode'] ?? null;
+            $kategori  = $grafik['kategori'];
+            $satuan    = $grafik['satuan'] ?? 'pemeriksaan';
+            $kosong    = $grafik['kosong'] ?? 'Belum ada data untuk ditampilkan.';
+            $kelompok  = collect($grafik['data'])->values();
+            $skala     = [100, 75, 50, 25, 0];
+        @endphp
 
-                <div class="space-y-4 p-5">
-                    {{-- Keterangan kategori --}}
-                    <div class="flex flex-wrap gap-x-5 gap-y-2">
-                        @foreach ($grafik['data'][0]['items'] ?? [] as $item)
-                            <div class="flex items-center gap-2 text-xs text-slate-600">
-                                <span
-                                    class="h-3 w-3 rounded-sm"
-                                    style="background-color: {{ $grafik['warna'][$item['nilai']] }}"
-                                ></span>
-                                {{ $item['label'] }}
-                            </div>
-                        @endforeach
-                    </div>
+<article class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    <header class="border-b border-[#F1D5E0] bg-[#FCE7F0]/70 px-5 py-4">
+        <h3 class="text-base font-bold text-[#542D3D]">{{ $judul }}</h3>
+        @if ($deskripsi)
+            <p class="mt-1 text-xs leading-5 text-slate-600">{{ $deskripsi }}</p>
+        @endif
+        @if ($periode)
+            <p class="mt-1 text-xs font-semibold text-[#C9517E]">Periode: {{ $periode }}</p>
+        @endif
+    </header>
 
-                    {{-- Grafik batang per Kelurahan/Desa --}}
-                    <div class="overflow-x-auto">
-                        <div class="flex min-w-max gap-5 pb-3">
-                            @forelse ($grafik['data'] as $wilayah)
-                                <div class="w-44 shrink-0">
-                                    <div class="mb-3 text-center">
-                                        <p class="truncate text-xs font-bold text-[#542D3D]"
-                                           title="{{ $wilayah['nama_kelurahan_desa'] }}">
-                                            {{ $wilayah['nama_kelurahan_desa'] }}
-                                        </p>
-                                        <p class="mt-0.5 text-[10px] text-slate-500">
-                                            Total: {{ $wilayah['total'] }} pemeriksaan
-                                        </p>
-                                    </div>
+    <div class="space-y-5 p-5">
+        {{-- Legenda: warna + arti --}}
+        <ul class="grid grid-cols-2 gap-x-4 gap-y-3 xl:grid-cols-4">
+            @foreach ($kategori as $meta)
+                <li class="flex items-start gap-2">
+                    <span class="mt-0.5 h-3 w-3 shrink-0 rounded-sm" style="background-color: {{ $meta['warna'] }}"></span>
+                    <span class="min-w-0">
+                        <span class="block text-xs font-semibold text-[#542D3D]">{{ $meta['label'] }}</span>
+                        <span class="block text-[11px] leading-4 text-slate-500">{{ $meta['arti'] }}</span>
+                    </span>
+                </li>
+            @endforeach
+        </ul>
 
-                                    <div class="flex gap-1">
-                                        {{-- Sumbu Y --}}
-                                        <div class="flex h-40 w-8 shrink-0 flex-col justify-between text-right text-[9px] text-slate-400">
-                                            <span>100%</span>
-                                            <span>75%</span>
-                                            <span>50%</span>
-                                            <span>25%</span>
-                                            <span>0%</span>
-                                        </div>
+        @if ($kelompok->isEmpty())
+            <p class="rounded-xl bg-slate-50 py-10 text-center text-sm text-slate-500">{{ $kosong }}</p>
+        @else
+            @if ($kelompok->count() > 1)
+                <p class="text-[11px] text-slate-400 sm:hidden">Geser ke samping untuk melihat yang lain.</p>
+            @endif
 
-                                        {{-- Area batang --}}
-                                        <div
-                                            class="relative h-40 flex-1 border-b border-l border-slate-300"
-                                            style="background-image: linear-gradient(to top, #f1d5e0 1px, transparent 1px); background-size: 100% 25%;"
-                                        >
-                                            <div class="absolute inset-0 flex items-end justify-around px-1">
-                                                @foreach ($wilayah['items'] as $item)
-                                                    @php
-                                                        $warnaBatang = $grafik['warna'][$item['nilai']] ?? '#94a3b8';
-                                                        $tinggiBatang = $item['persentase'];
-                                                    @endphp
+            <div class="overflow-x-auto pb-2" tabindex="0" role="region" aria-label="Grafik {{ $judul }}">
+                <div class="flex min-w-max gap-4">
 
-                                                    <div class="relative flex h-full w-9 items-end justify-center">
-                                                        <span
-                                                            class="absolute z-10 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold text-[#542D3D]"
-                                                            style="left: 50%; bottom: calc({{ $tinggiBatang }}% + 4px);"
-                                                        >
-                                                            {{ $tinggiBatang }}%
-                                                        </span>
-
-                                                        <div
-                                                            class="w-5 rounded-t-md transition-all duration-300"
-                                                            style="height: {{ $tinggiBatang }}%; background-color: {{ $warnaBatang }}; min-height: {{ $tinggiBatang > 0 ? '2px' : '0' }};"
-                                                            title="{{ $item['label'] }}: {{ $item['jumlah'] }} ({{ $tinggiBatang }}%)"
-                                                        ></div>
-                                                    </div>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {{-- Label kategori pada sumbu X --}}
-                                    <div class="ml-9 mt-2 flex justify-around gap-1">
-                                        @foreach ($wilayah['items'] as $item)
-                                            <span class="w-9 text-center text-[9px] leading-tight text-slate-600">
-                                                {{ $item['label'] }}
-                                            </span>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            @empty
-                                <p class="w-full py-8 text-center text-sm text-slate-500">
-                                    Belum ada data Kelurahan/Desa.
-                                </p>
-                            @endforelse
+                    {{-- Sumbu Y (menempel saat digeser) --}}
+                    <div class="sticky left-0 z-20 w-9 shrink-0 bg-white">
+                        <div class="relative mt-7 h-40">
+                            @foreach ($skala as $s)
+                                <span class="absolute right-1 translate-y-1/2 text-[10px] text-slate-400" style="bottom: {{ $s }}%">{{ $s }}%</span>
+                            @endforeach
                         </div>
                     </div>
 
-                    @if (count($grafik['data']) === 0)
-                        <p class="text-center text-xs text-slate-500">
-                            Belum ada data untuk ditampilkan.
-                        </p>
-                    @endif
+                    @foreach ($kelompok as $g)
+                        @php
+                            $nama = $g['nama'] ?? $g['nama_kelurahan_desa'] ?? $g['nama_rw'] ?? $g['nama_puskesmas'] ?? '-';
+                            $total = (int) ($g['total'] ?? 0);
+                            $byNilai = collect($g['items'] ?? [])->keyBy('nilai');
+                            $terakhir = $g['terakhir'] ?? null;
+                        @endphp
+
+                        <div class="w-44 shrink-0">
+                            {{-- Ruang kosong di atas supaya angka persen pada batang 100% tidak keluar area --}}
+                            <div class="relative mt-7 h-40 border-b border-l border-t border-slate-300 border-t-[#F1D5E0]"
+                                 style="background-image: linear-gradient(to top, #F1D5E0 1px, transparent 1px); background-size: 100% 25%;">
+
+                                @if ($total === 0)
+                                    <p class="absolute inset-0 flex items-center justify-center px-3 text-center text-[11px] text-slate-400">
+                                        Belum ada pemeriksaan
+                                    </p>
+                                @endif
+
+                                <div class="absolute inset-0 flex items-end justify-around px-1">
+                                    @foreach ($kategori as $nilai => $meta)
+                                        @php
+                                            $item = $byNilai[$nilai] ?? ($nilai === 'waspada' ? ($byNilai['normal_waspada'] ?? null) : null);
+                                            $p = (int) round($item['persentase'] ?? 0);
+                                            $j = (int) ($item['jumlah'] ?? 0);
+                                        @endphp
+
+                                        @if ($total > 0)
+                                            <div class="relative flex h-full w-9 items-end justify-center"
+                                                 title="{{ $meta['label'] }}: {{ $j }} {{ $satuan }} ({{ $p }}%)">
+                                                <span class="absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-bold leading-none text-[#542D3D]"
+                                                      style="bottom: calc({{ $p }}% + 4px)">{{ $p }}%</span>
+                                                <div class="w-6 rounded-t-md transition-[height] duration-500 motion-reduce:transition-none"
+                                                     style="height: {{ $p }}%; min-height: {{ $p > 0 ? '3px' : '0' }}; background-color: {{ $meta['warna'] }};"></div>
+                                            </div>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            </div>
+
+                            {{-- Label kategori + jumlah orang --}}
+                            <div class="mt-2 flex justify-around gap-1 px-1">
+                                @foreach ($kategori as $nilai => $meta)
+                                    @php
+                                        $item = $byNilai[$nilai] ?? ($nilai === 'waspada' ? ($byNilai['normal_waspada'] ?? null) : null);
+                                    @endphp
+                                    <span class="w-9 text-center text-[10px] leading-tight text-slate-600">
+                                        {{ $meta['singkat'] }}
+                                        <span class="block font-semibold text-[#542D3D]">{{ (int) ($item['jumlah'] ?? 0) }}</span>
+                                    </span>
+                                @endforeach
+                            </div>
+
+                            {{-- Identitas kelompok: di bawah grafik, tidak bertabrakan dengan label persen --}}
+                            <div class="mt-3 border-t border-[#F7E6ED] pt-3 text-center">
+                                <p class="truncate text-sm font-bold text-[#542D3D]" title="{{ $nama }}">{{ $nama }}</p>
+                                <p class="mt-0.5 text-[11px] text-slate-500">Total {{ $total }} {{ $satuan }}</p>
+
+                                @if ($terakhir && isset($kategori[$terakhir]))
+                                    <span class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-[#542D3D]">
+                                        <span class="h-2 w-2 rounded-full" style="background-color: {{ $kategori[$terakhir]['warna'] }}"></span>
+                                        Terakhir: {{ $kategori[$terakhir]['singkat'] }}
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </div>
+        @endif
+    </div>
+</article>
         @endforeach
     </section>
 
