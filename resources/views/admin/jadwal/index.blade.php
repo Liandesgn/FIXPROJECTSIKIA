@@ -76,7 +76,7 @@
                     <input type="search"
                            id="search-jadwal"
                            autocomplete="off"
-                           placeholder="Cari Kegiatan dan Nama Kegiatan"
+                           placeholder="Cari Kegiatan"
                            class="{{ $kontrol }} pl-11 font-medium placeholder:text-slate-500">
                 </div>
 
@@ -101,232 +101,272 @@
             </div>
         </div>
 
-        {{-- ================================= --}}
-        {{-- TABEL POSYANDU --}}
-        {{-- ================================= --}}
-        <div id="panel-posyandu" class="hidden overflow-x-auto">
-            <table class="w-full text-left">
-                <thead class="bg-[#FCE7F0]">
-                    <tr>
-                        <th class="{{ $thClass }}">No</th>
-                        <th class="{{ $thClass }}">Kegiatan</th>
-                        <th class="{{ $thClass }} hidden md:table-cell">Jadwal</th>
-                        <th class="{{ $thClass }} hidden md:table-cell">Wilayah</th>
-                        <th class="{{ $thClass }} hidden md:table-cell">Petugas</th>
-                        <th class="{{ $thClass }} text-center">Aksi</th>
-                    </tr>
-                </thead>
+       
+{{-- ================================= --}}
+{{-- TABEL POSYANDU --}}
+{{-- ================================= --}}
+<div id="panel-posyandu" class="hidden overflow-x-auto">
+    <table class="w-full text-left">
+        <thead class="bg-[#FCE7F0]">
+            <tr>
+                <th class="{{ $thClass }}">No</th>
+                <th class="{{ $thClass }}">Jenis Kegiatan</th>
+                <th class="{{ $thClass }}">Hari/Tanggal</th>
+                <th class="{{ $thClass }}">Waktu</th>
+                <th class="{{ $thClass }}">Lokasi</th>
+                <th class="{{ $thClass }}">Kelurahan/Desa</th>
+                <th class="{{ $thClass }}">Posyandu</th>
+                <th class="{{ $thClass }}">Kader</th>
+                <th class="{{ $thClass }}">Bidan</th>
+                <th class="{{ $thClass }} text-center">Aksi</th>
+            </tr>
+        </thead>
 
-                <tbody class="divide-y divide-[#F7E6ED]">
-                    @forelse ($jadwalPosyandu as $jadwal)
-                        @php
-                            $tanggal = \Carbon\Carbon::parse($jadwal->tanggal);
-                            $namaKelurahan = $jadwal->rw?->kelurahanDesa?->nama_kelurahan_desa ?? '-';
-                            $nomorRw = $jadwal->rw?->nomor_rw;
-                            $hariTanggal = $tanggal->locale('id')->translatedFormat('l, d/m/Y');
-                            $namaPosyandu = $nomorRw ? 'Posyandu RW '.$nomorRw : '-';
-                            $namaKader = $jadwal->kader?->user?->name ?? '-';
-                            $namaBidan = $jadwal->bidan?->user?->name ?? '-';
-                        @endphp
+        <tbody class="divide-y divide-[#F7E6ED]">
+            @forelse ($jadwalPosyandu as $jadwal)
+                @php
+                    $tanggal = \Carbon\Carbon::parse($jadwal->tanggal);
+                    $namaKelurahan = $jadwal->rw?->kelurahanDesa?->nama_kelurahan_desa ?? '-';
+                    $nomorRw = $jadwal->rw?->nomor_rw;
+                    $hariTanggal = $tanggal->locale('id')->translatedFormat('l, d/m/Y');
+                    $namaPosyandu = $nomorRw ? 'Posyandu RW '.$nomorRw : '-';
 
-                        <tr class="jadwal-row transition-colors hover:bg-[#FCE7F0]/50"
-                            data-type="posyandu"
-                            data-date="{{ $tanggal->format('Y-m-d') }}"
-                            data-search="{{ strtolower(
-                                $jadwal->jenis_kegiatan . ' ' .
-                                $jadwal->lokasi . ' ' .
-                                $namaKelurahan . ' ' .
-                                ($nomorRw ? 'posyandu rw '.$nomorRw : '') . ' ' .
-                                ($jadwal->kader?->user?->name ?? '') . ' ' .
-                                ($jadwal->bidan?->user?->name ?? '')
-                            ) }}">
+                    $namaKaders = ($jadwal->kaders ?? collect())
+                        ->map(fn ($kader) => $kader->user?->name)
+                        ->filter()
+                        ->implode(', ');
 
-                            <td class="{{ $tdClass }} whitespace-nowrap font-semibold text-slate-700" data-no>
-                                {{ $loop->iteration }}
-                            </td>
+                    if ($namaKaders === '') {
+                        $namaKaders = $jadwal->kader?->user?->name ?? '-';
+                    }
 
-                            <td class="{{ $tdClass }} align-top">
-                                <p class="font-bold text-[#542D3D]">{{ $jadwal->jenis_kegiatan }}</p>
-                                <p class="mt-0.5 text-xs text-slate-500">{{ $jadwal->lokasi }}</p>
-                                <div class="mt-2 space-y-0.5 text-xs text-slate-700 md:hidden">
-                                    <p class="font-semibold">{{ $hariTanggal }}, {{ $formatWaktu($jadwal->waktu) }}</p>
-                                    <p>{{ $namaKelurahan }}, {{ $namaPosyandu }}</p>
-                                    <p>Kader: {{ $namaKader }}</p>
-                                    <p>Bidan: {{ $namaBidan }}</p>
-                                </div>
-                            </td>
+                    $namaBidan = $jadwal->bidan?->user?->name ?? '-';
+                @endphp
 
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap align-top md:table-cell">
-                                <p class="font-semibold">{{ $hariTanggal }}</p>
-                                <span class="mt-1 inline-block rounded-full bg-[#FCE7F0] px-2.5 py-0.5 text-xs font-bold text-[#C9517E]">{{ $formatWaktu($jadwal->waktu) }}</span>
-                            </td>
-                            <td class="{{ $tdClass }} hidden align-top md:table-cell">
-                                <p class="font-semibold">{{ $namaKelurahan }}</p>
-                                <p class="mt-0.5 text-xs text-slate-500">{{ $namaPosyandu }}</p>
-                            </td>
-                            <td class="{{ $tdClass }} hidden align-top md:table-cell">
-                                <p class="font-semibold">{{ $namaBidan }}</p>
-                                <p class="mt-0.5 text-xs text-slate-500">Bidan &middot; Kader: {{ $namaKader }}</p>
-                            </td>
+                <tr class="jadwal-row transition-colors hover:bg-[#FCE7F0]/50"
+                    data-type="posyandu"
+                    data-date="{{ $tanggal->format('Y-m-d') }}"
+                    data-search="{{ strtolower(
+                        $jadwal->jenis_kegiatan.' '.
+                        $jadwal->lokasi.' '.
+                        $namaKelurahan.' '.
+                        $namaPosyandu.' '.
+                        $namaKaders.' '.
+                        $namaBidan
+                    ) }}">
 
-                            <td class="px-3 py-3.5 sm:px-4">
-                                <div class="flex flex-wrap items-center justify-center gap-2">
-                                    <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}"
-                                       class="{{ $btnEdit }}">
-                                        Edit
-                                    </a>
+                    <td class="{{ $tdClass }} whitespace-nowrap font-semibold" data-no>
+                        {{ $loop->iteration }}
+                    </td>
 
-                                    <form action="{{ route('admin.jadwal.destroy', $jadwal->id_jadwal) }}"
-                                          method="POST"
-                                          class="m-0"
-                                          data-confirm-delete
-                                          data-name="{{ $jadwal->jenis_kegiatan }}"
-                                          data-title="Hapus jadwal {{ $jadwal->jenis_kegiatan }}?"
-                                          data-text="Jadwal akan dihapus permanen. Lanjutkan?"
-                                          data-confirm-text="Ya, Hapus">
-                                        @csrf
-                                        @method('DELETE')
+                    <td class="{{ $tdClass }}">
+                        <span class="font-bold text-[#542D3D]">
+                            {{ $jadwal->jenis_kegiatan }}
+                        </span>
+                    </td>
 
-                                        <button type="submit" class="{{ $btnHapus }}">Hapus</button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
+                    <td class="{{ $tdClass }} whitespace-nowrap">
+                        {{ $hariTanggal }}
+                    </td>
 
-                    @empty
-                        <tr class="empty-row">
-                            <td colspan="6" class="px-5 py-12 text-center">
-                                <p class="font-bold text-[#542D3D]">Belum ada jadwal Posyandu.</p>
-                            </td>
-                        </tr>
-                    @endforelse
+                    <td class="{{ $tdClass }} whitespace-nowrap">
+                        {{ $formatWaktu($jadwal->waktu) }}
+                    </td>
 
-                    <tr id="posyandu-no-result" class="hidden">
-                        <td colspan="6" class="px-5 py-12 text-center">
-                            <p class="font-bold text-[#542D3D]">Jadwal Posyandu tidak ditemukan.</p>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                    <td class="{{ $tdClass }}">
+                        {{ $jadwal->lokasi ?? '-' }}
+                    </td>
 
-        {{-- ================================= --}}
-        {{-- TABEL PEMERIKSAAN IBU HAMIL --}}
-        {{-- ================================= --}}
-        <div id="panel-pemeriksaan" class="overflow-x-auto">
-            <table class="w-full text-left">
-                <thead class="bg-[#FCE7F0]">
-                    <tr>
-                        <th class="{{ $thClass }}">No</th>
-                        <th class="{{ $thClass }}">Kegiatan</th>
-                        <th class="{{ $thClass }} hidden md:table-cell">Jadwal</th>
-                        <th class="{{ $thClass }} hidden md:table-cell">Kelurahan/Desa</th>
-                        <th class="{{ $thClass }} hidden md:table-cell">Bidan Pemeriksa</th>
-                        <th class="{{ $thClass }} text-center">Aksi</th>
-                    </tr>
-                </thead>
+                    <td class="{{ $tdClass }}">
+                        {{ $namaKelurahan }}
+                    </td>
 
-                <tbody class="divide-y divide-[#F7E6ED]">
-                    @forelse ($jadwalPemeriksaan as $jadwal)
-                        @php
-                            $tanggal = \Carbon\Carbon::parse($jadwal->tanggal);
+                    <td class="{{ $tdClass }} whitespace-nowrap">
+                        {{ $namaPosyandu }}
+                    </td>
 
-                            $namaKelurahan = $jadwal->wilayah?->kelurahanDesa?->nama_kelurahan_desa
-                                ?? $jadwal->wilayah?->nama_wilayah
-                                ?? '-';
+                    <td class="{{ $tdClass }}">
+                        {{ $namaKaders }}
+                    </td>
 
-                            $catatan = $jadwal->pemeriksaan?->catatan ?? '-';
-                            $hariTanggal = $tanggal->locale('id')->translatedFormat('l, d/m/Y');
-                            $namaBidan = $jadwal->bidan?->user?->name ?? '-';
-                        @endphp
+                    <td class="{{ $tdClass }}">
+                        {{ $namaBidan }}
+                    </td>
 
-                        <tr class="jadwal-row transition-colors hover:bg-[#FCE7F0]/50"
-                            data-type="pemeriksaan"
-                            data-date="{{ $tanggal->format('Y-m-d') }}"
-                            data-search="{{ strtolower(
-                                $jadwal->jenis_kegiatan . ' ' .
-                                $jadwal->lokasi . ' ' .
-                                $namaKelurahan . ' ' .
-                                ($jadwal->bidan?->user?->name ?? '') . ' ' .
-                                $catatan
-                            ) }}">
+                    <td class="px-3 py-3.5 sm:px-4">
+                        <div class="flex flex-wrap items-center justify-center gap-2">
+                            <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}"
+                               class="{{ $btnEdit }}">
+                                Edit
+                            </a>
 
-                            <td class="{{ $tdClass }} whitespace-nowrap font-semibold text-slate-700" data-no>
-                                {{ $loop->iteration }}
-                            </td>
+                            <form action="{{ route('admin.jadwal.destroy', $jadwal->id_jadwal) }}"
+                                  method="POST"
+                                  class="m-0"
+                                  data-confirm-delete
+                                  data-name="{{ $jadwal->jenis_kegiatan }}"
+                                  data-title="Hapus jadwal {{ $jadwal->jenis_kegiatan }}?"
+                                  data-text="Jadwal akan dihapus permanen. Lanjutkan?"
+                                  data-confirm-text="Ya, Hapus">
+                                @csrf
+                                @method('DELETE')
 
-                            <td class="{{ $tdClass }} align-top">
-                                <p class="font-bold text-[#542D3D]">{{ $jadwal->jenis_kegiatan }}</p>
-                                <p class="mt-0.5 text-xs text-slate-500">{{ $jadwal->lokasi }}</p>
-                                <div class="mt-2 space-y-0.5 text-xs text-slate-700 md:hidden">
-                                    <p class="font-semibold">{{ $hariTanggal }}, {{ $formatWaktu($jadwal->waktu) }}</p>
-                                    <p>{{ $namaKelurahan }}</p>
-                                    <p>Bidan: {{ $namaBidan }}</p>
-                                    @if ($catatan !== '-') <p>Catatan: {{ $catatan }}</p> @endif
-                                </div>
-                            </td>
+                                <button type="submit" class="{{ $btnHapus }}">
+                                    Hapus
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
 
-                            <td class="{{ $tdClass }} hidden whitespace-nowrap align-top md:table-cell">
-                                <p class="font-semibold">{{ $hariTanggal }}</p>
-                                <span class="mt-1 inline-block rounded-full bg-[#FCE7F0] px-2.5 py-0.5 text-xs font-bold text-[#C9517E]">{{ $formatWaktu($jadwal->waktu) }}</span>
-                            </td>
-                            <td class="{{ $tdClass }} hidden align-top md:table-cell">
-                                <p class="font-semibold">{{ $namaKelurahan }}</p>
-                            </td>
-                            <td class="{{ $tdClass }} hidden align-top md:table-cell">
-                                <p class="font-semibold">{{ $namaBidan }}</p>
-                                <p class="mt-0.5 text-xs text-slate-500">{{ $catatan !== '-' ? 'Catatan: ' . $catatan : '' }}</p>
-                            </td>
+            @empty
+                <tr class="empty-row">
+                    <td colspan="10" class="px-5 py-12 text-center">
+                        <p class="font-bold text-[#542D3D]">
+                            Belum ada jadwal Posyandu.
+                        </p>
+                    </td>
+                </tr>
+            @endforelse
 
-                            <td class="px-3 py-3.5 sm:px-4">
-                                <div class="flex flex-wrap items-center justify-center gap-2">
-                                    <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}"
-                                       class="{{ $btnEdit }}">
-                                        Edit
-                                    </a>
-
-                                    <form action="{{ route('admin.jadwal.destroy', $jadwal->id_jadwal) }}"
-                                          method="POST"
-                                          class="m-0"
-                                          data-confirm-delete
-                                          data-name="{{ $jadwal->jenis_kegiatan }}"
-                                          data-title="Hapus jadwal {{ $jadwal->jenis_kegiatan }}?"
-                                          data-text="Jadwal akan dihapus permanen. Lanjutkan?"
-                                          data-confirm-text="Ya, Hapus">
-                                        @csrf
-                                        @method('DELETE')
-
-                                        <button type="submit" class="{{ $btnHapus }}">Hapus</button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-
-                    @empty
-                        <tr class="empty-row">
-                            <td colspan="6" class="px-5 py-12 text-center">
-                                <p class="font-bold text-[#542D3D]">Belum ada jadwal pemeriksaan ibu hamil.</p>
-                            </td>
-                        </tr>
-                    @endforelse
-
-                    <tr id="pemeriksaan-no-result" class="hidden">
-                        <td colspan="6" class="px-5 py-12 text-center">
-                            <p class="font-bold text-[#542D3D]">Jadwal pemeriksaan tidak ditemukan.</p>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        {{-- Informasi dan paginasi (10 baris per halaman) --}}
-        <div class="flex flex-col items-center justify-between gap-3 border-t border-[#F1D5E0] bg-white px-4 py-3 sm:flex-row">
-            <p id="info-jadwal" class="text-xs font-medium text-slate-600"></p>
-            <div id="nav-jadwal" class="inline-flex flex-wrap items-center justify-center gap-1"></div>
-        </div>
-
-    </div>
+            <tr id="posyandu-no-result" class="hidden">
+                <td colspan="10" class="px-5 py-12 text-center">
+                    <p class="font-bold text-[#542D3D]">
+                        Jadwal Posyandu tidak ditemukan.
+                    </p>
+                </td>
+            </tr>
+        </tbody>
+    </table>
 </div>
+
+       
+{{-- ================================= --}}
+{{-- TABEL PEMERIKSAAN IBU HAMIL --}}
+{{-- ================================= --}}
+<div id="panel-pemeriksaan" class="overflow-x-auto">
+    <table class="w-full text-left">
+        <thead class="bg-[#FCE7F0]">
+            <tr>
+                <th class="{{ $thClass }}">No</th>
+                <th class="{{ $thClass }}">Jenis Kegiatan</th>
+                <th class="{{ $thClass }}">Hari</th>
+                <th class="{{ $thClass }}">Tanggal</th>
+                <th class="{{ $thClass }}">Waktu</th>
+                <th class="{{ $thClass }}">Lokasi Kelurahan/Desa</th>
+                <th class="{{ $thClass }}">Bidan Pemeriksa</th>
+                <th class="{{ $thClass }}">Catatan</th>
+                <th class="{{ $thClass }} text-center">Aksi</th>
+            </tr>
+        </thead>
+
+        <tbody class="divide-y divide-[#F7E6ED]">
+            @forelse ($jadwalPemeriksaan as $jadwal)
+                @php
+                    $tanggal = \Carbon\Carbon::parse($jadwal->tanggal);
+
+                    $namaKelurahan = $jadwal->wilayah?->kelurahanDesa?->nama_kelurahan_desa
+                        ?? $jadwal->wilayah?->nama_wilayah
+                        ?? '-';
+
+                    $catatan = $jadwal->pemeriksaan?->catatan ?? '-';
+                    $hari = $tanggal->locale('id')->translatedFormat('l');
+                    $tanggalFormat = $tanggal->format('d/m/Y');
+                    $namaBidan = $jadwal->bidan?->user?->name ?? '-';
+                @endphp
+
+                <tr class="jadwal-row transition-colors hover:bg-[#FCE7F0]/50"
+                    data-type="pemeriksaan"
+                    data-date="{{ $tanggal->format('Y-m-d') }}"
+                    data-search="{{ strtolower(
+                        $jadwal->jenis_kegiatan.' '.
+                        $namaKelurahan.' '.
+                        $namaBidan.' '.
+                        $catatan
+                    ) }}">
+
+                    <td class="{{ $tdClass }} whitespace-nowrap font-semibold" data-no>
+                        {{ $loop->iteration }}
+                    </td>
+
+                    <td class="{{ $tdClass }}">
+                        <span class="font-bold text-[#542D3D]">
+                            {{ $jadwal->jenis_kegiatan }}
+                        </span>
+                    </td>
+
+                    <td class="{{ $tdClass }} whitespace-nowrap">
+                        {{ $hari }}
+                    </td>
+
+                    <td class="{{ $tdClass }} whitespace-nowrap">
+                        {{ $tanggalFormat }}
+                    </td>
+
+                    <td class="{{ $tdClass }} whitespace-nowrap">
+                        {{ $formatWaktu($jadwal->waktu) }}
+                    </td>
+
+                    <td class="{{ $tdClass }}">
+                        {{ $namaKelurahan }}
+                    </td>
+
+                    <td class="{{ $tdClass }}">
+                        {{ $namaBidan }}
+                    </td>
+
+                    <td class="{{ $tdClass }}">
+                        {{ $catatan }}
+                    </td>
+
+                    <td class="px-3 py-3.5 sm:px-4">
+                        <div class="flex flex-wrap items-center justify-center gap-2">
+                            <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}"
+                               class="{{ $btnEdit }}">
+                                Edit
+                            </a>
+
+                            <form action="{{ route('admin.jadwal.destroy', $jadwal->id_jadwal) }}"
+                                  method="POST"
+                                  class="m-0"
+                                  data-confirm-delete
+                                  data-name="{{ $jadwal->jenis_kegiatan }}"
+                                  data-title="Hapus jadwal {{ $jadwal->jenis_kegiatan }}?"
+                                  data-text="Jadwal akan dihapus permanen. Lanjutkan?"
+                                  data-confirm-text="Ya, Hapus">
+                                @csrf
+                                @method('DELETE')
+
+                                <button type="submit" class="{{ $btnHapus }}">
+                                    Hapus
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+
+            @empty
+                <tr class="empty-row">
+                    <td colspan="9" class="px-5 py-12 text-center">
+                        <p class="font-bold text-[#542D3D]">
+                            Belum ada jadwal pemeriksaan ibu hamil.
+                        </p>
+                    </td>
+                </tr>
+            @endforelse
+
+            <tr id="pemeriksaan-no-result" class="hidden">
+                <td colspan="9" class="px-5 py-12 text-center">
+                    <p class="font-bold text-[#542D3D]">
+                        Jadwal pemeriksaan tidak ditemukan.
+                    </p>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+</div>
+
 @endsection
 
 @push('scripts')
@@ -475,7 +515,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         tambahJadwal.href = `{{ route('admin.jadwal.create') }}?tipe=${tipe}`;
 
-        searchInput.placeholder = posyanduAktif ? 'Cari Posyandu' : 'Cari Kegiatan dan Nama Kegiatan';
+        searchInput.placeholder = posyanduAktif ? 'Cari Posyandu' : 'Cari Kegiatan';
 
         searchInput.value = '';
         filterTanggal.value = '';

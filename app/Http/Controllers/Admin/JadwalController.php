@@ -33,28 +33,42 @@ class JadwalController extends Controller
   /**
  * Data pilihan form yang dibatasi berdasarkan Puskesmas Admin.
  */
+/**
+ * Data pilihan form yang dibatasi berdasarkan Puskesmas Admin.
+ */
 private function dataForm(Admin $admin): array
 {
     $puskesmasId = $admin->puskesmas_id;
 
-    // Kelurahan/Desa dalam wilayah Puskesmas Admin.
-    $kelurahanDesas = KelurahanDesa::where('puskesmas_id', $puskesmasId)
-        ->orderBy('nama_kelurahan_desa')
+    // Wilayah kerja yang sudah terdaftar pada Puskesmas Admin.
+    $wilayahs = WilayahKerja::where('puskesmas_id', $puskesmasId)
+        ->with('kelurahanDesa')
         ->get();
 
-    // RW beserta Kelurahan/Desa.
-    $rws = Rw::whereHas('kelurahanDesa', function ($query) use ($puskesmasId) {
-        $query->where('puskesmas_id', $puskesmasId);
-    })
+    // Hanya RW yang sudah terdaftar di wilayah_kerja.
+    $rwTerdaftar = $wilayahs
+        ->pluck('rw_id')
+        ->filter()
+        ->unique()
+        ->values();
+
+    $rws = Rw::whereIn('id', $rwTerdaftar)
         ->with('kelurahanDesa')
         ->orderBy('nomor_rw')
         ->get();
 
+    // Kelurahan/Desa hanya dari wilayah kerja yang terdaftar.
+    $kelurahanDesas = $wilayahs
+        ->pluck('kelurahanDesa')
+        ->filter()
+        ->unique('id')
+        ->values();
+
     // Menghitung jumlah RT berdasarkan RW.
-$jumlahRtPerRw = Rt::select('rw_id')
-    ->selectRaw('COUNT(*) as jumlah_rt')
-    ->groupBy('rw_id')
-    ->pluck('jumlah_rt', 'rw_id');
+    $jumlahRtPerRw = Rt::select('rw_id')
+        ->selectRaw('COUNT(*) as jumlah_rt')
+        ->groupBy('rw_id')
+        ->pluck('jumlah_rt', 'rw_id');
 
     // Bidan beserta wilayah kerja dan Kelurahan/Desa.
     $bidans = Bidan::whereHas('wilayahKerja', function ($query) use ($puskesmasId) {
@@ -70,13 +84,6 @@ $jumlahRtPerRw = Rt::select('rw_id')
         ->with(['user', 'wilayahKerja.kelurahanDesa'])
         ->get();
 
-    // Tetap disediakan untuk form Jadwal Pemeriksaan.
-    $wilayahs = WilayahKerja::where('puskesmas_id', $puskesmasId)
-        ->with('kelurahanDesa')
-        ->get()
-        ->unique('kelurahan_desa_id')
-        ->values();
-
     return compact(
         'kelurahanDesas',
         'rws',
@@ -87,17 +94,15 @@ $jumlahRtPerRw = Rt::select('rw_id')
     );
 }
 
-    /**
-     * Memastikan RW berada di wilayah kerja Puskesmas Admin.
-     */
-    private function rwValid(int $rwId, Admin $admin): bool
-    {
-        return Rw::where('id', $rwId)
-            ->whereHas('kelurahanDesa', function ($query) use ($admin) {
-                $query->where('puskesmas_id', $admin->puskesmas_id);
-            })
-            ->exists();
-    }
+  /**
+ * Memastikan RW sudah terdaftar di wilayah kerja Puskesmas Admin.
+ */
+private function rwValid(int $rwId, Admin $admin): bool
+{
+    return WilayahKerja::where('puskesmas_id', $admin->puskesmas_id)
+        ->where('rw_id', $rwId)
+        ->exists();
+}
 
     /**
      * Memastikan Bidan berada di wilayah kerja Puskesmas Admin.

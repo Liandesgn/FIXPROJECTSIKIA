@@ -127,27 +127,53 @@
                             {{ $edukasi->ringkasan }}
                         </p>
                     </div>
+{{-- Footer kartu --}}
+<div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#F7E6ED] bg-[#FFF7FA] px-5 py-3">
 
-                    {{-- Footer kartu --}}
-                    <div class="flex items-center justify-between gap-3 border-t border-[#F7E6ED] bg-[#FFF7FA] px-5 py-3">
+    @if ($edukasi->file_materi)
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[#A83E68]">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M14 2v6h6M8 13h8M8 17h5"/>
+            </svg>
+            PDF
+        </span>
+    @else
+        <span></span>
+    @endif
 
-                        @if ($edukasi->file_materi)
-                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[#A83E68]">
-                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M14 2v6h6M8 13h8M8 17h5"/>
-                                </svg>
-                                PDF
-                            </span>
-                        @else
-                            <span></span>
-                        @endif
+    <div class="flex flex-wrap items-center gap-2">
 
-<a href="{{ route('admin.edukasi.show', $edukasi->id_materi) }}"
-   class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#C9517E] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.97]">
-    Baca
-</a>
-                    </div>
+        {{-- Baca --}}
+        <a href="{{ route('admin.edukasi.show', $edukasi->id_materi) }}"
+           class="inline-flex h-8 items-center justify-center rounded-lg bg-[#C9517E] px-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#B7436D]">
+            Baca
+        </a>
+
+        {{-- Edit --}}
+        <a href="{{ route('admin.edukasi.edit', $edukasi->id_materi) }}"
+           class="inline-flex h-8 items-center justify-center rounded-lg border border-[#E99AB7] bg-white px-3 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0]">
+            Edit
+        </a>
+
+        {{-- Hapus --}}
+        <form action="{{ route('admin.edukasi.destroy', $edukasi->id_materi) }}"
+              method="POST"
+              onsubmit="return confirm('Apakah kamu yakin ingin menghapus materi edukasi ini?')">
+            @csrf
+            @method('DELETE')
+
+            <button type="submit"
+                    class="inline-flex h-8 items-center justify-center rounded-lg border border-red-200 bg-white px-3 text-xs font-bold text-red-600 transition hover:bg-red-50">
+                Hapus
+            </button>
+        </form>
+
+    </div>
+</div>
 
                 </article>
             @endforeach
@@ -285,6 +311,151 @@
                         Simpan Edukasi
                     </button>
                 </div>
+            </form>
+        </div>
+    </div>
+@endif
+
+{{-- EDIT EDUKASI --}}
+@if ($editingEdukasi)
+    <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+        <div class="my-8 w-full max-w-2xl rounded-2xl bg-white shadow-xl">
+
+            <div class="flex items-center justify-between border-b border-[#F1D5E0] px-6 py-4">
+                <h2 class="text-xl font-bold text-[#542D3D]">
+                    Edit Edukasi
+                </h2>
+
+                <a href="{{ route('admin.edukasi.index') }}"
+                   class="text-2xl font-bold text-slate-500 hover:text-[#C9517E]"
+                   aria-label="Tutup">
+                    &times;
+                </a>
+            </div>
+
+            <form action="{{ route('admin.edukasi.update', $editingEdukasi->id_materi) }}"
+                  method="POST"
+                  enctype="multipart/form-data"
+                  class="space-y-4 p-6">
+
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <label for="edit_judul" class="mb-1 block text-sm font-semibold text-[#542D3D]">
+                        Judul Edukasi
+                    </label>
+
+                    <input type="text"
+                           id="edit_judul"
+                           name="judul"
+                           value="{{ old('judul', $editingEdukasi->judul) }}"
+                           class="{{ $inputClass }}"
+                           required>
+
+                    @error('judul')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="edit_kategori" class="mb-1 block text-sm font-semibold text-[#542D3D]">
+                        Kategori
+                    </label>
+
+                    <select id="edit_kategori"
+                            name="kategori"
+                            class="{{ $inputClass }}"
+                            required>
+                        <option value="">Pilih kategori</option>
+
+                        @foreach ($daftarKategori as $item)
+                            <option value="{{ $item }}"
+                                @selected(old('kategori', $editingEdukasi->kategori) === $item)>
+                                {{ $item }}
+                            </option>
+                        @endforeach
+                    </select>
+
+                    @error('kategori')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="edit_ringkasan" class="mb-1 block text-sm font-semibold text-[#542D3D]">
+                        Ringkasan
+                    </label>
+
+                    <textarea id="edit_ringkasan"
+                              name="ringkasan"
+                              rows="3"
+                              class="{{ $inputClass }}"
+                              required>{{ old('ringkasan', $editingEdukasi->ringkasan) }}</textarea>
+
+                    @error('ringkasan')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="edit_isi" class="mb-1 block text-sm font-semibold text-[#542D3D]">
+                        Isi Materi
+                    </label>
+
+                    <textarea id="edit_isi"
+                              name="isi"
+                              rows="6"
+                              class="{{ $inputClass }}"
+                              required>{{ old('isi', $editingEdukasi->isi) }}</textarea>
+
+                    @error('isi')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="edit_file_materi" class="mb-1 block text-sm font-semibold text-[#542D3D]">
+                        File Materi (PDF, opsional)
+                    </label>
+
+                    @if ($editingEdukasi->file_materi)
+                        <p class="mb-2 text-sm text-slate-600">
+                            PDF saat ini:
+                            <a href="{{ route('admin.edukasi.download', $editingEdukasi->id_materi) }}"
+                               class="font-semibold text-[#C9517E] hover:underline">
+                                Lihat PDF
+                            </a>
+                        </p>
+                    @endif
+
+                    <input type="file"
+                           id="edit_file_materi"
+                           name="file_materi"
+                           accept=".pdf,application/pdf"
+                           class="{{ $inputClass }}">
+
+                    <p class="mt-1 text-xs text-slate-500">
+                        Kosongkan jika tidak ingin mengganti PDF yang sekarang.
+                    </p>
+
+                    @error('file_materi')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="flex justify-end gap-3 border-t border-[#F1D5E0] pt-4">
+                    <a href="{{ route('admin.edukasi.index') }}"
+                       class="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#F1D5E0] px-5 text-sm font-semibold text-[#542D3D] hover:bg-[#FFF7FA]">
+                        Batal
+                    </a>
+
+                    <button type="submit"
+                            class="min-h-11 rounded-xl bg-[#C9517E] px-5 text-sm font-semibold text-white hover:bg-[#B7436D]">
+                        Simpan Perubahan
+                    </button>
+                </div>
+
             </form>
         </div>
     </div>

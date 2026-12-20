@@ -275,18 +275,19 @@ class KaderController extends Controller
     /**
      * Mengambil seluruh wilayah kerja dalam Puskesmas Admin.
      */
-    private function wilayahs(int $puskesmasId)
-    {
-        return WilayahKerja::query()
-            ->with([
-                'kecamatan',
-                'puskesmas',
-                'kelurahanDesa',
-            ])
-            ->where('puskesmas_id', $puskesmasId)
-            ->orderBy('id')
-            ->get();
-    }
+   private function wilayahs(int $puskesmasId)
+{
+    return WilayahKerja::query()
+        ->with([
+            'kecamatan',
+            'puskesmas',
+            'kelurahanDesa',
+            'rw.rt',
+        ])
+        ->where('puskesmas_id', $puskesmasId)
+        ->orderBy('id')
+        ->get();
+}
 
     /**
      * Memastikan wilayah yang dipilih berada di Puskesmas Admin.

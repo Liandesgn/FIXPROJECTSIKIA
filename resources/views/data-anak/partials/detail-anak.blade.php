@@ -690,13 +690,13 @@ $jumlahKolom = $isAdmin ? 6 : 7;
                         data-grafik="{{ $kolom }}"
                         class="{{ $kolom !== 'berat_badan' ? 'hidden' : '' }}"
                     >
-                        @if ($grafik['jumlah'] < 2)
+                        @if ($grafik['jumlah'] < 1)
                             <div class="flex min-h-40 flex-col items-center justify-center rounded-xl bg-[#FFF5F8] px-4 text-center">
                                 <p class="text-sm font-semibold text-slate-600">
                                     Data belum cukup untuk grafik
                                 </p>
                                 <p class="mt-1 text-xs text-slate-500">
-                                    Diperlukan minimal 2 hasil pengukuran {{ strtolower($grafik['label']) }}.
+                                    Diperlukan minimal 1 hasil pengukuran {{ strtolower($grafik['label']) }}.
                                 </p>
                             </div>
                         @else

@@ -100,21 +100,23 @@ public function index(Request $request): View
             . ' RW ' . $rw->nomor_rw;
     }
 
-    private function ambilDaftarRw(array $data): array
-    {
-        $daftar = [];
+    
+private function ambilDaftarRw(array $data): array
+{
+    $daftar = [];
 
-        foreach ($data['desa'] as $item) {
-            foreach ($item['rw_ids'] as $rwId) {
-                $daftar[] = [
-                    'kelurahan_desa_id' => (int) $item['kelurahan_desa_id'],
-                    'rw_id' => (int) $rwId,
-                ];
-            }
+    foreach ($data['desa'] as $item) {
+        foreach ($item['rw_ids'] as $rwId) {
+            $daftar[] = [
+                'kelurahan_desa_id' => (int) $item['kelurahan_desa_id'],
+                'rw_id' => (int) $rwId,
+            ];
         }
-
-        return $daftar;
     }
+
+    return $daftar;
+}
+
 
     private function wilayahMasihDigunakan(WilayahKerja $wilayah): bool
     {

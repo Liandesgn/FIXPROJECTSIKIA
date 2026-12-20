@@ -198,7 +198,12 @@ class BidanController extends Controller
     private function wilayahs(int $puskesmasId)
     {
         return WilayahKerja::query()
-            ->with(['kecamatan', 'puskesmas', 'kelurahanDesa'])
+            ->with([
+                'kecamatan',
+                'puskesmas',
+                'kelurahanDesa',
+                'rw.rt',
+            ])
             ->where('puskesmas_id', $puskesmasId)
             ->orderBy('id')
             ->get();

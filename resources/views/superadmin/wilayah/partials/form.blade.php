@@ -155,47 +155,143 @@ document.addEventListener('DOMContentLoaded', function () {
             }));
     }
 
-    function layarDesa() {
-        desa.muat('Pilih Desa/Kelurahan', null, () => ambil('desa', 'puskesmas_id', inPus.value), d => {
-            const n = pilihan[d.id]?.rw.size;
-            desa.baris(namaDesa(d), n ? `${n} RW` : '', () => layarRw(d));
-        });
-    }
+   
+function layarDesa() {
+    desa.muat('Pilih Desa/Kelurahan', null, () => ambil('desa', 'puskesmas_id', inPus.value), d => {
+        const li = document.createElement('li');
+        li.className = 'rounded-lg px-2 py-2 hover:bg-[#FFF7FA]';
 
-    function layarRw(d) {
-        desa.muat(namaDesa(d), layarDesa, () => ambil('rw', 'kelurahan_desa_id', d.id), rw => {
-            const li = document.createElement('li');
-            const label = document.createElement('label');
-            label.className = 'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#542D3D] hover:bg-[#FCE7F0]';
-            const cek = document.createElement('input');
-            cek.type = 'checkbox';
-            cek.className = 'h-4 w-4 accent-[#C9517E]';
-            cek.checked = !!pilihan[d.id]?.rw.has(Number(rw.id));
-            label.append(cek, `RW ${rw.nomor_rw}`);
-            const rt = document.createElement('p');
-            rt.className = 'ml-10 pb-2 text-xs text-slate-600';
-            li.append(label, rt);
-            desa.daftar.appendChild(li);
+        const label = document.createElement('label');
+        label.className = 'flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm font-semibold text-[#542D3D]';
 
-            async function tampilRt() {
-                if (!cek.checked) return (rt.textContent = '');
-                rt.textContent = 'Memuat RT...';
-                try {
-                    const data = await ambil('rt', 'rw_id', rw.id);
-                    if (cek.checked) rt.textContent = data.length ? data.map(x => `RT ${x.nomor_rt}`).join(', ') : 'Belum ada RT.';
-                } catch (e) { rt.textContent = 'Gagal memuat RT.'; }
+        const cekDesa = document.createElement('input');
+        cekDesa.type = 'checkbox';
+        cekDesa.className = 'h-4 w-4 accent-[#C9517E]';
+        cekDesa.checked = !!pilihan[d.id];
+
+        const nama = document.createElement('span');
+        nama.textContent = namaDesa(d);
+
+        label.append(cekDesa, nama);
+
+        const daftarRw = document.createElement('div');
+        daftarRw.className = 'ml-7 mt-1 space-y-1';
+
+        li.append(label, daftarRw);
+        desa.daftar.appendChild(li);
+
+        async function tampilkanRw() {
+            daftarRw.innerHTML = '';
+
+            const p = pilihan[d.id];
+            if (!p) return;
+
+            const info = document.createElement('p');
+            info.className = 'py-1 text-xs font-semibold text-[#C9517E]';
+            info.textContent = 'Pilih RW:';
+            daftarRw.appendChild(info);
+
+            try {
+                const dataRw = await ambil('rw', 'kelurahan_desa_id', d.id);
+
+                if (!pilihan[d.id]) return;
+
+                if (!dataRw.length) {
+                    const kosong = document.createElement('p');
+                    kosong.className = 'text-xs text-slate-500';
+                    kosong.textContent = 'Belum ada RW.';
+                    daftarRw.appendChild(kosong);
+                    return;
+                }
+
+                dataRw.forEach(rw => {
+                    const baris = document.createElement('div');
+
+                    const labelRw = document.createElement('label');
+                    labelRw.className = 'flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-[#542D3D] hover:bg-[#FCE7F0]';
+
+                    const cekRw = document.createElement('input');
+                    cekRw.type = 'checkbox';
+                    cekRw.className = 'h-4 w-4 accent-[#C9517E]';
+                    cekRw.checked = pilihan[d.id]?.rw.has(Number(rw.id)) || false;
+
+                    const teksRw = document.createElement('span');
+                    teksRw.textContent = `RW ${rw.nomor_rw}`;
+
+                    labelRw.append(cekRw, teksRw);
+
+                    const rt = document.createElement('p');
+                    rt.className = 'ml-6 pb-1 text-xs text-slate-500';
+
+                    baris.append(labelRw, rt);
+                    daftarRw.appendChild(baris);
+
+                    async function tampilRt() {
+                        if (!cekRw.checked) {
+                            rt.textContent = '';
+                            return;
+                        }
+
+                        rt.textContent = 'Memuat RT...';
+
+                        try {
+                            const dataRt = await ambil('rt', 'rw_id', rw.id);
+
+                            if (cekRw.checked) {
+                                rt.textContent = dataRt.length
+                                    ? dataRt.map(x => `RT ${x.nomor_rt}`).join(', ')
+                                    : 'Belum ada RT.';
+                            }
+                        } catch (e) {
+                            rt.textContent = 'Gagal memuat RT.';
+                        }
+                    }
+
+                    cekRw.addEventListener('change', () => {
+                        const p = pilihan[d.id];
+                        if (!p) return;
+
+                        if (cekRw.checked) {
+                            p.rw.add(Number(rw.id));
+                        } else {
+                            p.rw.delete(Number(rw.id));
+                        }
+
+                        tampilRt();
+                        perbarui();
+                    });
+
+                    tampilRt();
+                });
+            } catch (e) {
+                const gagal = document.createElement('p');
+                gagal.className = 'text-xs text-red-500';
+                gagal.textContent = 'Gagal memuat daftar RW.';
+                daftarRw.appendChild(gagal);
+            }
+        }
+
+        cekDesa.addEventListener('change', () => {
+            if (cekDesa.checked) {
+                pilihan[d.id] ??= {
+                    nama: namaDesa(d),
+                    rw: new Set()
+                };
+
+                tampilkanRw();
+            } else {
+                delete pilihan[d.id];
+                daftarRw.innerHTML = '';
             }
 
-            cek.addEventListener('change', () => {
-                const p = pilihan[d.id] ??= { nama: namaDesa(d), rw: new Set() };
-                cek.checked ? p.rw.add(Number(rw.id)) : p.rw.delete(Number(rw.id));
-                if (!p.rw.size) delete pilihan[d.id];
-                tampilRt();
-                perbarui();
-            });
-            tampilRt();
+            perbarui();
         });
-    }
+
+        if (cekDesa.checked) {
+            tampilkanRw();
+        }
+    });
+}
 
     function perbarui() {
         const dinamis = document.getElementById('inputDinamis');

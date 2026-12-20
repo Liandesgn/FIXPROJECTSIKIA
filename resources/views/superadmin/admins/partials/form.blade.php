@@ -1,58 +1,89 @@
-@php
-    $admin = $admin ?? null;
-    $isEdit = (bool) $admin;
 
-    $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 hover:border-[#C9517E]/70 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
-    $pwdClass = str_replace('mt-1.5 ', '', $fieldClass);
+@php
+    $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
-    $hintClass = 'mt-1 text-xs text-slate-500';
 
-    $puskesmasTerpakai = collect($puskesmasTerpakai ?? []);
-    $listKecamatan = collect($kecamatans ?? []);
-    $listPuskesmas = collect($puskesmas ?? []);
+    $akun = $user?->bidan ?? $user?->kader;
+    $wilayahTerpilih = old('wilayah_kerja_id', $akun?->wilayah_kerja_id ?? '');
 
-    $selectedPuskesmas = old('puskesmas_id', $admin?->puskesmas_id ?? '');
-    $selectedKecamatan = old('kecamatan_id', $admin?->puskesmas?->kecamatan_id ?? '');
+    $listWilayah = collect($wilayahs ?? []);
 
-    // Kalau kecamatan kosong tapi puskesmas ada, ambil kecamatan dari puskesmas itu
-    if ($selectedKecamatan === '' || $selectedKecamatan === null) {
-        $selectedKecamatan = $listPuskesmas
-            ->first(fn ($p) => (string) $p->id === (string) $selectedPuskesmas)?->kecamatan_id ?? '';
-    }
+    // Membuat nama Desa/Kelurahan.
+    $labelKelurahan = function ($kd) {
+        $nama = trim((string) $kd->nama_kelurahan_desa);
+        $jenis = ucfirst(trim((string) $kd->jenis));
 
-    // Tambahkan kata "Puskesmas" hanya jika namanya belum memuatnya
-    $labelPuskesmas = function ($nama) {
-        $nama = trim((string) $nama);
+        if (
+            $jenis === '' ||
+            \Illuminate\Support\Str::startsWith(
+                \Illuminate\Support\Str::lower($nama),
+                \Illuminate\Support\Str::lower($jenis)
+            )
+        ) {
+            return $nama;
+        }
 
-        return \Illuminate\Support\Str::startsWith(\Illuminate\Support\Str::lower($nama), 'puskesmas')
-            ? $nama
-            : 'Puskesmas ' . $nama;
+        return $jenis . ' ' . $nama;
     };
 
-    // Data dropdown bertingkat
-    $itemsKecamatan = $listKecamatan
-        ->sortBy('nama_kecamatan')
-        ->map(fn ($k) => ['value' => $k->id, 'label' => $k->nama_kecamatan, 'parent' => ''])
-        ->values()
-        ->all();
-
-    $itemsPuskesmas = $listPuskesmas
-        ->sortBy('nama_puskesmas')
-        ->map(function ($p) use ($puskesmasTerpakai, $isEdit, $admin, $labelPuskesmas) {
-            $terpakai = $puskesmasTerpakai->contains($p->id)
-                && ! ($isEdit && (int) $admin->puskesmas_id === (int) $p->id);
-
+    // Daftar Desa/Kelurahan tanpa nama yang berulang.
+    $itemsDesa = $listWilayah
+        ->filter(fn ($w) => $w->kelurahanDesa)
+        ->unique('kelurahan_desa_id')
+        ->map(function ($w) use ($labelKelurahan) {
             return [
-                'value'    => $p->id,
-                'label'    => $labelPuskesmas($p->nama_puskesmas) . ($terpakai ? ' (Sudah memiliki Admin)' : ''),
-                'parent'   => $p->kecamatan_id,
-                'disabled' => $terpakai,
+                'value' => (string) $w->kelurahan_desa_id,
+                'label' => $labelKelurahan($w->kelurahanDesa),
             ];
         })
+        ->sortBy('label')
         ->values()
         ->all();
+
+    // Daftar RW dan RT yang dinaungi Puskesmas Admin.
+    $itemsRw = $listWilayah
+        ->filter(fn ($w) => $w->rw)
+        ->map(function ($w) {
+            $nomorRw = str_pad(
+                (string) $w->rw->nomor_rw,
+                3,
+                '0',
+                STR_PAD_LEFT
+            );
+
+            $daftarRt = $w->rw->rt
+                ->sortBy('nomor_rt')
+                ->map(function ($rt) {
+                    return 'RT ' . str_pad(
+                        (string) $rt->nomor_rt,
+                        3,
+                        '0',
+                        STR_PAD_LEFT
+                    );
+                })
+                ->implode(', ');
+
+            return [
+                // Nilai yang disimpan tetap ID WilayahKerja.
+                'value' => (string) $w->id,
+                'label' => 'RW ' . $nomorRw . ' — ' . ($daftarRt ?: 'Belum ada RT'),
+                'parent' => (string) $w->kelurahan_desa_id,
+            ];
+        })
+        ->sortBy('label')
+        ->values()
+        ->all();
+
+    // Mengambil Desa/Kelurahan dari RW yang sudah dipilih.
+    $wilayahSaatIni = $listWilayah->firstWhere('id', $wilayahTerpilih);
+
+    $desaTerpilih = old(
+        'kelurahan_desa_id',
+        $wilayahSaatIni?->kelurahan_desa_id ?? ''
+    );
 @endphp
+
 
 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 

@@ -1,47 +1,87 @@
 @php
     $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
-
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
 
     $akun = $user?->bidan ?? $user?->kader;
-
-    // Saat edit, tampilkan wilayah lama.
-    // Saat tambah, Admin harus memilih wilayah sendiri.
-    $wilayahTerpilih = old(
-        'wilayah_kerja_id',
-        $akun?->wilayah_kerja_id ?? ''
-    );
+    $wilayahTerpilih = old('wilayah_kerja_id', $akun?->wilayah_kerja_id ?? '');
 
     $listWilayah = collect($wilayahs ?? []);
 
-    // Tambahkan kata "Desa" / "Kelurahan" hanya jika namanya belum memuatnya
+    // Membuat label Desa/Kelurahan.
     $labelKelurahan = function ($kd) {
-        $nama  = trim((string) $kd->nama_kelurahan_desa);
+        $nama = trim((string) $kd->nama_kelurahan_desa);
         $jenis = ucfirst(trim((string) $kd->jenis));
 
-        if ($jenis === '' || \Illuminate\Support\Str::startsWith(\Illuminate\Support\Str::lower($nama), \Illuminate\Support\Str::lower($jenis))) {
+        if (
+            $jenis === '' ||
+            \Illuminate\Support\Str::startsWith(
+                \Illuminate\Support\Str::lower($nama),
+                \Illuminate\Support\Str::lower($jenis)
+            )
+        ) {
             return $nama;
         }
 
         return $jenis . ' ' . $nama;
     };
 
-    // Daftar Kelurahan/Desa wilayah kerja (Puskesmas otomatis mengikuti Admin). Nilai yang dikirim = wilayah_kerja_id
-    $itemsKelurahan = $listWilayah
-        ->filter(fn ($w) => $w->puskesmas)
+    // Mengambil daftar Desa/Kelurahan tanpa duplikat.
+    $itemsDesa = $listWilayah
+        ->filter(fn ($w) => $w->kelurahanDesa)
+        ->unique('kelurahan_desa_id')
         ->map(function ($w) use ($labelKelurahan) {
-            $kd = $w->kelurahanDesa;
-
             return [
-                'value'  => $w->id,
-                'label'  => $kd ? $labelKelurahan($kd) : 'Wilayah #' . $w->id,
-                'parent' => $w->puskesmas->id,
+                'value' => (string) $w->kelurahan_desa_id,
+                'label' => $labelKelurahan($w->kelurahanDesa),
             ];
         })
         ->sortBy('label')
         ->values()
         ->all();
+
+    // Mengambil daftar RW beserta RT yang dinaungi.
+    $itemsRw = $listWilayah
+        ->filter(fn ($w) => $w->rw)
+        ->map(function ($w) {
+            $nomorRw = str_pad((string) $w->rw->nomor_rw, 3, '0', STR_PAD_LEFT);
+
+            $daftarRt = $w->rw->rt
+                ->sortBy('nomor_rt')
+                ->map(function ($rt) {
+                    return 'RT ' . str_pad(
+                        (string) $rt->nomor_rt,
+                        3,
+                        '0',
+                        STR_PAD_LEFT
+                    );
+                })
+                ->implode(', ');
+
+            if ($daftarRt === '') {
+                $daftarRt = 'Belum ada RT';
+            }
+
+            return [
+                // Nilai akhir tetap ID WilayahKerja.
+                'value' => (string) $w->id,
+                'label' => 'RW ' . $nomorRw . ' — ' . $daftarRt,
+
+                // Digunakan untuk menghubungkan RW dengan Desa/Kelurahan.
+                'parent' => (string) $w->kelurahan_desa_id,
+            ];
+        })
+        ->sortBy('label')
+        ->values()
+        ->all();
+
+    // Menentukan Desa/Kelurahan dari RW yang sedang dipilih.
+    $wilayahSaatIni = $listWilayah->firstWhere('id', $wilayahTerpilih);
+
+    $desaTerpilih = old(
+        'kelurahan_desa_id',
+        $wilayahSaatIni?->kelurahan_desa_id ?? ''
+    );
 @endphp
 
 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -158,30 +198,35 @@
         @enderror
     </div>
 
-    {{-- Wilayah Kerja: pilih Kelurahan/Desa (Puskesmas otomatis dari Admin) --}}
-    <div class="sm:col-span-2">
-       @include('partials.dropdown-bertingkat', [
-    'ddId' => 'wilayah_kerja',
-    'ddLabel' => 'Wilayah Kerja',
-    'ddPlaceholder' => 'Pilih Kelurahan/Desa',
-    'ddHint' => 'Pilih Kelurahan/Desa penugasan.',
-    'ddLevels' => [
-        [
-            'title' => 'Pilih Kelurahan / Desa',
-            'items' => $itemsKelurahan,
+  {{-- Wilayah Kerja: pilih Desa/Kelurahan lalu RW --}}
+<div class="sm:col-span-2">
+    @include('partials.dropdown-bertingkat', [
+        'ddId' => 'wilayah_kerja',
+        'ddLabel' => 'Wilayah Kerja',
+        'ddPlaceholder' => 'Pilih Desa/Kelurahan dan RW',
+        'ddHint' => 'Pilih Desa/Kelurahan terlebih dahulu, kemudian pilih RW. Daftar RT yang dinaungi akan ditampilkan pada pilihan RW.',
+        'ddLevels' => [
+            [
+                'title' => 'Pilih Desa / Kelurahan',
+                'items' => $itemsDesa,
+            ],
+            [
+                'title' => 'Pilih RW',
+                'items' => $itemsRw,
+            ],
         ],
-    ],
-    'ddHidden' => [
-        [
-            'name' => 'wilayah_kerja_id',
-            'level' => 0,
-            'value' => $wilayahTerpilih,
+        'ddHidden' => [
+            [
+                'name' => 'wilayah_kerja_id',
+                'level' => 1,
+                'value' => $wilayahTerpilih,
+            ],
         ],
-    ],
-    'ddSelected' => [$wilayahTerpilih],
-])
-    </div>
-
+        'ddSelected' => [
+            $desaTerpilih,
+            $wilayahTerpilih,
+        ],
+    ])
 </div>
 
 @once

@@ -234,13 +234,17 @@
                         }
                     }
 
-                    function open() {
-                        working = committed.slice();
-                        depth = committed.length === levels.length ? last : 0;
-                        render();
-                        panel.classList.remove('hidden');
-                        btn.setAttribute('aria-expanded', 'true');
-                    }
+                   function open() {
+                    working = committed.slice();
+
+                    // Jika data Edit sudah lengkap, langsung tampilkan daftar RW.
+                    // Jika belum lengkap, mulai dari pilihan Desa.
+                    depth = committed.length === levels.length ? last : 0;
+
+                    render();
+                    panel.classList.remove('hidden');
+                    btn.setAttribute('aria-expanded', 'true');
+                }
 
                     function close() {
                         panel.classList.add('hidden');

@@ -94,11 +94,11 @@ class WilayahKerjaRequest extends FormRequest
                     'min:1',
                 ],
 
-                'desa.*.rw_ids.*' => [
-                    'required',
-                    'integer',
-                    'distinct',
-                ],
+               'desa.*.rw_ids.*' => [
+                'required',
+                'integer',
+                'distinct',
+            ],
             ];
 
             foreach ($this->input('desa', []) as $index => $item) {
