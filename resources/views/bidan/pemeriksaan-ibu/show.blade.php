@@ -39,6 +39,7 @@
     'pemeriksaanIbuTerakhir' => $pemeriksaanTerakhir ?? null,
     'filterPeriode' => false,
     'base' => 'bidan',
+    'dari' => $dariDataIbu ? 'data-ibu' : 'pemeriksaan',
 ])
 
 </div>

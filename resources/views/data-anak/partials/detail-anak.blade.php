@@ -164,6 +164,13 @@
     $zScoreTbu      = $pemeriksaanTerakhir?->z_score_tbu;
     $risikoTerakhir = $pemeriksaanTerakhir?->tingkat_risiko;
 
+    $alasanStatusAnak = fn ($status) => match ($kunciStatus($status)) {
+        'waspada' => 'Pertumbuhan perlu dipantau',
+        'pendek' => 'Tinggi badan di bawah standar',
+        'sangat_pendek' => 'Tinggi badan jauh di bawah standar',
+        default => '-',
+    };
+
     [$statusGiziLabel, $statusGiziWarna] = $statusGizi($pemeriksaanTerakhir);
 
     // Semua imunisasi dan vitamin anak: dari Admin (tanpa pemeriksaan) dan dari Posyandu.
@@ -607,6 +614,13 @@ $jumlahKolom = $isAdmin ? 6 : 7;
             <dt>{{ $isAdmin ? 'Pemeriksaan' : 'Pengukuran terakhir' }}</dt>
             <dd class="break-words text-base font-bold text-[#542D3D]">
                 {{ $formatTanggal($tanggalTerakhir) }}
+            </dd>
+        </div>
+
+        <div class="col-span-2 flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs">
+            <dt>Alasan</dt>
+            <dd class="break-words text-base font-bold text-[#542D3D]">
+                {{ $alasanStatusAnak($statusStunting) }}
             </dd>
         </div>
 

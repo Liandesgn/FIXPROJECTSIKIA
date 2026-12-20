@@ -154,23 +154,21 @@ class Ibu extends Model
         ?? $user->kader?->wilayah_kerja_id
         ?? $user->wilayah_kerja_id;
 
-  // Kader boleh melihat ibu dari semua RW
-// dalam kelurahan/desa penugasannya.
-if ($user->hasRole('kader')) {
-    $kelurahanId = $wilayahId
-        ? WilayahKerja::query()
-            ->whereKey($wilayahId)
-            ->value('kelurahan_desa_id')
-        : null;
+    // Bidan dan Kader melihat ibu dari semua RW dalam kelurahan/desa penugasannya.
+    if ($user->hasRole('kader') || $user->hasRole('bidan')) {
+        $kelurahanId = $wilayahId
+            ? WilayahKerja::query()
+                ->whereKey($wilayahId)
+                ->value('kelurahan_desa_id')
+            : null;
 
-    return $kelurahanId
-        ? $query->whereHas('rt.rw', function ($rwQuery) use ($kelurahanId) {
-            $rwQuery->where('kelurahan_desa_id', $kelurahanId);
-        })
-        : $query->whereRaw('1 = 0');
-}
+        return $kelurahanId
+            ? $query->whereHas('rt.rw', function ($rwQuery) use ($kelurahanId) {
+                $rwQuery->where('kelurahan_desa_id', $kelurahanId);
+            })
+            : $query->whereRaw('1 = 0');
+    }
 
-    // Bidan tetap hanya melihat wilayah penugasannya.
     return $wilayahId
         ? $query->where('wilayah_kerja_id', $wilayahId)
         : $query->whereRaw('1 = 0');

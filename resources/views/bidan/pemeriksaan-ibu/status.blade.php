@@ -20,79 +20,80 @@
             ? 'bg-amber-100 text-amber-700'
             : ($tingkatRisiko === 'rendah' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'));
 
-    // Mengambil kode faktor risiko dari database.
+    $alasanRisiko = match ($tingkatRisiko) {
+        'tinggi' => 'Indikasi preeklamsia',
+        'sedang' => 'Tekanan darah meningkat',
+        'rendah' => '-',
+        default => '-',
+    };
+
     $faktorRisiko = collect(explode(';', $pemeriksaan->faktor_risiko ?? ''))
         ->map(fn ($faktor) => trim($faktor))
         ->filter()
         ->values();
 
-    // Keterangan setiap kode faktor risiko.
-   // Menyiapkan nilai pemeriksaan untuk keterangan faktor risiko.
-$tekananDarah = $pemeriksaan->tekanan_sistolik . '/' . $pemeriksaan->tekanan_diastolik;
+    $tekananDarah = $pemeriksaan->tekanan_sistolik . '/' . $pemeriksaan->tekanan_diastolik;
 
-$usiaMinggu = (int) $pemeriksaan->usia_kehamilan;
+    $usiaMinggu = (int) $pemeriksaan->usia_kehamilan;
 
-$proteinAsli = strtolower(trim((string) $pemeriksaan->proteinuria));
+    $proteinAsli = strtolower(trim((string) $pemeriksaan->proteinuria));
 
-$proteinTampilan = match ($proteinAsli) {
-    '+', '+1', '1', '1+' => '+1',
-    '+2', '2', '2+' => '+2',
-    '+3', '3', '3+' => '+3',
-    '+4', '4', '4+' => '+4',
-    'negatif', '0' => 'negatif',
-    default => $pemeriksaan->proteinuria,
-};
+    $proteinTampilan = match ($proteinAsli) {
+        '+', '+1', '1', '1+' => '+1',
+        '+2', '2', '2+' => '+2',
+        '+3', '3', '3+' => '+3',
+        '+4', '4', '4+' => '+4',
+        'negatif', '0' => 'negatif',
+        default => $pemeriksaan->proteinuria,
+    };
 
-// Keterangan dan status setiap kode faktor risiko.
-$daftarKeteranganFaktor = [
-    'T1' => [
-        'status' => 'Tinggi, segera rujuk',
-        'faktor' => "Tekanan darah sangat tinggi ({$tekananDarah} mmHg)",
-    ],
-    'T2' => [
-        'status' => 'Tinggi, segera rujuk',
-        'faktor' => 'Gejala berat',
-    ],
-    'T3' => [
-        'status' => 'Tinggi',
-        'faktor' => "Tekanan darah tinggi ({$tekananDarah} mmHg) disertai protein urin {$proteinTampilan}",
-    ],
-    'T4' => [
-        'status' => 'Tinggi',
-        'faktor' => "Tekanan darah tinggi ({$tekananDarah} mmHg) sebelum usia kehamilan 20 minggu",
-    ],
-    'T5' => [
-        'status' => 'Tinggi',
-        'faktor' => "Usia kehamilan {$usiaMinggu} minggu dan belum melahirkan",
-    ],
-    'S1' => [
-        'status' => 'Sedang',
-        'faktor' => "Tekanan darah meningkat ({$tekananDarah} mmHg) tanpa protein urin",
-    ],
-    'S2' => [
-        'status' => 'Sedang',
-        'faktor' => "Ada protein urin {$proteinTampilan} meski tekanan darah normal",
-    ],
-    'S3' => [
-        'status' => 'Sedang',
-        'faktor' => 'Gejala berat sebelum usia kehamilan 20 minggu',
-    ],
-    'N1' => [
-        'status' => 'Normal',
-        'faktor' => 'Tidak ditemukan faktor risiko berdasarkan pemeriksaan ini',
-    ],
-    'N2' => [
-        'status' => 'Normal + peringatan',
-        'faktor' => "Ada protein urin {$proteinTampilan} pada usia kehamilan sebelum 20 minggu",
-    ],
-];
+    $daftarKeteranganFaktor = [
+        'T1' => [
+            'status' => 'Tinggi, segera rujuk',
+            'faktor' => "Tekanan darah sangat tinggi ({$tekananDarah} mmHg)",
+        ],
+        'T2' => [
+            'status' => 'Tinggi, segera rujuk',
+            'faktor' => 'Gejala berat',
+        ],
+        'T3' => [
+            'status' => 'Tinggi',
+            'faktor' => "Tekanan darah tinggi ({$tekananDarah} mmHg) disertai protein urin {$proteinTampilan}",
+        ],
+        'T4' => [
+            'status' => 'Tinggi',
+            'faktor' => "Tekanan darah tinggi ({$tekananDarah} mmHg) sebelum usia kehamilan 20 minggu",
+        ],
+        'T5' => [
+            'status' => 'Tinggi',
+            'faktor' => "Usia kehamilan {$usiaMinggu} minggu dan belum melahirkan",
+        ],
+        'S1' => [
+            'status' => 'Sedang',
+            'faktor' => "Tekanan darah meningkat ({$tekananDarah} mmHg) tanpa protein urin",
+        ],
+        'S2' => [
+            'status' => 'Sedang',
+            'faktor' => "Ada protein urin {$proteinTampilan} meski tekanan darah normal",
+        ],
+        'S3' => [
+            'status' => 'Sedang',
+            'faktor' => 'Gejala berat sebelum usia kehamilan 20 minggu',
+        ],
+        'N1' => [
+            'status' => 'Normal',
+            'faktor' => 'Tidak ditemukan faktor risiko berdasarkan pemeriksaan ini',
+        ],
+        'N2' => [
+            'status' => 'Normal + peringatan',
+            'faktor' => "Ada protein urin {$proteinTampilan} pada usia kehamilan sebelum 20 minggu",
+        ],
+    ];
 
-    // Mengambil hanya kode yang dikenal.
     $kodeFaktorDitemukan = $faktorRisiko
         ->filter(fn ($kode) => isset($daftarKeteranganFaktor[$kode]))
         ->values();
 
-    // Menghitung faktor risiko yang benar-benar termasuk kategori risiko.
     $jumlahFaktor = $kodeFaktorDitemukan
         ->filter(fn ($kode) => str_starts_with($kode, 'T') || str_starts_with($kode, 'S'))
         ->count();
@@ -103,7 +104,6 @@ $daftarKeteranganFaktor = [
 
     $namaIbu = $ibu->user?->name ?? 'Ibu';
 
-    // Menentukan asal halaman dan tombol kembali.
     $base = $base ?? 'bidan';
     $dariDataIbu = request('dari') === 'data-ibu';
 
@@ -113,13 +113,17 @@ $daftarKeteranganFaktor = [
     } elseif ($base === 'ibu') {
         $remahRoti = 'Data Ibu / Detail / Detail Status';
         $urlKembali = route('ibu.data-ibu.show', $ibu->id);
+    } elseif ($base === 'kader') {
+        $remahRoti = 'Data Ibu / Detail / Detail Status';
+        $urlKembali = route('kader.data-ibu.show', $ibu->id);
     } else {
         $remahRoti = $dariDataIbu
             ? 'Data Ibu / Detail / Detail Status'
             : 'Pemeriksaan / Detail / Detail Status';
 
-        $urlKembali = route('bidan.pemeriksaan-ibu.show', $ibu->id)
-            . ($dariDataIbu ? '?dari=data-ibu' : '');
+        $urlKembali = $dariDataIbu
+            ? route('bidan.data-ibu.show', $ibu->id)
+            : route('bidan.pemeriksaan-ibu.show', $ibu->id);
     }
 
     $usiaKehamilanTeks = $ibu->usia_kehamilan_sekarang !== null
@@ -128,7 +132,6 @@ $daftarKeteranganFaktor = [
 
     $hplTeks = $formatTanggal($ibu->hpl);
 
-    // Menentukan aturan klasifikasi berdasarkan hasil perhitungan.
     if ($tinggi) {
         $aturan = 'Terdapat faktor risiko tinggi yang memerlukan perhatian segera.';
     } elseif ($sedang) {
@@ -139,13 +142,27 @@ $daftarKeteranganFaktor = [
         $aturan = 'Belum ada aturan klasifikasi yang tersedia.';
     }
 
-    $saran = $tinggi
-        ? 'Segera hubungi Bidan atau datang ke Puskesmas'
-        : ($sedang
-            ? 'Konsultasikan hasil pemeriksaan kepada Bidan'
-            : ($tingkatRisiko === 'rendah'
-                ? 'Lanjutkan pemeriksaan kehamilan secara rutin'
-                : 'Lakukan pemeriksaan lebih lanjut kepada Bidan'));
+    // Penyebab berdasarkan tingkat risiko.
+    $penyebabRisiko = match ($tingkatRisiko) {
+        'rendah' => 'Tidak ditemukan faktor risiko atau kelainan selama pemeriksaan kehamilan.',
+
+        'sedang' => 'Adanya peningkatan tekanan darah, riwayat hipertensi, anemia, atau faktor kesehatan lain yang memerlukan pemantauan lebih lanjut.',
+
+        'tinggi' => 'Adanya indikasi preeklamsia, tekanan darah tinggi disertai tanda gangguan organ, perdarahan, atau komplikasi kehamilan lainnya.',
+
+        default => 'Belum ada informasi penyebab karena status risiko belum diklasifikasikan.',
+    };
+
+    // Saran berdasarkan tingkat risiko.
+    $saran = match ($tingkatRisiko) {
+        'rendah' => 'Pertahankan pola hidup sehat, konsumsi makanan bergizi seimbang, minum tablet tambah darah sesuai anjuran, dan lakukan pemeriksaan kehamilan secara rutin.',
+
+        'sedang' => 'Lakukan pemantauan tekanan darah secara berkala, perhatikan pola makan dan istirahat, konsumsi obat atau suplemen sesuai anjuran tenaga kesehatan, serta lakukan pemeriksaan kehamilan sesuai jadwal atau lebih sering jika dianjurkan bidan.',
+
+        'tinggi' => 'Segera lakukan pemeriksaan lanjutan ke dokter atau rumah sakit sesuai arahan bidan. Jangan menunda pemeriksaan, pantau kondisi ibu dan janin, serta ikuti penanganan medis yang diberikan untuk mencegah komplikasi lebih lanjut.',
+
+        default => 'Lakukan pemeriksaan lebih lanjut kepada Bidan untuk mengetahui kondisi kehamilan.',
+    };
 @endphp
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
@@ -188,109 +205,81 @@ $daftarKeteranganFaktor = [
             </div>
         </div>
 
-        
-<dl class="divide-y divide-[#F7E6ED] px-5 sm:px-6">
+        <dl class="divide-y divide-[#F7E6ED] px-5 sm:px-6">
 
-    {{-- Pemeriksaan terakhir --}}
-    <div class="grid grid-cols-1 gap-1 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
-        <dt class="font-semibold text-slate-600">
-            Pemeriksaan terakhir
-        </dt>
-        <dd class="font-bold text-[#542D3D]">
-            {{ $formatTanggal($pemeriksaan->tgl_pemeriksaan) }}
-        </dd>
-    </div>
-
-    {{-- Usia kehamilan --}}
-    <div class="grid grid-cols-1 gap-1 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
-        <dt class="font-semibold text-slate-600">
-            Usia Kehamilan
-        </dt>
-        <dd class="font-bold text-[#542D3D]">
-            {{ $usiaKehamilanTeks }}
-        </dd>
-    </div>
-
-    {{-- Faktor risiko --}}
-    <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
-        <dt class="font-semibold text-slate-600">
-            Faktor Risiko
-        </dt>
-
-        <dd class="space-y-3">
-            @forelse ($kodeFaktorDitemukan as $kode)
-                @php
-                    $detail = $daftarKeteranganFaktor[$kode];
-
-                    if (str_starts_with($kode, 'T')) {
-                        $warnaKartu = 'border-red-200 bg-red-50';
-                        $warnaKode = 'bg-red-100 text-red-700';
-                    } elseif (str_starts_with($kode, 'S')) {
-                        $warnaKartu = 'border-amber-200 bg-amber-50';
-                        $warnaKode = 'bg-amber-100 text-amber-700';
-                    } else {
-                        $warnaKartu = 'border-green-200 bg-green-50';
-                        $warnaKode = 'bg-green-100 text-green-700';
-                    }
-                @endphp
-
-                <div class="rounded-xl border {{ $warnaKartu }} p-4">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $warnaKode }}">
-                            {{ $kode }}
-                        </span>
-
-                        <span class="font-bold text-[#542D3D]">
-                            {{ $detail['status'] }}
-                        </span>
-                    </div>
-
-                    <p class="mt-3 text-sm leading-relaxed text-slate-700">
-                        {{ $detail['faktor'] }}
-                    </p>
-                </div>
-            @empty
-                <p class="font-bold text-[#542D3D]">
-                    Tidak ada faktor risiko yang tercatat.
-                </p>
-            @endforelse
-        </dd>
-    </div>
-
-    {{-- Dampak faktor --}}
-    @php
-        $dampakFaktor = match ($tingkatRisiko) {
-            'tinggi' => 'Pada ibu: kejang (eklamsia), stroke, gangguan fungsi hati dan ginjal, perdarahan, bahkan kematian ibu. Pada bayi: pertumbuhan terhambat, lahir prematur, gawat janin, dan kematian dalam kandungan.',
-            'sedang' => 'Bisa berkembang menjadi preeklamsia. Meningkatkan risiko gangguan aliran darah ke plasenta, janin tumbuh kurang optimal, dan persalinan lebih awal.',
-            'rendah' => 'Kehamilan berjalan normal. Tetap lanjutkan pemeriksaan rutin supaya perubahan kondisi cepat terdeteksi.',
-            default => 'Belum ada data dampak karena status risiko belum diklasifikasikan.',
-        };
-    @endphp
-    <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
-        <dt class="font-semibold text-slate-600">
-            Dampak 
-        </dt>
-        <dd class="text-slate-700 leading-relaxed">
-            {{ $dampakFaktor }}
-        </dd>
-    </div>
-
-    {{-- Aturan --}}
-    <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
-        <dt class="font-semibold text-slate-600">
-            Aturan
-        </dt>
-
-        <dd class="space-y-3">
-            <div>
-                <p class="mt-1 text-slate-700">{{ $aturan }}</p>
+            {{-- Pemeriksaan terakhir --}}
+            <div class="grid grid-cols-1 gap-1 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
+                <dt class="font-semibold text-slate-600">
+                    Pemeriksaan terakhir
+                </dt>
+                <dd class="font-bold text-[#542D3D]">
+                    {{ $formatTanggal($pemeriksaan->tgl_pemeriksaan) }}
+                </dd>
             </div>
-        </dd>
+
+            {{-- Usia kehamilan --}}
+            <div class="grid grid-cols-1 gap-1 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
+                <dt class="font-semibold text-slate-600">
+                    Usia Kehamilan
+                </dt>
+                <dd class="font-bold text-[#542D3D]">
+                    {{ $usiaKehamilanTeks }}
+                </dd>
+            </div>
+
+            {{-- Alasan perhatian --}}
+            <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
+                <dt class="font-semibold text-slate-600">
+                    Alasan
+                </dt>
+                <dd class="text-slate-700 leading-relaxed">
+                    {{ $alasanRisiko }}
+                </dd>
+            </div>
+
+            {{-- Penyebab --}}
+            <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
+                <dt class="font-semibold text-slate-600">
+                    Penyebab
+                </dt>
+                <dd class="text-slate-700 leading-relaxed">
+                    {{ $penyebabRisiko }}
+                </dd>
+            </div>
+
+            {{-- Dampak faktor --}}
+            @php
+                $dampakFaktor = match ($tingkatRisiko) {
+                    'tinggi' => 'Pada ibu: kejang (eklamsia), stroke, gangguan fungsi hati dan ginjal, perdarahan, bahkan kematian ibu. Pada bayi: pertumbuhan terhambat, lahir prematur, gawat janin, dan kematian dalam kandungan.',
+
+                    'sedang' => 'Bisa berkembang menjadi preeklamsia. Meningkatkan risiko gangguan aliran darah ke plasenta, janin tumbuh kurang optimal, dan persalinan lebih awal.',
+
+                    'rendah' => 'Kehamilan berjalan normal. Tetap lanjutkan pemeriksaan rutin supaya perubahan kondisi cepat terdeteksi.',
+
+                    default => 'Belum ada data dampak karena status risiko belum diklasifikasikan.',
+                };
+            @endphp
+
+            <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
+                <dt class="font-semibold text-slate-600">
+                    Dampak
+                </dt>
+                <dd class="text-slate-700 leading-relaxed">
+                    {{ $dampakFaktor }}
+                </dd>
+            </div>
+
+            {{-- Saran --}}
+            <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
+                <dt class="font-semibold text-slate-600">
+                    Saran
+                </dt>
+                <dd class="text-slate-700 leading-relaxed">
+                    {{ $saran }}
+                </dd>
+            </div>
+
+        </dl>
     </div>
-
-</dl>
-
-    </div>
-
 </div>
 @endsection

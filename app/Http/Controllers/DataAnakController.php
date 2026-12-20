@@ -84,7 +84,7 @@ class DataAnakController extends Controller
             ->visibleTo($user)
             ->with(['ibu.user', 'ibu.wilayahKerja'])
            ->when(
-    $user->hasRole('kader') && $request->filled('rw_id'),
+    ($user->hasRole('kader') || $user->hasRole('bidan')) && $request->filled('rw_id'),
     function ($query) use ($request) {
         $rwId = $request->integer('rw_id');
 
@@ -94,7 +94,20 @@ class DataAnakController extends Controller
     }
 )
 ->when(
-    !$user->hasRole('kader') && $request->filled('wilayah_kerja_id'),
+    ($user->hasRole('kader') || $user->hasRole('bidan')) && !$request->filled('rw_id') && $request->filled('wilayah_kerja_id'),
+    function ($query) use ($request, $user) {
+        $wilayah = $this->wilayahQuery($user)
+            ->whereKey($request->integer('wilayah_kerja_id'))
+            ->first();
+        $rwId = $wilayah?->rw_id;
+
+        $query->whereHas('ibu.rt', function ($rtQuery) use ($rwId) {
+            $rwId ? $rtQuery->where('rw_id', $rwId) : $rtQuery->whereRaw('1 = 0');
+        });
+    }
+)
+->when(
+    !($user->hasRole('kader') || $user->hasRole('bidan')) && $request->filled('wilayah_kerja_id'),
     function ($query) use ($request, $user) {
         $wilayahId = $this->wilayahFilterQuery($user)
             ->whereKey($request->integer('wilayah_kerja_id'))
@@ -588,10 +601,12 @@ public function detailStatus(Request $request, Anak $anak): View
      */
  private function wilayahs(User $user)
 {
-    if ($user->hasRole('kader')) {
-        $user->loadMissing('kader');
+    // Bidan dan Kader: daftar RW di kelurahan/desa tugasnya.
+    if ($user->hasRole('kader') || $user->hasRole('bidan')) {
+        $user->loadMissing(['kader', 'bidan']);
 
-        $wilayahId = $user->kader?->wilayah_kerja_id
+        $wilayahId = $user->bidan?->wilayah_kerja_id
+            ?? $user->kader?->wilayah_kerja_id
             ?? $user->wilayah_kerja_id;
 
         $kelurahanId = $wilayahId

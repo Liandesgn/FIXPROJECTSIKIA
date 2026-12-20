@@ -29,7 +29,7 @@
         : null;
     $namaKec = $wk?->masterKecamatan?->nama_kecamatan;
 
-    $alamatLabel = collect([$namaDesa, $namaKec ? 'Kec. ' . $namaKec : null])->filter()->implode(', ');
+    $alamatLabel = collect([$namaDesa, $namaKec ? $namaKec : null])->filter()->implode(', ');
     $alamatLabel = $alamatLabel !== '' ? $alamatLabel : ($wk?->nama_wilayah ?: null);
 
     $hamil = $profil?->sedangHamil() ?? false;

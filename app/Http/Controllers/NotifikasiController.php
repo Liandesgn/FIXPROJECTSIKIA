@@ -9,20 +9,21 @@ use Illuminate\View\View;
 
 class NotifikasiController extends Controller
 {
-    /**
-     * Menampilkan daftar notifikasi yang belum dibaca.
-     */
     public function index(Request $request): View
     {
         $user = $request->user();
 
-        $queryNotifikasi = NotifikasiQuery::belumDibaca($user);
-
-        $notifikasi = (clone $queryNotifikasi)
+        // Ambil notifikasi terlebih dahulu agar tetap terlihat saat pertama dibuka.
+        $notifikasi = NotifikasiQuery::ditampilkan($user)
             ->latest()
             ->paginate(10);
 
-        $jumlahBelumDibaca = (clone $queryNotifikasi)->count();
+        // Setelah diambil, otomatis tandai notifikasi biasa sebagai sudah dilihat.
+        NotifikasiQuery::notifikasiBiasaBelumDibaca($user)
+            ->update(['read_at' => now()]);
+
+        // Hitung jumlah notifikasi yang belum dibaca untuk lonceng.
+        $jumlahBelumDibaca = NotifikasiQuery::belumDibaca($user)->count();
 
         return view('notifikasi.index', [
             'notifikasi' => $notifikasi,
@@ -30,41 +31,21 @@ class NotifikasiController extends Controller
         ]);
     }
 
-    /**
-     * Menandai satu notifikasi sebagai sudah dibaca.
-     */
-    public function markAsRead(
-        Request $request,
-        string $notifikasi
-    ): RedirectResponse {
-        $data = $request->user()
-            ->notifications()
-            ->whereKey($notifikasi)
-            ->firstOrFail();
+    public function markAsRead(Request $request, string $notifikasi): RedirectResponse
+    {
+        $data = $request->user()->notifications()->whereKey($notifikasi)->firstOrFail();
 
         if (is_null($data->read_at)) {
             $data->markAsRead();
         }
 
-        return back()->with(
-            'success',
-            'Notifikasi berhasil ditandai sudah dibaca.'
-        );
+        return back()->with('success', 'Notifikasi berhasil ditandai sudah dibaca.');
     }
 
-    /**
-     * Menandai semua notifikasi yang ditampilkan sebagai sudah dibaca.
-     */
     public function markAllAsRead(Request $request): RedirectResponse
     {
-        NotifikasiQuery::belumDibaca($request->user())
-            ->update([
-                'read_at' => now(),
-            ]);
+        NotifikasiQuery::belumDibaca($request->user())->update(['read_at' => now()]);
 
-        return back()->with(
-            'success',
-            'Semua notifikasi berhasil ditandai sudah dibaca.'
-        );
+        return back()->with('success', 'Semua notifikasi berhasil ditandai sudah dibaca.');
     }
 }

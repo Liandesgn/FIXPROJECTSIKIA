@@ -40,6 +40,7 @@
         'ibu' => $ibu,
         'riwayatPemeriksaanIbu' => $riwayatPemeriksaanIbu ?? collect(),
         'filterPeriode' => $base === 'ibu',
+        'dari' => 'data-ibu',
     ])
 
 </div>

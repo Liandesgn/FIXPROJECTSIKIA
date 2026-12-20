@@ -25,7 +25,7 @@
     $wilayahLabel = $wk
         ? collect([
             $wk->kelurahanDesa?->nama_kelurahan_desa,
-            $wk->masterKecamatan?->nama_kecamatan ? 'Kec. ' . $wk->masterKecamatan->nama_kecamatan : null,
+            $wk->masterKecamatan?->nama_kecamatan ? $wk->masterKecamatan->nama_kecamatan : null,
         ])->filter()->implode(', ')
         : null;
 

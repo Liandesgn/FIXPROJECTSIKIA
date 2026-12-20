@@ -138,11 +138,20 @@
 
     $faktorStunting = match (true) {
         $zFloat === null => 'Belum tersedia.',
-        $waspada => "Normal (waspada) ({$kriteriaStunting}). Risiko sedang. Faktor penyebab: MP-ASI kurang beragam atau porsi kurang; infeksi ringan berulang (diare, ISPA); pola asuh makan tidak responsif; kunjungan Posyandu tidak rutin; keterbatasan ekonomi; kesalahan pengukuran atau tanda awal gagal tumbuh.",
-        $zFloat >= -1 => "Normal ({$kriteriaStunting}). Risiko rendah. Faktor pelindung: ASI eksklusif, MP-ASI bergizi, protein hewani cukup, imunisasi lengkap, sanitasi baik, pemantauan rutin.",
-        $zFloat >= -3 && $zFloat < -2 => "Pendek/stunting ({$kriteriaStunting}). Risiko tinggi. Faktor penyebab: kurang gizi kronis (energi, protein, zat besi, zinc, kalsium, vitamin A); ibu anemia/KEK saat hamil; BBLR/prematur; tidak ASI eksklusif; infeksi kronis/kecacingan; sanitasi dan air tidak layak; kemiskinan/rawan pangan; imunisasi tidak lengkap; pengetahuan gizi orang tua rendah.",
-        $zFloat < -3 => "Sangat pendek/stunting berat ({$kriteriaStunting}). Risiko tinggi. Faktor penyebab: seluruh faktor stunting ditambah kurang gizi sangat berat sejak 1.000 HPK; penyakit penyerta/kelainan medis; gizi buruk bersamaan; intervensi terlambat/gagal; kemiskinan ekstrem; pengasuhan terbatas.",
+        $waspada => "Normal (waspada). Risiko sedang. Faktor penyebab: MP-ASI kurang beragam atau porsi kurang; infeksi ringan berulang (diare, ISPA); pola asuh makan tidak responsif; kunjungan Posyandu tidak rutin; keterbatasan ekonomi; kesalahan pengukuran atau tanda awal gagal tumbuh.",
+        $zFloat >= -1 => "Normal. Risiko rendah. Faktor pelindung: ASI eksklusif, MP-ASI bergizi, protein hewani cukup, imunisasi lengkap, sanitasi baik, pemantauan rutin.",
+        $zFloat >= -3 && $zFloat < -2 => "Pendek/stunting. Risiko tinggi. Faktor penyebab: kurang gizi kronis (energi, protein, zat besi, zinc, kalsium, vitamin A); ibu anemia/KEK saat hamil; BBLR/prematur; tidak ASI eksklusif; infeksi kronis/kecacingan; sanitasi dan air tidak layak; kemiskinan/rawan pangan; imunisasi tidak lengkap; pengetahuan gizi orang tua rendah.",
+        $zFloat < -3 => "Sangat pendek/stunting berat. Risiko tinggi. Faktor penyebab: seluruh faktor stunting ditambah kurang gizi sangat berat sejak 1.000 HPK; penyakit penyerta/kelainan medis; gizi buruk bersamaan; intervensi terlambat/gagal; kemiskinan ekstrem; pengasuhan terbatas.",
         default => 'Belum tersedia.',
+    };
+
+    $alasanStunting = match (true) {
+        $zFloat === null => '-',
+        $waspada => 'Pertumbuhan perlu dipantau',
+        $zFloat >= -1 => '-',
+        $zFloat >= -3 && $zFloat < -2 => 'Tinggi badan di bawah standar',
+        $zFloat < -3 => 'Tinggi badan jauh di bawah standar',
+        default => '-',
     };
 
     $saran = match (true) {
@@ -156,11 +165,11 @@
 
     $baris = [
         'Pemeriksaan terakhir' => $formatTanggal($tanggal),
-        'Usia' => $umur,
         'BB / TB' => $formatAngka($berat) . ' kg / ' . $formatAngka($tinggi) . ' cm',
         'Vaksin' => $imunisasi,
         'Vitamin' => $vitamin,
-        'Faktor' => $faktorStunting,
+        'Alasan' => $alasanStunting,
+        'Penyebab' => $faktorStunting,
         'Dampak' => $dampakFaktor,
         'Saran' => $saran,
     ];
@@ -261,6 +270,11 @@
                     <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
                         <dt class="text-sm font-medium text-slate-700">Vitamin</dt>
                         <dd class="text-sm font-medium text-[#542D3D]">{{ $vitamin }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Alasan</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $alasanStunting }}</dd>
                     </div>
 
                     <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">

@@ -54,7 +54,7 @@
 
     if ($pg) { $pg->appends(request()->query()); }
 
-    $namaFilter = $base === 'kader' ? 'rw_id' : 'wilayah_kerja_id';
+    $namaFilter = in_array($base, ['kader', 'bidan'], true) ? 'rw_id' : 'wilayah_kerja_id';
 
 $sedangMencari = request()->hasAny([
     'search',

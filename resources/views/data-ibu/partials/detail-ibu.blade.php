@@ -1,6 +1,7 @@
 ﻿@php
     $riwayatPemeriksaanIbu = $riwayatPemeriksaanIbu ?? collect();
     $filterPeriode = $filterPeriode ?? false;
+    $dari = $dari ?? null;
 
     $pemeriksaanIbuTerakhir = collect($riwayatPemeriksaanIbu)
         ->sortByDesc('tgl_pemeriksaan')
@@ -100,32 +101,11 @@
             : ($w->getAttribute('nama_wilayah') ?: '-');
     };
 
-    $keteranganFaktor = [
-        'T1' => 'Tekanan darah sangat tinggi (sistolik ≥160 atau diastolik ≥110 mmHg) pada usia kehamilan 20 minggu atau lebih.',
-        'T2' => 'Terdapat gejala berat pada usia kehamilan 20 minggu atau lebih.',
-        'T3' => 'Tekanan darah tinggi disertai proteinuria positif pada usia kehamilan 20 minggu atau lebih.',
-        'T4' => 'Tekanan darah tinggi sebelum usia kehamilan 20 minggu.',
-        'T5' => 'Usia kehamilan 42 minggu atau lebih dan belum melahirkan.',
-        'S1' => 'Tekanan darah meningkat tanpa proteinuria pada usia kehamilan 20 minggu atau lebih.',
-        'S2' => 'Terdapat proteinuria meskipun tekanan darah normal pada usia kehamilan 20 minggu atau lebih.',
-        'S3' => 'Terdapat gejala berat sebelum usia kehamilan 20 minggu dengan tekanan darah normal.',
-        'N1' => 'Tidak ditemukan faktor risiko berdasarkan pemeriksaan.',
-        'N2' => 'Terdapat proteinuria sebelum usia kehamilan 20 minggu tanpa gejala berat.',
-        'L1' => 'Lingkar lengan atas (LILA) kurang dari 23,5 cm.',
-        'H1' => 'Kadar hemoglobin (Hb) kurang dari 11 g/dL.',
-    ];
-
-    $formatFaktorRisiko = function ($faktor) use ($keteranganFaktor) {
-        if (!$faktor) {
-            return '-';
-        }
-
-        return collect(explode(';', $faktor))
-            ->map(fn ($kode) => trim($kode))
-            ->filter()
-            ->map(fn ($kode) => $keteranganFaktor[$kode] ?? $kode)
-            ->unique()
-            ->implode(' ');
+    $alasanRisiko = fn ($tingkat) => match (strtolower((string) $tingkat)) {
+        'rendah' => '-',
+        'sedang' => 'Tekanan darah meningkat',
+        'tinggi' => 'Indikasi preeklamsia',
+        default => '-',
     };
 
     $warnaStatus = fn ($s) => $s === 'normal'
@@ -627,6 +607,15 @@
                         };
                     @endphp
 
+                    <div class="mb-4 text-sm">
+                        <p class="font-semibold text-slate-600">Usia Kehamilan</p>
+                        <p class="mt-0.5 font-bold text-[#542D3D]">
+                            {{ $ibu->usia_kehamilan_sekarang !== null
+                                ? $ibu->usia_kehamilan_sekarang . ' minggu'
+                                : '-' }}
+                        </p>
+                    </div>
+
                     @if ($ibu->hpl)
                         <div class="mb-4 text-sm">
                             <p class="font-semibold text-slate-600">HPL</p>
@@ -650,11 +639,11 @@
 
                         <div>
                             <p class="font-medium text-slate-500">
-                                Penyebab
+                                Alasan
                             </p>
 
                             <p class="mt-1 font-semibold text-[#542D3D]">
-                                {{ $formatFaktorRisiko($pemeriksaanIbuTerakhir?->faktor_risiko) }}
+                                {{ $alasanRisiko($pemeriksaanIbuTerakhir?->tingkat_risiko) }}
                             </p>
                         </div>
 
@@ -677,7 +666,7 @@
                         </div>
 
                         <div class="pt-2">
-                            <a href="{{ route($base . '.data-ibu.status-kehamilan', $ibu->id) }}"
+                            <a href="{{ route($base . '.data-ibu.status-kehamilan', $ibu->id) . ($dari ? '?dari=' . $dari : '') }}"
                                class="inline-flex w-full items-center justify-center rounded-xl bg-[#C9517E] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
                                 Detail Status
                             </a>

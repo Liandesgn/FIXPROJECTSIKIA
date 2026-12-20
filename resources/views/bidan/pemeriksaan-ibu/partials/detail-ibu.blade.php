@@ -93,6 +93,13 @@
         ->filter()
         ->implode(', ');
 
+    $alasanRisikoTerakhir = match (strtolower((string) $risikoTerakhir)) {
+        'tinggi' => 'Indikasi preeklamsia',
+        'sedang' => 'Tekanan darah meningkat',
+        'rendah' => '-',
+        default => '-',
+    };
+
     $warnaRisikoTerakhir = match (strtolower((string) $risikoTerakhir)) {
         'tinggi' => 'bg-red-100 text-red-700',
         'sedang' => 'bg-amber-100 text-amber-700',
@@ -317,9 +324,9 @@
                             </p>
 
                             <p class="flex justify-between gap-3">
-                                <span>Penyebab</span>
+                                <span>Alasan</span>
                                 <span class="text-right font-semibold text-[#542D3D]">
-                                    {{ $penyebabRisiko !== '' ? $penyebabRisiko : '-' }}
+                                    {{ $alasanRisikoTerakhir }}
                                 </span>
                             </p>
                         @endif

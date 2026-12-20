@@ -50,11 +50,38 @@ class DataIbuController extends Controller
                 });
             })
             ->when(
-                $request->filled('wilayah_kerja_id'),
-                fn ($query) => $query->where(
-                    'wilayah_kerja_id',
-                    $request->integer('wilayah_kerja_id')
-                )
+                ($user->hasRole('bidan') || $user->hasRole('kader')) && ($request->filled('rw_id') || $request->filled('wilayah_kerja_id')),
+                function ($query) use ($request, $user) {
+                    $user->loadMissing(['bidan', 'kader']);
+                    $wilayahTugasId = $user->bidan?->wilayah_kerja_id
+                        ?? $user->kader?->wilayah_kerja_id
+                        ?? $user->wilayah_kerja_id;
+                    $kelurahanId = $wilayahTugasId
+                        ? WilayahKerja::whereKey($wilayahTugasId)->value('kelurahan_desa_id')
+                        : null;
+
+                    $rwId = null;
+                    if ($request->filled('rw_id')) {
+                        $rwId = (int) $request->integer('rw_id');
+                        $valid = $kelurahanId && Rw::whereKey($rwId)->where('kelurahan_desa_id', $kelurahanId)->exists();
+                        if (! $valid) {
+                            $rwId = null;
+                        }
+                    } else {
+                        $wilayah = $kelurahanId
+                            ? WilayahKerja::where('kelurahan_desa_id', $kelurahanId)->whereKey($request->integer('wilayah_kerja_id'))->first()
+                            : null;
+                        $rwId = $wilayah?->rw_id;
+                    }
+
+                    return $rwId
+                        ? $query->whereHas('rt', fn ($q) => $q->where('rw_id', $rwId))
+                        : $query->whereRaw('1 = 0');
+                }
+            )
+            ->when(
+                ! ($user->hasRole('bidan') || $user->hasRole('kader')) && $request->filled('wilayah_kerja_id'),
+                fn ($query) => $query->where('wilayah_kerja_id', $request->integer('wilayah_kerja_id'))
             )
             ->when(
                 $request->filled('status_kehamilan'),
@@ -473,10 +500,12 @@ private function wilayahFilterQuery(User $user): Builder
  */
 private function wilayahs(User $user)
 {
-    if ($user->hasRole('kader')) {
-        $user->loadMissing('kader');
+    // Bidan dan Kader: tampilkan semua RW di kelurahan/desa tugasnya (RW 001-005).
+    if ($user->hasRole('kader') || $user->hasRole('bidan')) {
+        $user->loadMissing(['kader', 'bidan']);
 
-        $wilayahId = $user->kader?->wilayah_kerja_id
+        $wilayahId = $user->bidan?->wilayah_kerja_id
+            ?? $user->kader?->wilayah_kerja_id
             ?? $user->wilayah_kerja_id;
 
         $kelurahanId = $wilayahId

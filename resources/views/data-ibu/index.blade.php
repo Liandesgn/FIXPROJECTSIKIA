@@ -17,7 +17,8 @@
 
     $daftarWilayah = collect($wilayahs ?? []);
     $statuses = $statuses ?? \App\Enums\StatusKehamilanEnum::cases();
-    $sedangMencari = request()->hasAny(['search', 'status_kehamilan', 'wilayah_kerja_id']);
+    $namaFilterWilayah = in_array($base, ['kader', 'bidan'], true) ? 'rw_id' : 'wilayah_kerja_id';
+    $sedangMencari = request()->hasAny(['search', 'status_kehamilan', 'wilayah_kerja_id', 'rw_id']);
 
     $relasi = function ($w, string $nama) {
         if ($w->relationLoaded($nama)) return $w->getRelation($nama);
@@ -36,6 +37,11 @@
     };
 
     $labelRw = function ($w) use ($relasi) {
+        // Data filter Bidan/Kader berasal langsung dari tabel rw.
+        if (isset($w->nomor_rw)) {
+            return 'RW ' . $w->nomor_rw;
+        }
+
         $rw = $relasi($w, 'rw');
 
         return $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : 'RW -';
@@ -43,8 +49,16 @@
 
     $labelFilter = function ($w) use ($isAdmin, $namaDesa, $labelRw) {
         return $isAdmin
-            ? trim(($namaDesa($w) ?? 'Wilayah') . ' — ' . $labelRw($w))
+            ? trim(($namaDesa($w) ?? 'Wilayah') . ' �?" ' . $labelRw($w))
             : $labelRw($w);
+    };
+
+    $nilaiFilterWilayah = function ($w) use ($namaFilterWilayah) {
+        if ($namaFilterWilayah === 'rw_id') {
+            return $w->rw_id ?? $w->rw?->id ?? $w->id;
+        }
+
+        return $w->id;
     };
 
     $placeholderFilter = $isAdmin ? 'Desa/Kelurahan' : 'Semua RW';
@@ -185,11 +199,12 @@
                     <div class="md:w-64">
                         <label for="filterWilayah" class="sr-only">{{ $placeholderFilter }}</label>
 
-                        <select id="filterWilayah" name="wilayah_kerja_id" onchange="this.form.submit()" class="{{ $inputClass }}">
+                        <select id="filterWilayah" name="{{ $namaFilterWilayah }}" onchange="this.form.submit()" class="{{ $inputClass }}">
                             <option value="">{{ $placeholderFilter }}</option>
 
                             @foreach ($daftarWilayah as $w)
-                                <option value="{{ $w->id }}" @selected((string) request('wilayah_kerja_id') === (string) $w->id)>
+                                @php $nilaiW = $nilaiFilterWilayah($w); @endphp
+                                <option value="{{ $nilaiW }}" @selected((string) request($namaFilterWilayah) === (string) $nilaiW)>
                                     {{ $labelFilter($w) }}
                                 </option>
                             @endforeach
