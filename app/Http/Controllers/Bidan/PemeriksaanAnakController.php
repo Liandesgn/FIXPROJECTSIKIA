@@ -21,6 +21,9 @@ use Illuminate\View\View;
 
 class PemeriksaanAnakController extends Controller
 {
+    /** Hepatitis B (HB-0) hanya boleh diberikan sampai 7 hari setelah lahir. */
+    private const BATAS_HARI_HEPATITIS_B = 7;
+
     /**
      * Bidan tidak membuat data pengukuran. Jika Kader sudah input,
      * Bidan diarahkan untuk melengkapi vaksin dan vitamin.
@@ -123,12 +126,10 @@ $kegiatan->load('rw');
 
     $umurBulan = (int) $tanggalLahir->diffInMonths($tanggalPemeriksaan);
 
-    // Ambil semua riwayat imunisasi anak.
-    $riwayatImunisasi = ImunisasiAnak::query()
-        ->with('pemeriksaan')
-        ->whereHas('pemeriksaan', function ($query) use ($anak) {
-            $query->where('anak_id', $anak->id);
-        })
+    $hariUmur = $this->hariUmur($tanggalLahir, $tanggalPemeriksaan);
+
+    // Ambil semua riwayat imunisasi anak: input Admin dan input Posyandu.
+    $riwayatImunisasi = $this->riwayatImunisasiAnak($anak)
         ->get()
         ->groupBy('id_jadwal_imunisasi');
 
@@ -209,9 +210,12 @@ $kegiatan->load('rw');
     $pilihanVaksin = $riwayatImunisasiTampil
         ->map(fn ($r) => $r->pilihan)
         ->filter()
-        ->filter(function ($p) use ($umurBulan) {
-            $isHepB = Str::contains(Str::lower($p->jenis_vaksin), 'hepatitis b');
-            return $umurBulan <= 36 || $isHepB;
+        ->filter(function ($p) use ($umurBulan, $hariUmur) {
+            if ($this->adalahHepatitisB($p->jenis_vaksin)) {
+                return $hariUmur <= self::BATAS_HARI_HEPATITIS_B;
+            }
+
+            return $umurBulan <= 36;
         })
         ->values();
 
@@ -292,10 +296,7 @@ return view('bidan.pemeriksaan-anak.edit', [
         ->all();
 
     // Ambil imunisasi yang sudah pernah diberikan kepada anak.
-    $vaksinSudahDiberikan = ImunisasiAnak::query()
-        ->whereHas('pemeriksaan', function ($query) use ($anak) {
-            $query->where('anak_id', $anak->id);
-        })
+    $vaksinSudahDiberikan = $this->riwayatImunisasiAnak($anak)
         ->pluck('id_jadwal_imunisasi')
         ->map(fn ($id) => (int) $id)
         ->all();
@@ -330,6 +331,20 @@ return view('bidan.pemeriksaan-anak.edit', [
         throw ValidationException::withMessages([
             'id_jadwal_imunisasi' => 'Satu jenis vaksin hanya boleh dipilih satu dosis per kunjungan.',
         ]);
+    }
+
+    // Hepatitis B hanya sampai 7 hari setelah lahir.
+    if ($this->hariUmur($tanggalLahir, $tanggalPemeriksaan) > self::BATAS_HARI_HEPATITIS_B) {
+        $hepBDipilih = JadwalImunisasi::query()
+            ->whereIn('id_jadwal_imunisasi', $vaksinIds)
+            ->get()
+            ->contains(fn ($j) => $this->adalahHepatitisB($j->jenis_vaksin));
+
+        if ($hepBDipilih) {
+            throw ValidationException::withMessages([
+                'id_jadwal_imunisasi' => 'Hepatitis B hanya dapat diberikan maksimal ' . self::BATAS_HARI_HEPATITIS_B . ' hari setelah lahir.',
+            ]);
+        }
     }
 
     foreach ($vaksinIds as $vaksinId) {
@@ -384,11 +399,7 @@ return view('bidan.pemeriksaan-anak.edit', [
             $periodeVitamin = $tanggalPemeriksaan->year . '-tahunan';
         }
 
-        $sudahAda = PemberianVitaminAnak::query()
-            ->where('anak_id', $anak->id)
-            ->where('id_jadwal_vitamin', $vitaminId)
-            ->where('periode', $periodeVitamin)
-            ->exists();
+        $sudahAda = $this->vitaminSudahDiberikan($anak, (int) $vitaminId, $periodeVitamin) !== null;
 
         if ($sudahAda) {
             throw ValidationException::withMessages([
@@ -424,6 +435,7 @@ DB::transaction(function () use (
 
     foreach ($vaksinIds as $vaksinId) {
         $pemeriksaan->imunisasiAnak()->create([
+            'anak_id' => $anak->id,
             'id_jadwal_imunisasi' => $vaksinId,
             'tanggal_pemberian' => $tanggalPemeriksaan->toDateString(),
             'tempat_pemberian' => $tempatPosyandu,
@@ -489,14 +501,18 @@ DB::transaction(function () use (
 
     if (mb_strtolower((string) $kecamatanAnak) !== 'gresik') {
         $jadwal = $jadwal->reject(
-            fn ($item) => Str::lower($item->jenis_vaksin) === 'je'
+           fn ($item) => Str::contains(
+            Str::lower($item->jenis_vaksin),
+            'je'
+        )
         );
     }
 
+    $hariUmur = $this->hariUmur($tanggalLahir, $tanggalPemeriksaan);
+
     return $jadwal->filter(function ($item) use (
         $riwayatImunisasi,
-        $tanggalLahir,
-        $tanggalPemeriksaan
+        $hariUmur
     ) {
         $riwayat = $riwayatImunisasi->get($item->id_jadwal_imunisasi)?->first();
 
@@ -512,6 +528,16 @@ DB::transaction(function () use (
         $item->tempat_pemberian_tampil = $sudahDiberikan
             ? ($riwayat->tempat_pemberian ?: 'Posyandu')
             : null;
+
+        // Hepatitis B yang belum tercatat tidak ditampilkan lagi setelah 7 hari.
+        // Bila sudah tercatat (misalnya dari Admin), tetap tampil dengan status Sudah.
+        if (
+            $this->adalahHepatitisB($item->jenis_vaksin)
+            && ! $sudahDiberikan
+            && $hariUmur > self::BATAS_HARI_HEPATITIS_B
+        ) {
+            return false;
+        }
 
         return true;
     })->values();
@@ -541,11 +567,19 @@ private function jadwalVitaminTersedia(
             }
 
             $riwayat = $periode
-                ? PemberianVitaminAnak::query()
-                    ->where('anak_id', $anak->id)
-                    ->where('id_jadwal_vitamin', $vitamin->id_jadwal_vitamin)
-                    ->where('periode', $periode)
-                    ->first()
+                ? $this->vitaminSudahDiberikan($anak, (int) $vitamin->id_jadwal_vitamin, $periode)
+                : null;
+
+            // Pemberian terakhir (periode apa pun), untuk riwayat dari Admin atau Posyandu.
+            $terakhir = PemberianVitaminAnak::query()
+                ->where('anak_id', $anak->id)
+                ->where('id_jadwal_vitamin', $vitamin->id_jadwal_vitamin)
+                ->orderByDesc('tanggal_pemberian')
+                ->first();
+
+            $vitamin->pernah_diberikan = $terakhir !== null;
+            $vitamin->tanggal_terakhir_tampil = $terakhir?->tanggal_pemberian
+                ? Carbon::parse($terakhir->tanggal_pemberian)->format('d/m/Y')
                 : null;
 
             $vitamin->sudah_diberikan = $riwayat !== null;
@@ -558,6 +592,61 @@ private function jadwalVitaminTersedia(
             return $vitamin;
         });
 }
+
+    /**
+     * Semua riwayat imunisasi anak: input Admin (anak_id) dan input Posyandu (lewat pemeriksaan).
+     */
+    private function riwayatImunisasiAnak(Anak $anak)
+    {
+        return ImunisasiAnak::query()
+            ->with('pemeriksaan')
+            ->where(function ($query) use ($anak) {
+                $query->where('anak_id', $anak->id)
+                    ->orWhereHas('pemeriksaan', function ($p) use ($anak) {
+                        $p->where('anak_id', $anak->id);
+                    });
+            });
+    }
+
+    /**
+     * Mencari pemberian vitamin pada periode tertentu, baik dari Posyandu (periode tersimpan)
+     * maupun dari Admin (dicocokkan lewat tanggal pemberian).
+     */
+    private function vitaminSudahDiberikan(Anak $anak, int $jadwalId, ?string $periode): ?PemberianVitaminAnak
+    {
+        if (! $periode) {
+            return null;
+        }
+
+        return PemberianVitaminAnak::query()
+            ->where('anak_id', $anak->id)
+            ->where('id_jadwal_vitamin', $jadwalId)
+            ->get()
+            ->first(function ($r) use ($periode) {
+                if ($r->periode === $periode) {
+                    return true;
+                }
+
+                if (! $r->tanggal_pemberian) {
+                    return false;
+                }
+
+                return str_ends_with($periode, '-tahunan')
+                    ? (int) $r->tanggal_pemberian->year === (int) substr($periode, 0, 4)
+                    : $r->tanggal_pemberian->format('Y-m') === $periode;
+            });
+    }
+
+    private function adalahHepatitisB(?string $nama): bool
+    {
+        return Str::contains(Str::lower((string) $nama), 'hepatitis b');
+    }
+
+    private function hariUmur(Carbon $tanggalLahir, Carbon $tanggalPemeriksaan): int
+    {
+        return (int) $tanggalLahir->copy()->startOfDay()
+            ->diffInDays($tanggalPemeriksaan->copy()->startOfDay());
+    }
 
     /**
      * Memastikan anak berada di kelurahan/desa wilayah kerja Bidan.

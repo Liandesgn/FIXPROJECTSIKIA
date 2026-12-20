@@ -642,45 +642,52 @@ $maksAnak = max(1, (int) ($grafikDataRisiko->max('anak') ?? 0));
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[65rem] text-left">
-                <thead class="bg-[#FCE7F0]">
-                    <tr>
-                        <th class="{{ $thClass }}">Nama Ibu</th>
-                        <th class="{{ $thClass }}">Puskesmas</th>
-                        <th class="{{ $thClass }}">Kecamatan</th>
-                        <th class="{{ $thClass }}">Kelurahan/Desa</th>
-                        <th class="{{ $thClass }}">Status</th>
-                        <th class="{{ $thClass }}">Tanggal Pemeriksaan</th>
-                    </tr>
-                </thead>
+            <table class="w-full min-w-[70rem] text-left">
+    <thead class="bg-[#FCE7F0]">
+        <tr>
+            <th class="{{ $thClass }}">Nama Ibu</th>
+            <th class="{{ $thClass }}">Puskesmas</th>
+            <th class="{{ $thClass }}">Kecamatan</th>
+            <th class="{{ $thClass }}">Kelurahan/Desa</th>
+            <th class="{{ $thClass }}">Status Perhatian</th>
+            <th class="{{ $thClass }}">Status Risiko</th>
+            <th class="{{ $thClass }}">Tanggal Pemeriksaan</th>
+        </tr>
+    </thead>
 
-                <tbody class="divide-y divide-[#F7E6ED]">
-                    @forelse ($pgRisikoIbu as $item)
-                        <tr class="transition hover:bg-[#FCE7F0]/50">
-                            <td class="{{ $tdClass }} font-semibold text-[#542D3D]">
-                                {{ $item->nama }}
-                            </td>
-                            <td class="{{ $tdClass }}">{{ $item->nama_puskesmas }}</td>
-                            <td class="{{ $tdClass }}">{{ $item->nama_kecamatan }}</td>
-                            <td class="{{ $tdClass }}">{{ $item->kelurahan_desa }}</td>
-                           <td class="{{ $tdClass }}">
-                                <span class="rounded-lg bg-yellow-100 px-2.5 py-1 text-xs font-bold text-yellow-700">
-                                    Perlu Perhatian
-                                </span>
-                            </td>
-                            <td class="{{ $tdClass }} whitespace-nowrap">
-                                {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">
-                                Belum ada data risiko Ibu Hamil.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+    <tbody class="divide-y divide-[#F7E6ED]">
+        @forelse ($pgRisikoIbu as $item)
+            <tr class="transition hover:bg-[#FCE7F0]/50">
+                <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama }}</td>
+                <td class="{{ $tdClass }}">{{ $item->nama_puskesmas }}</td>
+                <td class="{{ $tdClass }}">{{ $item->nama_kecamatan }}</td>
+                <td class="{{ $tdClass }}">{{ $item->kelurahan_desa }}</td>
+                <td class="{{ $tdClass }}">
+                    <span class="rounded-lg bg-yellow-100 px-2.5 py-1 text-xs font-bold text-yellow-700">
+                        Perlu Perhatian
+                    </span>
+                </td>
+                <td class="{{ $tdClass }}">
+                    <span class="rounded-lg px-2.5 py-1 text-xs font-bold
+                        {{ strtolower($item->risiko) === 'tinggi'
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-yellow-100 text-yellow-700' }}">
+                        {{ $item->risiko }}
+                    </span>
+                </td>
+                <td class="{{ $tdClass }} whitespace-nowrap">
+                    {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
+                </td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
+                    Belum ada data risiko Ibu Hamil.
+                </td>
+            </tr>
+        @endforelse
+    </tbody>
+</table>
         </div>
 
         <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
@@ -743,52 +750,60 @@ $maksAnak = max(1, (int) ($grafikDataRisiko->max('anak') ?? 0));
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[75rem] text-left">
-                <thead class="bg-[#FCE7F0]">
-                    <tr>
-                        <th class="{{ $thClass }}">Nama Anak</th>
-                        <th class="{{ $thClass }}">Puskesmas</th>
-                        <th class="{{ $thClass }}">Kecamatan</th>
-                        <th class="{{ $thClass }}">Kelurahan/Desa</th>
-                        <th class="{{ $thClass }}">Tingkat Risiko</th>
-                        <th class="{{ $thClass }}">Status Stunting</th>
-                        <th class="{{ $thClass }}">Tanggal Pemeriksaan</th>
-                    </tr>
-                </thead>
+            <table class="w-full min-w-[80rem] text-left">
+    <thead class="bg-[#FCE7F0]">
+        <tr>
+            <th class="{{ $thClass }}">Nama Anak</th>
+            <th class="{{ $thClass }}">Puskesmas</th>
+            <th class="{{ $thClass }}">Kecamatan</th>
+            <th class="{{ $thClass }}">Kelurahan/Desa</th>
+            <th class="{{ $thClass }}">Tingkat Risiko</th>
+            <th class="{{ $thClass }}">Status Perhatian</th>
+            <th class="{{ $thClass }}">Status Stunting</th>
+            <th class="{{ $thClass }}">Tanggal Pemeriksaan</th>
+        </tr>
+    </thead>
 
-                <tbody class="divide-y divide-[#F7E6ED]">
-                    @forelse ($pgRisikoAnak as $item)
-                        <tr class="transition hover:bg-[#FCE7F0]/50">
-                            <td class="{{ $tdClass }} font-semibold text-[#542D3D]">
-                                {{ $item->nama }}
-                            </td>
-                            <td class="{{ $tdClass }}">{{ $item->nama_puskesmas }}</td>
-                            <td class="{{ $tdClass }}">{{ $item->nama_kecamatan }}</td>
-                            <td class="{{ $tdClass }}">{{ $item->kelurahan_desa }}</td>
-                            <td class="{{ $tdClass }}">
-                                <span class="rounded-lg px-2.5 py-1 text-xs font-bold
-                                    {{ strtolower($item->risiko) === 'tinggi'
-                                        ? 'bg-red-100 text-red-700'
-                                        : 'bg-yellow-100 text-yellow-700' }}">
-                                    {{ $item->risiko }}
-                                </span>
-                            </td>
-                            <td class="{{ $tdClass }}">
-                                {{ $item->stunting }}
-                            </td>
-                            <td class="{{ $tdClass }} whitespace-nowrap">
-                                {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
-                                Belum ada data risiko Anak.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+    <tbody class="divide-y divide-[#F7E6ED]">
+        @forelse ($pgRisikoAnak as $item)
+            @php
+                $risikoAnakItem = strtolower($item->risiko);
+                $perluPerhatian = in_array($risikoAnakItem, ['sedang', 'tinggi']);
+            @endphp
+            <tr class="transition hover:bg-[#FCE7F0]/50">
+                <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama }}</td>
+                <td class="{{ $tdClass }}">{{ $item->nama_puskesmas }}</td>
+                <td class="{{ $tdClass }}">{{ $item->nama_kecamatan }}</td>
+                <td class="{{ $tdClass }}">{{ $item->kelurahan_desa }}</td>
+                <td class="{{ $tdClass }}">
+                    <span class="rounded-lg px-2.5 py-1 text-xs font-bold
+                        {{ $risikoAnakItem === 'tinggi' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700' }}">
+                        {{ $item->risiko }}
+                    </span>
+                </td>
+                <td class="{{ $tdClass }}">
+                    @if ($perluPerhatian)
+                        <span class="rounded-lg bg-yellow-100 px-2.5 py-1 text-xs font-bold text-yellow-700">
+                            Perlu Perhatian
+                        </span>
+                    @else
+                        <span class="text-slate-400">-</span>
+                    @endif
+                </td>
+                <td class="{{ $tdClass }}">{{ $item->stunting }}</td>
+                <td class="{{ $tdClass }} whitespace-nowrap">
+                    {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
+                </td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-500">
+                    Belum ada data risiko Anak.
+                </td>
+            </tr>
+        @endforelse
+    </tbody>
+</table>
         </div>
 
         <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">

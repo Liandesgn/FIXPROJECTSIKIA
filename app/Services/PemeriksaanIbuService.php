@@ -93,10 +93,13 @@ class PemeriksaanIbuService
         $sistolik = (int) $data['tekanan_sistolik'];
         $diastolik = (int) $data['tekanan_diastolik'];
 
-        $usiaMinggu = (int) ($data['usia_kehamilan'] ?? 0);
+       $usiaMinggu = (int) ($data['usia_kehamilan'] ?? 0);
 
         $sudah20Minggu = $usiaMinggu >= 20;
+        $belumMelahirkan = $ibu->sedangHamil();
+
         $sudah42Minggu = $usiaMinggu >= 42;
+        $sudah41Minggu = $usiaMinggu >= 41 && $usiaMinggu < 42;
 
         // Mengubah hasil proteinuria menjadi nilai angka.
         $proteinuria = strtolower(trim((string) ($data['proteinuria'] ?? '')));
@@ -141,6 +144,13 @@ class PemeriksaanIbuService
         $peringatan = null;
         $perluRujukanSegera = false;
 
+
+        $pesanHpl = null;
+
+        if ($usiaMinggu === 40 && $belumMelahirkan) {
+            $pesanHpl = 'Sudah mencapai HPL, siapkan rencana persalinan.';
+        }
+
        
 /*
  * A. RISIKO TINGGI
@@ -178,12 +188,8 @@ if (
     $kodeFaktor[] = 'T4';
     $keteranganFaktor[] = 'Hipertensi sebelum usia kehamilan 20 minggu';
 }
-
 // T5: Kehamilan mencapai 42 minggu dan ibu belum melahirkan.
-if (
-    $sudah42Minggu &&
-    $ibu->sedangHamil()
-) {
+if ($sudah42Minggu && $belumMelahirkan) {
     $kodeFaktor[] = 'T5';
     $keteranganFaktor[] = 'Kehamilan lewat waktu, usia kehamilan 42 minggu atau lebih';
 }
@@ -201,6 +207,11 @@ if ($hbRendah) {
     $keteranganFaktor[] = 'Hemoglobin kurang dari 11 g/dL';
 }
 
+// S4: Kehamilan 41 sampai kurang dari 42 minggu dan ibu belum melahirkan.
+if ($sudah41Minggu && $belumMelahirkan) {
+    $kodeFaktor[] = 'S4';
+    $keteranganFaktor[] = 'Kehamilan melewati HPL, usia 41 sampai kurang dari 42 minggu';
+}
 
 
         /*
@@ -274,7 +285,7 @@ $adaRisikoTinggi = collect($kodeFaktor)
 $adaRisikoSedang = collect($kodeFaktor)
     ->contains(fn ($kode) => in_array(
         $kode,
-        ['S1', 'S2', 'S3']
+      ['S1', 'S2', 'S3', 'S4']
     ));
 
 
@@ -311,6 +322,7 @@ return [
     'faktor_risiko' => $keteranganFaktor,
     'perlu_rujukan_segera' => $perluRujukanSegera,
     'peringatan' => $peringatan,
+    'pesan_hpl' => $pesanHpl,
 ];
     }
 }

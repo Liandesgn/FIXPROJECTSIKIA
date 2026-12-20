@@ -499,41 +499,59 @@ public function detailStatus(Request $request, Anak $anak): View
     /**
      * Menyimpan catatan vitamin awal dari Admin (tanpa pemeriksaan).
      */
-    private function simpanVitamin(Anak $anak, array $riwayat): void
-    {
-        $idTersimpan = [];
+    /**
+ * Menyimpan catatan vitamin awal dari Admin (tanpa pemeriksaan).
+ */
+private function simpanVitamin(Anak $anak, array $riwayat): void
+{
+    $idTersimpan = [];
 
-        foreach ($riwayat as $vitamin) {
-            $isi = [
-                'anak_id' => $anak->id,
-                'id_pemeriksaan' => null,
-                'id_jadwal_vitamin' => $vitamin['id_jadwal_vitamin'],
-                'tanggal_pemberian' => $vitamin['tanggal_pemberian'],
-                'tempat_pemberian' => $vitamin['tempat_pemberian'] ?? null,
-            ];
+    foreach ($riwayat as $vitamin) {
+        $jadwal = JadwalVitamin::findOrFail(
+            $vitamin['id_jadwal_vitamin']
+        );
 
-            if (!empty($vitamin['id'])) {
-                $catatan = PemberianVitaminAnak::query()
-                    ->whereKey($vitamin['id'])
-                    ->where('anak_id', $anak->id)
-                    ->whereNull('id_pemeriksaan')
-                    ->firstOrFail();
+        $tanggal = \Carbon\Carbon::parse(
+            $vitamin['tanggal_pemberian']
+        );
 
-                $catatan->update($isi);
-            } else {
-                $catatan = PemberianVitaminAnak::create($isi);
-            }
-
-            $idTersimpan[] = $catatan->getKey();
+        // Menentukan periode berdasarkan jenis vitamin.
+        if ($jadwal->jenis_vitamin === 'Vitamin A Biru') {
+            $periode = $tanggal->format('Y') . '-tahunan';
+        } else {
+            $periode = $tanggal->format('Y-m');
         }
 
-        // Catatan dari pemeriksaan Posyandu tidak ikut dihapus.
-        PemberianVitaminAnak::query()
-            ->where('anak_id', $anak->id)
-            ->whereNull('id_pemeriksaan')
-            ->whereNotIn('id', $idTersimpan)
-            ->delete();
+        $isi = [
+            'anak_id' => $anak->id,
+            'id_pemeriksaan' => null,
+            'id_jadwal_vitamin' => $vitamin['id_jadwal_vitamin'],
+            'periode' => $periode,
+            'tanggal_pemberian' => $vitamin['tanggal_pemberian'],
+            'tempat_pemberian' => $vitamin['tempat_pemberian'] ?? null,
+        ];
+
+        if (!empty($vitamin['id'])) {
+            $catatan = PemberianVitaminAnak::query()
+                ->whereKey($vitamin['id'])
+                ->where('anak_id', $anak->id)
+                ->whereNull('id_pemeriksaan')
+                ->firstOrFail();
+
+            $catatan->update($isi);
+        } else {
+            $catatan = PemberianVitaminAnak::query()->create($isi);
+        }
+
+        $idTersimpan[] = $catatan->getKey();
     }
+
+    PemberianVitaminAnak::query()
+        ->where('anak_id', $anak->id)
+        ->whereNull('id_pemeriksaan')
+        ->whereNotIn('id', $idTersimpan)
+        ->delete();
+}
 
     /**
      * Mengambil wilayah yang boleh diakses pengguna.

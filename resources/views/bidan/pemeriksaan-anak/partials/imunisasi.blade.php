@@ -1,3 +1,4 @@
+
 <div class="space-y-5">
     <div>
         <h2 class="text-base font-bold text-[#C9517E]">
@@ -53,6 +54,7 @@
                         Sudah diberikan tanggal
                         {{ $jadwal->riwayat_sudah['tanggal'] ?? '-' }}
                         di {{ $jadwal->riwayat_sudah['tempat'] ?? 'Posyandu' }}.
+
                         @if ($jadwal->pilihan)
                             <br>
                             Dosis berikutnya: {{ $jadwal->pilihan->dosis ?: '-' }}
@@ -62,6 +64,11 @@
                         Belum diberikan. Input vaksin sudah tidak tersedia karena usia anak lebih dari 3 tahun.
                     @else
                         {{ $jadwal->keterangan ?: 'Belum diberikan.' }}
+
+                        @if ($jadwal->is_hepatitis_b)
+                            <br>
+                            Hanya dapat diberikan sampai 7 hari setelah lahir.
+                        @endif
                     @endif
                 </div>
             </div>
@@ -101,6 +108,7 @@
                             @checked(in_array((string) $jadwal->id_jadwal_imunisasi, $vaksinTerpilihLama, true))
                             class="mt-0.5 h-4 w-4 rounded border-[#E99AB7] text-[#C9517E] focus:ring-[#E99AB7]/40"
                         >
+
                         <span class="min-w-0">
                             <span class="block text-sm font-semibold text-[#542D3D]">
                                 {{ $jadwal->jenis_vaksin }}
@@ -116,6 +124,7 @@
             @error('id_jadwal_imunisasi')
                 <p class="text-xs font-medium text-red-600">{{ $message }}</p>
             @enderror
+
             @error('id_jadwal_imunisasi.0')
                 <p class="text-xs font-medium text-red-600">{{ $message }}</p>
             @enderror
@@ -127,7 +136,7 @@
                     </label>
                     <input
                         type="text"
-                        value="{{ $pemeriksaan->tgl_pemeriksaan?->format('d/m/Y') ?? \Carbon\Carbon::parse($pemeriksaan->tgl_pemeriksaan)->format('d/m/Y') }}"
+                        value="{{ \Carbon\Carbon::parse($pemeriksaan->tgl_pemeriksaan)->format('d/m/Y') }}"
                         readonly
                         class="mt-1.5 w-full rounded-xl border border-[#F1D5E0] bg-slate-50 px-3.5 py-3 text-sm text-slate-600"
                     >
@@ -148,7 +157,7 @@
         </div>
     @elseif ($umurBulan > 36)
         <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-500">
-            Input vaksin tidak tersedia karena usia anak sudah lebih dari 3 tahun, kecuali Hepatitis B.
+            Input vaksin tidak tersedia karena usia anak sudah lebih dari 3 tahun.
         </div>
     @else
         <div class="rounded-xl border border-[#F1D5E0] bg-[#FCE7F0]/30 px-4 py-4 text-sm text-slate-500">
@@ -158,21 +167,22 @@
 </div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const checkboxVaksin = document.querySelectorAll('input[name="id_jadwal_imunisasi[]"][data-jenis]');
-
-        checkboxVaksin.forEach(function (checkbox) {
+    document.querySelectorAll('input[name="id_jadwal_imunisasi[]"][data-jenis]')
+        .forEach(function (checkbox) {
             checkbox.addEventListener('change', function () {
                 if (!this.checked) {
                     return;
                 }
 
-                checkboxVaksin.forEach(function (lain) {
-                    if (lain !== checkbox && lain.dataset.jenis === checkbox.dataset.jenis) {
-                        lain.checked = false;
-                    }
-                });
+                document.querySelectorAll('input[name="id_jadwal_imunisasi[]"][data-jenis]')
+                    .forEach(function (lain) {
+                        if (
+                            lain !== checkbox &&
+                            lain.dataset.jenis === checkbox.dataset.jenis
+                        ) {
+                            lain.checked = false;
+                        }
+                    });
             });
         });
-    });
 </script>

@@ -50,6 +50,18 @@
     ];
 
     $grid = 'sm:grid-cols-[1.4fr_1fr_1.1fr_1.35fr]';
+
+    // Hepatitis B (HB-0) hanya diberikan sampai 7 hari setelah lahir.
+    $batasHariHepB = 7;
+    $maksHariDari = function ($jadwal, string $namaKelompok) use ($batasHariHepB) {
+        if ($namaKelompok !== 'riwayat_vaksin') {
+            return null;
+        }
+
+        return preg_match('/^\s*(hepatitis|hb[\s\-]*0)/i', (string) $jadwal->jenis_vaksin)
+            ? $batasHariHepB
+            : null;
+    };
 @endphp
 
 <input type="hidden" name="kembali_ke_ibu_id" value="{{ $selectedIbuId ?? '' }}">
@@ -134,6 +146,7 @@
             @if ($g['nama'] === 'riwayat_vaksin')
                 Vaksin yang sudah diberikan sebelum anak terdaftar (mis. di RS atau bidan tempat bersalin).
                 Daftar menyesuaikan umur anak dari Tanggal Lahir<span data-teks-umur></span>.
+                Hepatitis B hanya tampil bila anak berusia maksimal {{ $batasHariHepB }} hari.
             @else
                 Vitamin A mulai diberikan pada usia 6 bulan, jadi pilihan vitamin baru muncul
                 bila anak berusia 6 bulan atau lebih.
@@ -158,10 +171,12 @@
                         $sudah = $data !== null;
                         $awalan = $g['nama'] . '[' . $loop->index . ']';
                         $kunciError = $g['nama'] . '.' . $loop->index;
+                        $maksHari = $maksHariDari($jadwal, $g['nama']);
                     @endphp
 
                     <div data-baris
                          data-min="{{ $jadwal->usia_min_bulan }}"
+                         @if ($maksHari !== null) data-maks-hari="{{ $maksHari }}" @endif
                          data-tersimpan="{{ $sudah ? '1' : '0' }}"
                          class="grid grid-cols-1 items-center gap-3 px-2 py-3 sm:gap-6 {{ $grid }}">
 
@@ -247,8 +262,20 @@
             return bulan < 0 ? null : bulan;
         }
 
+        function hitungHari() {
+            if (!lahir.value) return null;
+
+            const [y, m, d] = lahir.value.split('-').map(Number);
+            const kini = new Date();
+            const hariIni = new Date(kini.getFullYear(), kini.getMonth(), kini.getDate());
+            const selisih = Math.round((hariIni - new Date(y, m - 1, d)) / 86400000);
+
+            return selisih < 0 ? null : selisih;
+        }
+
         function perbarui() {
             const umur = hitungUmur();
+            const hari = hitungHari();
 
             document.querySelectorAll('[data-teks-umur]').forEach(function (el) {
                 el.textContent = umur === null ? '' : ' (saat ini ' + umur + ' bulan)';
@@ -258,8 +285,18 @@
                 let jumlah = 0;
 
                 kelompok.querySelectorAll('[data-baris]').forEach(function (baris) {
-                    const tampil = baris.dataset.tersimpan === '1'
-                        || (umur !== null && umur >= Number(baris.dataset.min));
+                    const adaBatasHari = baris.dataset.maksHari !== undefined && baris.dataset.maksHari !== '';
+
+                    // Data yang sudah tersimpan selalu tampil. Hepatitis B dibatasi 7 hari sejak lahir,
+                    // sedangkan jadwal lain mengikuti usia minimal dalam bulan.
+                    let tampil;
+                    if (baris.dataset.tersimpan === '1') {
+                        tampil = true;
+                    } else if (adaBatasHari) {
+                        tampil = hari !== null && hari <= Number(baris.dataset.maksHari);
+                    } else {
+                        tampil = umur !== null && umur >= Number(baris.dataset.min);
+                    }
                     const sudah = baris.querySelector('input[value="sudah"]').checked;
                     const aktif = tampil && sudah;
 
