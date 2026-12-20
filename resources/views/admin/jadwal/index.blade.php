@@ -76,7 +76,7 @@
                     <input type="search"
                            id="search-jadwal"
                            autocomplete="off"
-                           placeholder="Cari Pemeriksaan"
+                           placeholder="Cari Kegiatan dan Nama Kegiatan"
                            class="{{ $kontrol }} pl-11 font-medium placeholder:text-slate-500">
                 </div>
 
@@ -475,7 +475,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         tambahJadwal.href = `{{ route('admin.jadwal.create') }}?tipe=${tipe}`;
 
-        searchInput.placeholder = posyanduAktif ? 'Cari Posyandu' : 'Cari Pemeriksaan';
+        searchInput.placeholder = posyanduAktif ? 'Cari Posyandu' : 'Cari Kegiatan dan Nama Kegiatan';
 
         searchInput.value = '';
         filterTanggal.value = '';
