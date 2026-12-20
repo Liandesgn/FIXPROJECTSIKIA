@@ -47,10 +47,10 @@
         return $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : 'RW -';
     };
 
-    $labelFilter = function ($w) use ($isAdmin, $namaDesa, $labelRw) {
-        return $isAdmin
-            ? trim(($namaDesa($w) ?? 'Wilayah') . ' �?" ' . $labelRw($w))
-            : $labelRw($w);
+   $labelFilter = function ($w) use ($isAdmin, $namaDesa, $labelRw) {
+    return $isAdmin
+        ? trim(($namaDesa($w) ?? 'Wilayah') . ' - ' . $labelRw($w))
+        : $labelRw($w);
     };
 
     $nilaiFilterWilayah = function ($w) use ($namaFilterWilayah) {
@@ -63,42 +63,38 @@
 
     $placeholderFilter = $isAdmin ? 'Desa/Kelurahan' : 'Semua RW';
 
-    $alamatDari = function ($w) use ($relasi) {
-        if (! $w) return '-';
+  $alamatDari = function ($ibu) use ($relasi) {
+    if (! $ibu) {
+        return '-';
+    }
 
-        $kec = $relasi($w, 'kecamatan');
-        $desa = $relasi($w, 'kelurahanDesa');
-        $rw = $relasi($w, 'rw');
-        $rt = $relasi($w, 'rt');
+    $wilayah = $ibu->wilayahKerja;
+    $rt = $ibu->rt;
+    $rw = $rt?->rw;
 
-        $kolomKec = $w->getAttribute('kecamatan');
-        $kolomDesa = $w->getAttribute('kelurahan');
+    $kec = $wilayah ? $relasi($wilayah, 'masterKecamatan') : null;
+    $desa = $wilayah ? $relasi($wilayah, 'kelurahanDesa') : null;
 
-        $namaKec = $kec?->nama_kecamatan ?? (is_string($kolomKec) && $kolomKec !== '' ? $kolomKec : null);
+    $bagian = [];
 
-        $bagian = [];
+    if ($kec?->nama_kecamatan) {
+        $bagian[] = $kec->nama_kecamatan;
+    }
 
-        if ($namaKec) {
-            $bagian[] = $namaKec;
-        }
+    if ($desa?->nama_kelurahan_desa) {
+        $bagian[] = $desa->nama_kelurahan_desa;
+    }
 
-        if ($desa?->nama_kelurahan_desa) {
-            $bagian[] = $desa->nama_kelurahan_desa;
-        } elseif (is_string($kolomDesa) && $kolomDesa !== '') {
-            $bagian[] = $kolomDesa;
-        }
+    if ($rt?->nomor_rt) {
+        $bagian[] = 'RT ' . $rt->nomor_rt;
+    }
 
-        $nomor = array_filter([
-            $rt?->nomor_rt ? 'RT ' . $rt->nomor_rt : null,
-            $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : null,
-        ]);
+    if ($rw?->nomor_rw) {
+        $bagian[] = 'RW ' . $rw->nomor_rw;
+    }
 
-        if ($nomor) {
-            $bagian[] = implode('/', $nomor);
-        }
-
-        return $bagian ? implode(', ', $bagian) : ($w->getAttribute('nama_wilayah') ?: '-');
-    };
+    return $bagian ? implode(', ', $bagian) : '-';
+};
 
     $inputClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
 
@@ -250,7 +246,7 @@
                 <tbody class="divide-y divide-[#F7E6ED]">
                     @forelse ($ibus as $ibu)
                         @php
-                            $alamat = $alamatDari($ibu->wilayahKerja);
+                            $alamat = $alamatDari($ibu);
                             $detail = $linkDetail($ibu);
                         @endphp
 
@@ -329,7 +325,7 @@
         <div class="divide-y divide-[#F7E6ED] md:hidden">
             @forelse ($ibus as $ibu)
                 @php
-                    $alamat = $alamatDari($ibu->wilayahKerja);
+                    $alamat = $alamatDari($ibu);
                     $detail = $linkDetail($ibu);
                 @endphp
 

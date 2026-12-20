@@ -227,6 +227,16 @@
                 </dd>
             </div>
 
+            {{-- Hari Perkiraan Lahir --}}
+            <div class="grid grid-cols-1 gap-1 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
+                <dt class="font-semibold text-slate-600">
+                    Hari Perkiraan Lahir (HPL)
+                </dt>
+                <dd class="font-bold text-[#542D3D]">
+                    {{ $hplTeks }}
+                </dd>
+            </div>
+
             {{-- Alasan perhatian --}}
             <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
                 <dt class="font-semibold text-slate-600">
