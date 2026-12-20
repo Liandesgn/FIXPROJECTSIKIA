@@ -136,17 +136,66 @@
         ? 'Normal'
         : 'Perlu Perhatian';
 
+    $rtIbu = $ibu->rt;
+    $rwIbu = $rtIbu?->rw;
+    $kelIbu = $rwIbu?->kelurahanDesa;
+    $kecIbu = $kelIbu?->kecamatan;
+
+    $bersihNama = fn ($n) => preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim((string) $n));
+
+    $alamatBagian = [];
+    $namaKecIbu = $kecIbu?->nama_kecamatan;
+    if ($namaKecIbu) {
+        $alamatBagian[] = $namaKecIbu;
+    }
+    if ($kelIbu?->nama_kelurahan_desa) {
+        $jenisKel = strtolower((string) $kelIbu->jenis) === 'kelurahan' ? 'Kelurahan ' : 'Desa ';
+        $alamatBagian[] = $jenisKel . $bersihNama($kelIbu->nama_kelurahan_desa);
+    }
+    $nomorWilayah = array_filter([
+        $rtIbu?->nomor_rt ? 'RT ' . $rtIbu->nomor_rt : null,
+        $rwIbu?->nomor_rw ? 'RW ' . $rwIbu->nomor_rw : null,
+    ]);
+    if ($nomorWilayah) {
+        $alamatBagian[] = implode('/', $nomorWilayah);
+    }
+
+    $alamatIbu = $alamatBagian ? implode(', ', $alamatBagian) : $alamatDari($ibu->wilayahKerja);
+
+    $namaAyah = $ibu->anak
+        ->pluck('nama_ayah')
+        ->map(fn ($n) => trim((string) $n))
+        ->filter()
+        ->unique()
+        ->values()
+        ->implode(', ');
+
+    $namaAnak = $ibu->anak
+        ->pluck('nama_anak')
+        ->map(fn ($n) => trim((string) $n))
+        ->filter()
+        ->values()
+        ->implode(', ');
+
+    $isMelahirkan = ($ibu->status_kehamilan?->value ?? $ibu->status_kehamilan) === \App\Enums\StatusKehamilanEnum::Melahirkan->value;
+
     // Data identitas ibu.
     $dataIbu = [
-        'NIK'           => $ibu->nik,
-        'Nama'          => $ibu->user?->name,
-        'Tanggal Lahir' => $formatTanggal($ibu->tgl_lahir),
-        'Usia'          => $ibu->tgl_lahir
+        'NIK'            => $ibu->nik,
+        'Nama'           => $ibu->user?->name,
+        'Tanggal Lahir'  => $formatTanggal($ibu->tgl_lahir),
+        'Usia'           => $ibu->tgl_lahir
             ? \Carbon\Carbon::parse($ibu->tgl_lahir)->age . ' tahun'
             : '-',
-        'Nomor HP'      => $ibu->user?->phone,
-        'Alamat'        => $alamatDari($ibu->wilayahKerja),
+        'Nomor HP'       => $ibu->user?->phone,
     ];
+
+    if ($isMelahirkan) {
+        $dataIbu['Nama Anak'] = $namaAnak !== '' ? $namaAnak : '-';
+    }
+
+    $dataIbu['Alamat'] = $alamatIbu;
+    $dataIbu['Catatan Alamat'] = filled($ibu->alamat_lengkap) ? $ibu->alamat_lengkap : '-';
 
     // Menghitung usia kehamilan berdasarkan tanggal pemeriksaan.
     $formatUsiaKehamilan = function ($tanggal) use ($ibu) {
@@ -577,6 +626,13 @@
                             default => 'bg-slate-100 text-slate-600',
                         };
                     @endphp
+
+                    @if ($ibu->hpl)
+                        <div class="mb-4 text-sm">
+                            <p class="font-semibold text-slate-600">HPL</p>
+                            <p class="mt-0.5 font-bold text-[#542D3D]">{{ $formatTanggal($ibu->hpl) }}</p>
+                        </div>
+                    @endif
 
                     <h3 class="mb-3 text-sm font-bold text-[#542D3D]">
                         Tingkat Risiko Kehamilan

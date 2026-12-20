@@ -82,29 +82,30 @@
                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-11 pr-3 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                 </div>
 
-                @if ($daftarPuskesmas->isNotEmpty())
-                    <div class="sm:w-60">
-                        <label for="filterPuskesmas" class="sr-only">Filter Puskesmas</label>
+               @if ($daftarKecamatan->isNotEmpty())
+                <div class="sm:w-60">
+                    <label for="filterKecamatan" class="sr-only">Filter Kecamatan</label>
 
-                        <select id="filterPuskesmas" name="puskesmas_id"
-                                onchange="this.form.submit()"
-                                class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
-                            <option value="">Semua Puskesmas</option>
+                    <select id="filterKecamatan" name="kecamatan_id"
+                            onchange="this.form.submit()"
+                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
 
-                            @foreach ($daftarPuskesmas as $p)
-                                <option value="{{ $p->id }}"
-                                    @selected((string) request('puskesmas_id') === (string) $p->id)>
-                                    {{ $p->nama_puskesmas }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                @endif
+                        <option value="">Semua Kecamatan</option>
 
-                <button type="submit"
-                        class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
-                    Cari
-                </button>
+                        @foreach ($daftarKecamatan as $kecamatan)
+                            <option value="{{ $kecamatan->id }}"
+                                @selected((string) request('kecamatan_id') === (string) $kecamatan->id)>
+                                {{ $kecamatan->nama_kecamatan }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
+
+            <button type="submit"
+                    class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
+                Cari
+            </button>
             </form>
         </div>
 
@@ -114,8 +115,8 @@
                 <thead class="bg-[#FCE7F0] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
                     <tr>
                         <th class="whitespace-nowrap px-3 py-3 sm:px-4">No</th>
-                        <th class="whitespace-nowrap px-3 py-3 sm:px-4">Puskesmas</th>
                         <th class="whitespace-nowrap px-3 py-3 sm:px-4">Kecamatan</th>
+                        <th class="whitespace-nowrap px-3 py-3 sm:px-4">Puskesmas</th>
                         <th class="whitespace-nowrap px-3 py-3 text-center sm:px-4">
                             Desa / Kelurahan
                         </th>
@@ -147,14 +148,14 @@
                 {{ $nomor }}
             </td>
 
+            <td class="px-3 py-3.5 text-sm text-slate-800 sm:px-4">
+                {{ $puskesmas->kecamatan?->nama_kecamatan ?? '-' }}
+            </td>
+
             <td class="px-3 py-3.5 sm:px-4">
                 <p class="text-sm font-bold text-[#542D3D]">
                     {{ $puskesmas->nama_puskesmas }}
                 </p>
-            </td>
-
-            <td class="px-3 py-3.5 text-sm text-slate-800 sm:px-4">
-                {{ $puskesmas->kecamatan?->nama_kecamatan ?? '-' }}
             </td>
 
             <td class="px-3 py-3.5 text-center text-sm font-semibold text-slate-800 sm:px-4">

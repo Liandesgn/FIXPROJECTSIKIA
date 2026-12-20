@@ -160,6 +160,7 @@ $dataRws = $rws->map(fn($rw) => [
 
                             @foreach ($bidans as $bidan)
                                 <option value="{{ $bidan->id }}"
+                                    data-kelurahan="{{ $bidan->wilayahKerja?->kelurahan_desa_id }}"
                                     @selected((string) old('id_bidan') === (string) $bidan->id)>
                                     {{ $bidan->user?->name ?? 'Bidan #' . $bidan->id }}
                                 </option>
@@ -321,6 +322,7 @@ $dataRws = $rws->map(fn($rw) => [
 
                             @foreach ($bidans as $bidan)
                                 <option value="{{ $bidan->id }}"
+                                    data-kelurahan="{{ $bidan->wilayahKerja?->kelurahan_desa_id }}"
                                     @selected((string) old('id_bidan') === (string) $bidan->id)>
                                     {{ $bidan->user?->name ?? 'Bidan #' . $bidan->id }}
                                 </option>
@@ -426,6 +428,23 @@ function filterKader(kelurahanId) {
     perbaruiTeksKader();
 }
 
+// Filter Bidan berdasarkan Kelurahan
+const selectBidan = document.getElementById('id_bidan');
+const opsiBidan = selectBidan ? Array.from(selectBidan.querySelectorAll('option[data-kelurahan]')) : [];
+
+function filterBidan(kelurahanId) {
+    if (!selectBidan) return;
+
+    opsiBidan.forEach(function (opt) {
+        const sesuai = String(opt.dataset.kelurahan) === String(kelurahanId);
+        opt.hidden = !sesuai;
+        opt.disabled = !sesuai;
+        if (!sesuai && opt.selected) {
+            selectBidan.value = '';
+        }
+    });
+}
+
 
     const daftarRW = @json($dataRws);
 
@@ -455,6 +474,9 @@ function filterKader(kelurahanId) {
             selectRW.appendChild(option);
         });
 
+        filterKader('__none__');
+        filterBidan('__none__');
+
         petunjuk.textContent =
             'Pilih Kelurahan/Desa terlebih dahulu untuk melihat Posyandu yang tersedia.';
     }
@@ -471,8 +493,9 @@ function tampilkanRW(idKelurahan, rwDipilih = null) {
         rw => String(rw.kelurahan_id) === String(idKelurahan)
     );
 
-    // Filter Kader sesuai Kelurahan/Desa.
+    // Filter Kader dan Bidan sesuai Kelurahan/Desa.
     filterKader(idKelurahan);
+    filterBidan(idKelurahan);
 
     // Kosongkan dropdown Kelurahan/Desa terlebih dahulu.
     selectRW.innerHTML = '';
@@ -521,7 +544,7 @@ function tampilkanRW(idKelurahan, rwDipilih = null) {
         }
     });
 
-   // Tampilkan Kelurahan/Desa terlebih dahulu.
+    // Tampilkan Kelurahan/Desa terlebih dahulu.
 tampilkanKelurahan();
 
 // Memulihkan pilihan sebelumnya jika validasi form gagal.
@@ -533,6 +556,10 @@ if (rwLama) {
     if (rwSebelumnya) {
         tampilkanRW(rwSebelumnya.kelurahan_id, rwLama);
     }
+} else {
+    // Belum ada kelurahan dipilih: sembunyikan semua opsi bidan/kader sampai dipilih.
+    filterKader('__none__');
+    filterBidan('__none__');
 }
 });
 </script>

@@ -60,6 +60,7 @@
 
                             @foreach (collect($rws)->sortBy(fn ($r) => ($r->kelurahanDesa?->nama_kelurahan_desa ?? '') . ' ' . str_pad($r->nomor_rw, 3, '0', STR_PAD_LEFT)) as $rw)
                                 <option value="{{ $rw->id }}"
+                                    data-kelurahan="{{ $rw->kelurahan_desa_id }}"
                                     @selected((string) old('rw_id', $detail['rw_id']) === (string) $rw->id)>
                                     Posyandu RW {{ $rw->nomor_rw }}
                                     - {{ $rw->kelurahanDesa?->nama_kelurahan_desa ?? '-' }}
@@ -108,6 +109,7 @@
 
         @foreach ($kaders as $kader)
             <option value="{{ $kader->id }}"
+                data-kelurahan="{{ $kader->wilayahKerja?->kelurahan_desa_id }}"
                 @selected(in_array((string) $kader->id, $kaderTerpilih))>
                 {{ $kader->user?->name ?? 'Kader #' . $kader->id }}
             </option>
@@ -137,6 +139,7 @@
 
                             @foreach ($bidans as $bidan)
                                 <option value="{{ $bidan->id }}"
+                                    data-kelurahan="{{ $bidan->wilayahKerja?->kelurahan_desa_id }}"
                                     @selected((string) old('id_bidan', $detail['id_bidan']) === (string) $bidan->id)>
                                     {{ $bidan->user?->name ?? 'Bidan #' . $bidan->id }}
                                 </option>
@@ -210,6 +213,7 @@
 
                             @foreach ($bidans as $bidan)
                                 <option value="{{ $bidan->id }}"
+                                    data-kelurahan="{{ $bidan->wilayahKerja?->kelurahan_desa_id }}"
                                     @selected((string) old('id_bidan', $detail['id_bidan']) === (string) $bidan->id)>
                                     {{ $bidan->user?->name ?? 'Bidan #' . $bidan->id }}
                                 </option>
@@ -248,7 +252,38 @@
 @if ($isPosyandu)
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const selectRW = document.getElementById('rw_id');
     const selectKader = document.getElementById('id_kader');
+    const selectBidan = document.getElementById('id_bidan');
+
+    function filterOpsi(select, kelurahanId) {
+        if (!select) return;
+        Array.from(select.options).forEach(function (opt) {
+            if (!opt.dataset.kelurahan) return;
+            const sesuai = String(opt.dataset.kelurahan) === String(kelurahanId);
+            opt.hidden = !sesuai;
+            opt.disabled = !sesuai;
+            if (!sesuai && opt.selected) opt.selected = false;
+        });
+    }
+
+    function terapkanFilter() {
+        if (!selectRW) return;
+        const opt = selectRW.options[selectRW.selectedIndex];
+        const kelurahanId = opt ? opt.dataset.kelurahan : '';
+        if (!kelurahanId) {
+            filterOpsi(selectKader, '__none__');
+            filterOpsi(selectBidan, '__none__');
+            return;
+        }
+        filterOpsi(selectKader, kelurahanId);
+        filterOpsi(selectBidan, kelurahanId);
+    }
+
+    if (selectRW) {
+        selectRW.addEventListener('change', terapkanFilter);
+        terapkanFilter();
+    }
 
     if (!selectKader) return;
 

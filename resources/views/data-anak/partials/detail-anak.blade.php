@@ -36,37 +36,51 @@
     };
 
     // Alamat ibu
-    $alamatDari = function ($w) use ($relasi) {
-        if (! $w) return '-';
+    $alamatDari = function ($w, $rtLangsung = null, $catatan = null) use ($relasi) {
+        $rtIbu = $rtLangsung;
+        $rwIbu = $rtIbu?->rw;
+        $desaIbu = $rwIbu?->kelurahanDesa;
+        $kecIbu = $desaIbu?->kecamatan;
 
-        $kec  = $relasi($w, 'kecamatan');
-        $desa = $relasi($w, 'kelurahanDesa');
-        $rw   = $relasi($w, 'rw');
-        $rt   = $relasi($w, 'rt');
-
-        $kolomKec  = $w->getAttribute('kecamatan');
-        $kolomDesa = $w->getAttribute('kelurahan');
-        $namaKec   = $kec?->nama_kecamatan ?? (is_string($kolomKec) && $kolomKec !== '' ? $kolomKec : null);
-
-        // Satu awalan saja: "Desa X" atau "Kelurahan X"
         $bersih = fn ($n) => preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim((string) $n));
 
         $bagian = [];
-        if ($namaKec) $bagian[] = $namaKec;
 
-        if ($desa?->nama_kelurahan_desa) {
-            $bagian[] = (strtolower((string) $desa->jenis) === 'kelurahan' ? 'Kelurahan ' : 'Desa ') . $bersih($desa->nama_kelurahan_desa);
-        } elseif (is_string($kolomDesa) && $kolomDesa !== '') {
-            $bagian[] = 'Desa ' . $bersih($kolomDesa);
+        if ($rtIbu && $rwIbu && $desaIbu) {
+            if ($kecIbu?->nama_kecamatan) $bagian[] = $kecIbu->nama_kecamatan;
+            $jenis = strtolower((string) $desaIbu->jenis) === 'kelurahan' ? 'Kelurahan ' : 'Desa ';
+            $bagian[] = $jenis . $bersih($desaIbu->nama_kelurahan_desa);
+            $nomor = array_filter([
+                $rtIbu?->nomor_rt ? 'RT ' . $rtIbu->nomor_rt : null,
+                $rwIbu?->nomor_rw ? 'RW ' . $rwIbu->nomor_rw : null,
+            ]);
+            if ($nomor) $bagian[] = implode('/', $nomor);
+        } elseif ($w) {
+            $kec  = $relasi($w, 'kecamatan');
+            $desa = $relasi($w, 'kelurahanDesa');
+            $rw   = $relasi($w, 'rw');
+            $rt   = $relasi($w, 'rt');
+
+            $kolomKec  = $w->getAttribute('kecamatan');
+            $kolomDesa = $w->getAttribute('kelurahan');
+            $namaKec   = $kec?->nama_kecamatan ?? (is_string($kolomKec) && $kolomKec !== '' ? $kolomKec : null);
+
+            if ($namaKec) $bagian[] = $namaKec;
+
+            if ($desa?->nama_kelurahan_desa) {
+                $bagian[] = (strtolower((string) $desa->jenis) === 'kelurahan' ? 'Kelurahan ' : 'Desa ') . $bersih($desa->nama_kelurahan_desa);
+            } elseif (is_string($kolomDesa) && $kolomDesa !== '') {
+                $bagian[] = 'Desa ' . $bersih($kolomDesa);
+            }
+
+            $nomor = array_filter([
+                $rt?->nomor_rt ? 'RT ' . $rt->nomor_rt : null,
+                $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : null,
+            ]);
+            if ($nomor) $bagian[] = implode('/', $nomor);
         }
 
-        $nomor = array_filter([
-            $rt?->nomor_rt ? 'RT ' . $rt->nomor_rt : null,
-            $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : null,
-        ]);
-        if ($nomor) $bagian[] = implode('/', $nomor);
-
-        return $bagian ? implode(', ', $bagian) : ($w->getAttribute('nama_wilayah') ?: '-');
+        return $bagian ? implode(', ', $bagian) : ($w?->getAttribute('nama_wilayah') ?: '-');
     };
 
     // Status kesehatan umum
@@ -235,6 +249,7 @@
         'Usia'          => $labelUsia ?: '-',
         'Tempat Lahir'  => $tempatLahirAnak ?: '-',
         'Jenis Kelamin' => $jenisKelaminAnak,
+        'Nama Ayah'     => filled($anak->nama_ayah) ? $anak->nama_ayah : '-',
     ];
 
     $dataIbu = [
@@ -242,7 +257,8 @@
         'Nama'          => $ibu?->user?->name ?? '-',
         'Tanggal Lahir' => $formatTanggal($tanggalLahirIbu),
         'Nomor HP'      => $nomorHp ?: '-',
-        'Alamat'        => $alamatDari($ibu?->wilayahKerja),
+        'Alamat'        => $alamatDari($ibu?->wilayahKerja, $ibu?->rt),
+        'Catatan Alamat' => filled($ibu?->alamat_lengkap) ? $ibu->alamat_lengkap : '-',
     ];
 
     // ------------------------------------------------------------------

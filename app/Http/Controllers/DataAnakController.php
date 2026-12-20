@@ -276,6 +276,7 @@ public function store(AnakRequest $request): RedirectResponse
         $anak->load([
             'ibu.user',
             'ibu.wilayahKerja',
+            'ibu.rt.rw.kelurahanDesa.kecamatan',
         ]);
 
         // Ambil semua pemeriksaan, termasuk kegiatan_posyandu_id NULL.

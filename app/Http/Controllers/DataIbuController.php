@@ -142,6 +142,7 @@ class DataIbuController extends Controller
         $ibu->load([
             'user',
             'wilayahKerja',
+            'rt.rw.kelurahanDesa.kecamatan',
 
             'anak.pemeriksaanPosyandu.kegiatan.rw',
             'anak.pemeriksaanPosyandu.kegiatan.rt',

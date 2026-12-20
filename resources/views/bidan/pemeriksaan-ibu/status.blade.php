@@ -211,16 +211,6 @@ $daftarKeteranganFaktor = [
         </dd>
     </div>
 
-    {{-- HPL --}}
-    <div class="grid grid-cols-1 gap-1 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
-        <dt class="font-semibold text-slate-600">
-            HPL
-        </dt>
-        <dd class="font-bold text-[#542D3D]">
-            {{ $hplTeks }}
-        </dd>
-    </div>
-
     {{-- Faktor risiko --}}
     <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
         <dt class="font-semibold text-slate-600">

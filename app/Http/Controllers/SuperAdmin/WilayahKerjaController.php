@@ -26,13 +26,17 @@ class WilayahKerjaController extends Controller
    
 
 // Menampilkan Puskesmas yang sudah memiliki Wilayah Kerja.
+
 public function index(Request $request): View
 {
+    // Mengambil Puskesmas yang sudah memiliki wilayah kerja.
     $wilayahs = Puskesmas::with([
         'kecamatan',
         'wilayahKerja.rw.rt',
     ])
         ->whereHas('wilayahKerja')
+
+        // Pencarian berdasarkan nama Puskesmas atau Kecamatan.
         ->when($request->filled('search'), function ($query) use ($request) {
             $search = '%' . $request->search . '%';
 
@@ -43,22 +47,32 @@ public function index(Request $request): View
                     });
             });
         })
-        ->when($request->filled('puskesmas_id'), function ($query) use ($request) {
-            $query->where('id', $request->puskesmas_id);
+
+        // Filter berdasarkan Kecamatan yang dipilih.
+        ->when($request->filled('kecamatan_id'), function ($query) use ($request) {
+            $query->where('kecamatan_id', $request->kecamatan_id);
         })
+
         ->orderBy('nama_puskesmas')
         ->paginate(10)
         ->withQueryString();
 
-    $puskesmasList = Puskesmas::whereHas('wilayahKerja')
-        ->orderBy('nama_puskesmas')
+    // Mengambil daftar Kecamatan yang memiliki wilayah kerja.
+    $idKecamatan = Puskesmas::whereHas('wilayahKerja')
+        ->pluck('kecamatan_id')
+        ->unique()
+        ->values();
+
+    $daftarKecamatan = Kecamatan::whereIn('id', $idKecamatan)
+        ->orderBy('nama_kecamatan')
         ->get();
 
     return view('superadmin.wilayah.index', compact(
         'wilayahs',
-        'puskesmasList'
+        'daftarKecamatan'
     ));
 }
+
 
 
 

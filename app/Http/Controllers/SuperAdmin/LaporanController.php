@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Enums\StatusKehamilanEnum;
 use App\Models\JadwalPemeriksaan;
 use App\Http\Controllers\Controller;
 use App\Models\Anak;
@@ -86,7 +87,10 @@ class LaporanController extends Controller
 
             // Semua Ibu yang sudah terdaftar sampai akhir bulan.
             $jumlahIbu = Ibu::query()
-                ->where('status_kehamilan', 'hamil')
+               ->where(
+                    'status_kehamilan',
+                    StatusKehamilanEnum::Hamil->value
+                )
                 ->whereHas('wilayahKerja', function ($q) use ($id, $mappingType) {
                     $this->applyPuskesmasToWilayah($q, $id, $mappingType);
                 })
@@ -123,6 +127,13 @@ class LaporanController extends Controller
                 ->where('tingkat_risiko', 'tinggi')
                 ->count();
 
+            $ibuBelumDihitung = (clone $ibuQuery)
+            ->where(function ($q) {
+                $q->whereNull('tingkat_risiko')
+                    ->orWhereNotIn('tingkat_risiko', ['rendah', 'sedang', 'tinggi']);
+            })
+            ->count();
+
             // Pemeriksaan Anak terbaru sampai akhir bulan.
             $anakQuery = $this->pemeriksaanAnakTerakhirSampai($batasTanggal)
                 ->whereHas('anak.ibu.wilayahKerja', function ($q) use ($id, $mappingType) {
@@ -141,11 +152,18 @@ class LaporanController extends Controller
                 ->where('tingkat_risiko', 'tinggi')
                 ->count();
 
-            
-$stuntingNormal = null;
+                $anakBelumDihitung = (clone $anakQuery)
+                ->where(function ($q) {
+                    $q->whereNull('tingkat_risiko')
+                        ->orWhereNotIn('tingkat_risiko', ['rendah', 'sedang', 'tinggi']);
+                })
+                ->count();
+
+ $stuntingNormal = null;
 $stuntingWaspada = null;
 $stuntingPendek = null;
 $stuntingSangatPendek = null;
+$stuntingBelumDihitung = null;
 
 if ($stuntingColumn === 'status_stunting') {
     $stuntingNormal = (clone $anakQuery)
@@ -162,6 +180,18 @@ if ($stuntingColumn === 'status_stunting') {
 
     $stuntingSangatPendek = (clone $anakQuery)
         ->where('status_stunting', 'sangat_pendek')
+        ->count();
+
+    $stuntingBelumDihitung = (clone $anakQuery)
+        ->where(function ($q) {
+            $q->whereNull('status_stunting')
+                ->orWhereNotIn('status_stunting', [
+                    'normal',
+                    'waspada',
+                    'pendek',
+                    'sangat_pendek',
+                ]);
+        })
         ->count();
 }
 
@@ -188,23 +218,28 @@ if ($stuntingColumn === 'status_stunting') {
     'risiko_sedang' => $ibuSedang + $anakSedang,
     'risiko_tinggi' => $ibuTinggi + $anakTinggi,
 
-    // Risiko Ibu Hamil
-    'ibu_risiko_rendah' => $ibuRendah,
-    'ibu_risiko_sedang' => $ibuSedang,
-    'ibu_risiko_tinggi' => $ibuTinggi,
+   // Risiko Ibu Hamil
+'ibu_risiko_rendah' => $ibuRendah,
+'ibu_risiko_sedang' => $ibuSedang,
+'ibu_risiko_tinggi' => $ibuTinggi,
+'ibu_total_diperiksa' => $ibuRendah + $ibuSedang + $ibuTinggi + $ibuBelumDihitung,
 
-    // Risiko Anak
-    'anak_risiko_rendah' => $anakRendah,
-    'anak_risiko_sedang' => $anakSedang,
-    'anak_risiko_tinggi' => $anakTinggi,
+// Risiko Anak
+'anak_risiko_rendah' => $anakRendah,
+'anak_risiko_sedang' => $anakSedang,
+'anak_risiko_tinggi' => $anakTinggi,
+'anak_total_diperiksa' => $anakRendah + $anakSedang + $anakTinggi + $anakBelumDihitung,
 
-    // Status Stunting
-    'stunting_normal' => $stuntingNormal,
-    'stunting_waspada' => $stuntingWaspada,
-    'stunting_pendek' => $stuntingPendek,
-    'stunting_sangat_pendek' => $stuntingSangatPendek,
+// Status Stunting
+'stunting_normal' => $stuntingNormal,
+'stunting_waspada' => $stuntingWaspada,
+'stunting_pendek' => $stuntingPendek,
+'stunting_sangat_pendek' => $stuntingSangatPendek,
+'stunting_total_diperiksa' => $stuntingColumn === 'status_stunting'
+    ? $stuntingNormal + $stuntingWaspada + $stuntingPendek + $stuntingSangatPendek + $stuntingBelumDihitung
+    : null,
 
-    'anak_stunting' => $jumlahStunting,
+'anak_stunting' => $jumlahStunting,
 ];
         });
 
@@ -442,25 +477,33 @@ $grafikLaporanKegiatan = $kegiatanPosyandu
     ->values();
 
 
-        /*
-         * 3. DATA RISIKO IBU
-         */
-        $risikoIbu = $this->pemeriksaanIbuTerakhirSampai($batasTanggal)
-            ->with([
-                'ibu.user',
-                'ibu.wilayahKerja.kelurahanDesa',
-            ])
-            ->whereIn('tingkat_risiko', ['sedang', 'tinggi'])
-            ->whereHas('ibu.wilayahKerja', function ($q) use ($puskesmasId, $mappingType) {
-                if ($puskesmasId) {
-                    $this->applyPuskesmasToWilayah(
-                        $q,
-                        (int) $puskesmasId,
-                        $mappingType
-                    );
-                }
-            })
-            ->get();
+     
+/*
+ * 3. DATA RISIKO IBU
+ */
+$risikoIbu = $this->pemeriksaanIbuTerakhirSampai($batasTanggal)
+    ->with([
+        'ibu.user',
+        'ibu.wilayahKerja.kelurahanDesa',
+    ])
+    ->whereIn('tingkat_risiko', ['sedang', 'tinggi'])
+   ->whereHas('ibu', function ($q) {
+    $q->where(
+        'status_kehamilan',
+        StatusKehamilanEnum::Hamil->value
+    );
+})
+    ->whereHas('ibu.wilayahKerja', function ($q) use ($puskesmasId, $mappingType) {
+        if ($puskesmasId) {
+            $this->applyPuskesmasToWilayah(
+                $q,
+                (int) $puskesmasId,
+                $mappingType
+            );
+        }
+    })
+    ->get();
+
 
        /*
  * 4. DATA RISIKO ANAK
@@ -509,7 +552,7 @@ foreach ($risikoIbu as $pemeriksaan) {
         'nama_puskesmas' => $puskesmasItem?->nama_puskesmas ?? '-',
         'nama_kecamatan' => $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-',
         'kelurahan_desa' => $this->getNamaKelurahanDesa($wilayah),
-        'risiko' => ucfirst($pemeriksaan->tingkat_risiko ?? '-'),
+        'risiko' => ucfirst((string) $pemeriksaan->tingkat_risiko),
         'stunting' => '-',
         'tanggal' => $pemeriksaan->tgl_pemeriksaan,
     ]);
@@ -536,7 +579,7 @@ foreach ($risikoAnak as $pemeriksaan) {
         'nama_puskesmas' => $puskesmasItem?->nama_puskesmas ?? '-',
         'nama_kecamatan' => $puskesmasItem?->kecamatan?->nama_kecamatan ?? '-',
         'kelurahan_desa' => $this->getNamaKelurahanDesa($wilayah),
-        'risiko' => ucfirst($pemeriksaan->tingkat_risiko ?? '-'),
+        'risiko' => ucfirst((string) $pemeriksaan->tingkat_risiko),
         'stunting' => $this->getStuntingLabel($pemeriksaan, $stuntingColumn),
         'tanggal' => $pemeriksaan->tgl_pemeriksaan,
     ]);
@@ -561,13 +604,14 @@ $grafikDataRisiko = $daftarPuskesmas->map(function ($item) use ($dataRisiko) {
         /*
          * 5. REKAP KEGIATAN PER PUSKESMAS
          */
-        $rekapKegiatan = $daftarPuskesmas->map(function ($item) use (
-            $periode,
-            $tanggalMulai,
-            $tanggalAkhir,
-            $mappingType
-        ) {
-            $id = (int) $item->id;
+            $rekapKegiatan = $daftarPuskesmas->map(function ($item) use (
+                $periode,
+                $tanggalMulai,
+                $tanggalAkhir,
+                $mappingType,
+                $kegiatanPosyandu
+            ) {
+                $id = (int) $item->id;
 
             $pemeriksaanIbu = PemeriksaanIbu::query()
                 ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
@@ -593,17 +637,9 @@ $grafikDataRisiko = $daftarPuskesmas->map(function ($item) use ($dataRisiko) {
                 })
                 ->count();
 
-            $jumlahKegiatan = KegiatanPosyandu::query()
-                ->when($periode, function ($q) use ($tanggalMulai, $tanggalAkhir) {
-                    $q->whereBetween('tanggal', [
-                        $tanggalMulai->toDateString(),
-                        $tanggalAkhir->toDateString(),
-                    ]);
-                })
-                ->whereHas('wilayah', function ($q) use ($id, $mappingType) {
-                    $this->applyPuskesmasToWilayah($q, $id, $mappingType);
-                })
-                ->count();
+            $jumlahKegiatan = $kegiatanPosyandu
+            ->where('nama_puskesmas', $item->nama_puskesmas)
+            ->count();
 
             return (object) [
                 'nama_puskesmas' => $item->nama_puskesmas,
@@ -705,6 +741,56 @@ $grafikDataRisiko = $daftarPuskesmas->map(function ($item) use ($dataRisiko) {
                     });
             });
     }
+
+
+/**
+ * Mengambil pemeriksaan Ibu terbaru hanya dalam periode yang dipilih.
+ * Jika periode tidak dipilih, mengambil pemeriksaan terbaru sepanjang riwayat.
+ */
+private function pemeriksaanIbuTerakhirDalamPeriode(
+    ?string $tanggalMulai,
+    ?string $tanggalAkhir
+) {
+    return PemeriksaanIbu::query()
+        ->when($tanggalMulai && $tanggalAkhir, function ($q) use ($tanggalMulai, $tanggalAkhir) {
+            $q->whereBetween('tgl_pemeriksaan', [
+                $tanggalMulai,
+                $tanggalAkhir,
+            ]);
+        })
+        ->whereNotExists(function ($subquery) use ($tanggalMulai, $tanggalAkhir) {
+            $subquery->selectRaw('1')
+                ->from('pemeriksaan_ibu as terbaru')
+                ->whereColumn(
+                    'terbaru.ibu_id',
+                    'pemeriksaan_ibu.ibu_id'
+                )
+                ->when($tanggalMulai && $tanggalAkhir, function ($q) use ($tanggalMulai, $tanggalAkhir) {
+                    $q->whereBetween('terbaru.tgl_pemeriksaan', [
+                        $tanggalMulai,
+                        $tanggalAkhir,
+                    ]);
+                })
+                ->where(function ($q) {
+                    $q->whereColumn(
+                        'terbaru.tgl_pemeriksaan',
+                        '>',
+                        'pemeriksaan_ibu.tgl_pemeriksaan'
+                    )
+                    ->orWhere(function ($sameDate) {
+                        $sameDate->whereColumn(
+                            'terbaru.tgl_pemeriksaan',
+                            '=',
+                            'pemeriksaan_ibu.tgl_pemeriksaan'
+                        )->whereColumn(
+                            'terbaru.id',
+                            '>',
+                            'pemeriksaan_ibu.id'
+                        );
+                    });
+                });
+        });
+}
 
     /**
      * Mengambil pemeriksaan Anak paling baru sampai tanggal tertentu.
@@ -913,7 +999,11 @@ $grafikDataRisiko = $daftarPuskesmas->map(function ($item) use ($dataRisiko) {
         }
 
         if ($value === 'normal') {
-            return 'Normal';
+        return 'Normal';
+        }
+
+        if ($value === 'waspada') {
+            return 'Normal (Waspada)';
         }
 
         return ucfirst($value);

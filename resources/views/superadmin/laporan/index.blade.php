@@ -168,115 +168,200 @@
             </p>
         </div>
 
-    {{-- REKAP KESEHATAN --}}
-    @elseif ($tabAktif === 'rekap-kesehatan')
+  {{-- REKAP KESEHATAN --}}
+@elseif ($tabAktif === 'rekap-kesehatan')
 
+    @php
+        $pgRekap = $paginasi($rekapPuskesmas ?? []);
+
+       // Rekap Risiko Ibu Hamil.
+$rekapIbu = [
+    'judul' => 'Rekap Risiko Ibu Hamil',
+    'total' => 'ibu_total_diperiksa',
+    'kategori' => [
+        ['label' => 'Risiko Rendah', 'field' => 'ibu_risiko_rendah', 'warna' => 'bg-green-500'],
+        ['label' => 'Risiko Sedang', 'field' => 'ibu_risiko_sedang', 'warna' => 'bg-yellow-500'],
+        ['label' => 'Risiko Tinggi', 'field' => 'ibu_risiko_tinggi', 'warna' => 'bg-red-500'],
+    ],
+];
+
+// Rekap Risiko Anak.
+$rekapAnakRisiko = [
+    'judul' => 'Rekap Risiko Anak',
+    'total' => 'anak_total_diperiksa',
+    'kategori' => [
+        ['label' => 'Risiko Rendah', 'field' => 'anak_risiko_rendah', 'warna' => 'bg-green-500'],
+        ['label' => 'Risiko Sedang', 'field' => 'anak_risiko_sedang', 'warna' => 'bg-yellow-500'],
+        ['label' => 'Risiko Tinggi', 'field' => 'anak_risiko_tinggi', 'warna' => 'bg-red-500'],
+    ],
+];
+
+// Rekap Status Stunting Anak.
+$rekapStunting = [
+    'judul' => 'Rekap Status Stunting Anak',
+    'total' => 'stunting_total_diperiksa',
+    'kategori' => [
+        ['label' => 'Normal', 'field' => 'stunting_normal', 'warna' => 'bg-green-500'],
+        ['label' => 'Normal (Waspada)', 'field' => 'stunting_waspada', 'warna' => 'bg-yellow-500'],
+        ['label' => 'Pendek', 'field' => 'stunting_pendek', 'warna' => 'bg-orange-500'],
+        ['label' => 'Sangat Pendek', 'field' => 'stunting_sangat_pendek', 'warna' => 'bg-red-500'],
+    ],
+];
+
+        $daftarRekap = [
+            $rekapIbu,
+            $rekapAnakRisiko,
+            $rekapStunting,
+        ];
+    @endphp
+
+ 
+
+
+    {{-- GRAFIK DAN TABEL TERPISAH --}}
+    @foreach ($daftarRekap as $rekap)
         @php
-            $pgRekap = $paginasi($rekapPuskesmas ?? []);
-            $maksRisiko = max(1, collect($rekapPuskesmas)->max('risiko_tinggi') ?? 0);
+            $maksGrafik = max(
+                1,
+                collect($rekapPuskesmas)->max(function ($item) use ($rekap) {
+                    return max(array_map(
+                        fn ($kategori) => (int) ($item->{$kategori['field']} ?? 0),
+                        $rekap['kategori']
+                    ));
+                }) ?? 0
+            );
         @endphp
 
-        {{-- KARTU RINGKASAN --}}
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            @foreach ([
-                ['Ibu Hamil', $ringkasan['ibu_hamil'] ?? 0, 'bg-[#FCE7F0]', 'text-[#C9517E]'],
-                ['Anak', $ringkasan['anak'] ?? 0, 'bg-[#FCE7F0]', 'text-[#C9517E]'],
-                ['Ibu Risiko Tinggi', $ringkasan['ibu_risiko_tinggi'] ?? 0, 'bg-red-50', 'text-red-600'],
-                ['Anak Stunting', $ringkasan['anak_stunting'] ?? null, 'bg-[#FCE7F0]', 'text-[#C9517E]'],
-            ] as $card)
-                <div class="flex items-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm">
-                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl {{ $card[2] }} {{ $card[3] }}">
-                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                            <circle cx="12" cy="5" r="3"/>
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21v-6l-2-4h14l-2 4v6"/>
-                        </svg>
-                    </div>
-                    <div>
-                        <p class="text-sm font-semibold text-[#542D3D]">{{ $card[0] }}</p>
-                        <p class="mt-0.5 text-2xl font-bold leading-none {{ $card[3] }}">
-                            {{ $card[1] === null ? '—' : number_format($card[1]) }}
-                        </p>
-                    </div>
-                </div>
-            @endforeach
-        </div>
-
-        {{-- GRAFIK RISIKO TINGGI --}}
+        {{-- GRAFIK --}}
         <div class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm">
-            <h2 class="font-bold text-[#542D3D]">Puskesmas Berdasarkan Risiko Tinggi</h2>
+            <h2 class="font-bold text-[#542D3D]">
+                Grafik {{ $rekap['judul'] }}
+            </h2>
+
             <p class="mt-1 text-xs text-slate-500">
-                Puskesmas dengan jumlah kasus risiko tinggi terbanyak ditampilkan lebih dahulu.
+                Perbandingan jumlah berdasarkan Kecamatan dan Puskesmas.
             </p>
 
-            <div class="mt-5 space-y-4">
-                @foreach ($rekapPuskesmas as $item)
-                    <div>
-                        <div class="mb-1 flex items-center justify-between gap-3 text-sm">
-                            <span class="font-semibold text-[#542D3D]">
-                                {{ $item->nama_puskesmas }}
-                            </span>
-                            <span class="font-bold text-red-600">
-                                {{ number_format($item->risiko_tinggi) }}
-                            </span>
-                        </div>
-                        <div class="h-3 overflow-hidden rounded-full bg-[#FCE7F0]">
-                            <div
-                                class="h-full rounded-full bg-red-500"
-                                style="width: {{ ($item->risiko_tinggi / $maksRisiko) * 100 }}%"
-                            ></div>
-                        </div>
+            {{-- LEGENDA --}}
+            <div class="mt-4 flex flex-wrap gap-4">
+                @foreach ($rekap['kategori'] as $kategori)
+                    <div class="flex items-center gap-2 text-xs text-slate-600">
+                        <span class="h-3 w-3 rounded-sm {{ $kategori['warna'] }}"></span>
+                        {{ $kategori['label'] }}
                     </div>
                 @endforeach
             </div>
+
+            <div class="mt-5 space-y-5">
+                @forelse ($rekapPuskesmas as $item)
+                    <div>
+                        <p class="mb-3 text-sm font-bold text-[#542D3D]">
+                            {{ $item->nama_kecamatan }} — {{ $item->nama_puskesmas }}
+                        </p>
+
+                        @foreach ($rekap['kategori'] as $kategori)
+                            @php
+                                $jumlah = $item->{$kategori['field']} ?? null;
+                                $nilai = (int) ($jumlah ?? 0);
+                            @endphp
+
+                            <div class="mb-3 last:mb-0">
+                                <div class="mb-1 flex justify-between gap-3 text-xs">
+                                    <span class="text-slate-600">{{ $kategori['label'] }}</span>
+                                    <span class="font-bold text-[#542D3D]">
+                                        {{ $jumlah === null ? '—' : number_format($nilai) }}
+                                    </span>
+                                </div>
+
+                                <div class="h-3 overflow-hidden rounded-full bg-[#FCE7F0]">
+                                    <div
+                                        class="h-full rounded-full {{ $kategori['warna'] }}"
+                                        style="width: {{ ($nilai / $maksGrafik) * 100 }}%"
+                                    ></div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @empty
+                    <p class="py-5 text-center text-sm text-slate-500">
+                        Belum ada data untuk grafik.
+                    </p>
+                @endforelse
+            </div>
         </div>
 
-        {{-- TABEL REKAP --}}
+        {{-- TABEL --}}
         <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
             <div class="border-b border-[#F1D5E0] px-4 py-4">
-                <h2 class="font-bold text-[#542D3D]">Rekap per Puskesmas</h2>
+                <h2 class="font-bold text-[#542D3D]">
+                    {{ $rekap['judul'] }}
+                </h2>
+
                 <p class="mt-1 text-xs text-slate-500">
-                    Ringkasan kondisi kesehatan berdasarkan Puskesmas dan Kecamatan.
+                    Jumlah berdasarkan Kecamatan dan Puskesmas.
                 </p>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[66rem] text-left">
+                <table class="w-full min-w-[65rem] text-left">
                     <thead class="bg-[#FCE7F0]">
                         <tr>
-                            <th class="{{ $thClass }}">Puskesmas</th>
                             <th class="{{ $thClass }}">Kecamatan</th>
-                            <th class="{{ $thClass }} text-center">Ibu Hamil</th>
-                            <th class="{{ $thClass }} text-center">Anak</th>
-                            <th class="{{ $thClass }} text-center">Risiko Rendah</th>
-                            <th class="{{ $thClass }} text-center">Risiko Sedang</th>
-                            <th class="{{ $thClass }} text-center">Risiko Tinggi</th>
-                            <th class="{{ $thClass }} text-center">Stunting</th>
+                            <th class="{{ $thClass }}">Puskesmas</th>
+                            <th class="{{ $thClass }} text-center">Total</th>
+
+                            @foreach ($rekap['kategori'] as $kategori)
+                                <th class="{{ $thClass }} text-center">
+                                    {{ $kategori['label'] }}
+                                </th>
+                            @endforeach
                         </tr>
                     </thead>
+
                     <tbody class="divide-y divide-[#F7E6ED]">
                         @forelse ($pgRekap as $item)
                             <tr class="transition hover:bg-[#FCE7F0]/50">
-                                <td class="{{ $tdClass }} font-bold text-[#542D3D]">{{ $item->nama_puskesmas }}</td>
-                                <td class="{{ $tdClass }}">{{ $item->nama_kecamatan }}</td>
-                                <td class="{{ $tdClass }} text-center">{{ number_format($item->ibu_hamil) }}</td>
-                                <td class="{{ $tdClass }} text-center">{{ number_format($item->anak) }}</td>
-                                <td class="{{ $tdClass }} text-center">{{ number_format($item->risiko_rendah) }}</td>
-                                <td class="{{ $tdClass }} text-center">{{ number_format($item->risiko_sedang) }}</td>
-                                <td class="{{ $tdClass }} text-center font-bold text-red-600">{{ number_format($item->risiko_tinggi) }}</td>
-                                <td class="{{ $tdClass }} text-center">
-                                    {{ $item->anak_stunting !== null ? number_format($item->anak_stunting) : '—' }}
+                                <td class="{{ $tdClass }}">
+                                    {{ $item->nama_kecamatan }}
                                 </td>
+
+                                <td class="{{ $tdClass }} font-bold text-[#542D3D]">
+                                    {{ $item->nama_puskesmas }}
+                                </td>
+
+                                <td class="{{ $tdClass }} text-center font-semibold">
+                                    {{ number_format($item->{$rekap['total']}) }}
+                                </td>
+
+                                @foreach ($rekap['kategori'] as $kategori)
+                                    @php
+                                        $jumlah = $item->{$kategori['field']} ?? null;
+                                    @endphp
+
+                                    <td class="{{ $tdClass }} text-center">
+                                        {{ $jumlah === null ? '—' : number_format($jumlah) }}
+                                    </td>
+                                @endforeach
                             </tr>
                         @empty
-                            <tr><td colspan="8" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada data rekap kesehatan.</td></tr>
+                            <tr>
+                                <td
+                                    colspan="{{ 3 + count($rekap['kategori']) }}"
+                                    class="px-4 py-8 text-center text-sm text-slate-500"
+                                >
+                                    Belum ada data rekap.
+                                </td>
+                            </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
+
             <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
                 <x-pagination :paginator="$pgRekap" satuan="data" />
             </div>
         </div>
+    @endforeach
 
     {{-- LAPORAN KEGIATAN --}}
     @elseif ($tabAktif === 'laporan-kegiatan')
@@ -456,127 +541,261 @@
 </div>
 
   
+
 {{-- DATA RISIKO --}}
 @elseif ($tabAktif === 'data-risiko')
 
     @php
-        $grafikDataRisiko = collect($grafikDataRisiko ?? []);
-
-        $maksRisiko = max(
-            1,
-            (int) ($grafikDataRisiko->max(function ($item) {
-                return max($item->ibu_hamil, $item->anak);
-            }) ?? 0)
+       // Ambil data risiko yang hanya berstatus Sedang dan Tinggi.
+$dataRisikoTerpilih = collect($dataRisiko ?? [])
+    ->filter(function ($item) {
+        return in_array(
+            strtolower(trim($item->risiko ?? '')),
+            ['sedang', 'tinggi']
         );
+    })
+    ->values();
+
+// Pisahkan data Ibu Hamil dan Anak.
+$risikoIbuHamil = $dataRisikoTerpilih
+    ->where('jenis', 'Ibu Hamil')
+    ->values();
+
+$risikoAnak = $dataRisikoTerpilih
+    ->where('jenis', 'Anak')
+    ->values();
+
+// Pagination masing-masing tabel.
+$pgRisikoIbu = $paginasi($risikoIbuHamil);
+$pgRisikoAnak = $paginasi($risikoAnak);
+
+// Hitung ulang grafik berdasarkan data Sedang dan Tinggi saja.
+$grafikDataRisiko = collect($grafikDataRisiko ?? [])
+    ->map(function ($item) use ($risikoIbuHamil, $risikoAnak) {
+        $item->ibu_hamil = $risikoIbuHamil
+            ->where('nama_puskesmas', $item->nama_puskesmas)
+            ->count();
+
+        $item->anak = $risikoAnak
+            ->where('nama_puskesmas', $item->nama_puskesmas)
+            ->count();
+
+        return $item;
+    });
+
+$maksIbu = max(1, (int) ($grafikDataRisiko->max('ibu_hamil') ?? 0));
+$maksAnak = max(1, (int) ($grafikDataRisiko->max('anak') ?? 0));
     @endphp
 
+    {{-- GRAFIK RISIKO IBU HAMIL --}}
     <div class="rounded-2xl border border-[#F1D5E0] bg-white p-5 shadow-sm">
-
         <div class="border-b border-[#F1D5E0] pb-4">
             <h2 class="font-bold text-[#542D3D]">
-                Grafik Data Risiko per Puskesmas
+                Grafik Risiko Ibu Hamil per Puskesmas
             </h2>
 
             <p class="mt-1 text-sm text-slate-500">
-                Jumlah Ibu Hamil dan Anak dengan tingkat risiko sedang dan tinggi
-                berdasarkan pemeriksaan terakhir.
+                Jumlah Ibu Hamil dengan risiko sedang dan tinggi berdasarkan pemeriksaan terakhir.
             </p>
-
-            {{-- LEGENDA --}}
-            <div class="mt-4 flex flex-wrap gap-5 text-sm">
-                <div class="flex items-center gap-2">
-                    <span class="h-3 w-3 rounded-sm bg-[#C9517E]"></span>
-                    <span class="text-slate-600">Ibu Hamil</span>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <span class="h-3 w-3 rounded-sm bg-[#542D3D]"></span>
-                    <span class="text-slate-600">Anak</span>
-                </div>
-            </div>
         </div>
 
-        {{-- GRAFIK --}}
-        <div class="mt-6 overflow-x-auto">
-            <div
-                class="min-w-max"
-                style="width: {{ max(100, $grafikDataRisiko->count() * 150) }}px;"
-            >
-                {{-- AREA GRAFIK --}}
-                <div class="relative h-64 border-b border-l border-slate-300">
+        <div class="mt-5 space-y-4">
+            @forelse ($grafikDataRisiko as $item)
+                @php
+                    $jumlah = (int) $item->ibu_hamil;
+                @endphp
 
-                    {{-- GARIS HORIZONTAL --}}
-                    @foreach ([0, 1, 2, 3, 4] as $garis)
+                <div>
+                    <div class="mb-1 flex justify-between gap-3 text-sm">
+                        <span class="font-semibold text-[#542D3D]">
+                            {{ $item->nama_puskesmas }}
+                        </span>
+                        <span class="font-bold text-[#C9517E]">
+                            {{ number_format($jumlah) }} Ibu
+                        </span>
+                    </div>
+
+                    <div class="h-4 overflow-hidden rounded-full bg-[#FCE7F0]">
                         <div
-                            class="absolute left-0 right-0 border-t border-dashed border-[#F1D5E0]"
-                            style="bottom: {{ $garis * 25 }}%;"
-                        >
-                            <span class="absolute -left-7 -top-2 text-xs text-slate-500">
-                                {{ (int) round($maksRisiko * $garis / 4) }}
-                            </span>
-                        </div>
-                    @endforeach
-
-                    {{-- BATANG --}}
-                    <div class="absolute inset-0 flex items-end justify-around px-2">
-                        @foreach ($grafikDataRisiko as $item)
-                            @php
-                                $tinggiIbu = ($item->ibu_hamil / $maksRisiko) * 90;
-                                $tinggiAnak = ($item->anak / $maksRisiko) * 90;
-                            @endphp
-
-                            <div class="flex h-full w-[150px] shrink-0 items-end justify-center gap-3">
-
-                                {{-- IBU HAMIL --}}
-                                <div class="flex h-full w-10 flex-col justify-end">
-                                    <span class="mb-1 text-center text-xs font-bold text-[#C9517E]">
-                                        {{ $item->ibu_hamil }}
-                                    </span>
-
-                                    <div
-                                        class="w-full rounded-t-md bg-[#C9517E]"
-                                        style="height: {{ $tinggiIbu }}%;"
-                                        title="Ibu Hamil: {{ $item->ibu_hamil }}"
-                                    ></div>
-                                </div>
-
-                                {{-- ANAK --}}
-                                <div class="flex h-full w-10 flex-col justify-end">
-                                    <span class="mb-1 text-center text-xs font-bold text-[#542D3D]">
-                                        {{ $item->anak }}
-                                    </span>
-
-                                    <div
-                                        class="w-full rounded-t-md bg-[#542D3D]"
-                                        style="height: {{ $tinggiAnak }}%;"
-                                        title="Anak: {{ $item->anak }}"
-                                    ></div>
-                                </div>
-
-                            </div>
-                        @endforeach
+                            class="h-full rounded-full bg-[#C9517E]"
+                            style="width: {{ ($jumlah / $maksIbu) * 100 }}%"
+                        ></div>
                     </div>
                 </div>
+            @empty
+                <p class="py-5 text-center text-sm text-slate-500">
+                    Belum ada data risiko Ibu Hamil.
+                </p>
+            @endforelse
+        </div>
+    </div>
 
-                {{-- NAMA PUSKESMAS --}}
-                <div class="flex justify-around">
-                    @foreach ($grafikDataRisiko as $item)
-                        <div class="w-[150px] shrink-0 px-2 pt-3 text-center">
-                            <p class="text-xs font-semibold text-[#542D3D]">
-                                {{ $item->nama_puskesmas }}
-                            </p>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
+    {{-- TABEL RISIKO IBU HAMIL --}}
+    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+        <div class="border-b border-[#F1D5E0] px-4 py-4">
+            <h2 class="font-bold text-[#542D3D]">
+                Data Risiko Ibu Hamil
+            </h2>
+            <p class="mt-1 text-xs text-slate-500">
+               Daftar Ibu Hamil dengan status perlu perhatian berdasarkan pemeriksaan terakhir.
+            </p>
         </div>
 
-        <p class="mt-5 text-center text-xs text-slate-500">
-            Tinggi batang menunjukkan jumlah Ibu Hamil dan Anak
-            dengan risiko sedang atau tinggi.
-        </p>
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[65rem] text-left">
+                <thead class="bg-[#FCE7F0]">
+                    <tr>
+                        <th class="{{ $thClass }}">Nama Ibu</th>
+                        <th class="{{ $thClass }}">Puskesmas</th>
+                        <th class="{{ $thClass }}">Kecamatan</th>
+                        <th class="{{ $thClass }}">Kelurahan/Desa</th>
+                        <th class="{{ $thClass }}">Status</th>
+                        <th class="{{ $thClass }}">Tanggal Pemeriksaan</th>
+                    </tr>
+                </thead>
 
+                <tbody class="divide-y divide-[#F7E6ED]">
+                    @forelse ($pgRisikoIbu as $item)
+                        <tr class="transition hover:bg-[#FCE7F0]/50">
+                            <td class="{{ $tdClass }} font-semibold text-[#542D3D]">
+                                {{ $item->nama }}
+                            </td>
+                            <td class="{{ $tdClass }}">{{ $item->nama_puskesmas }}</td>
+                            <td class="{{ $tdClass }}">{{ $item->nama_kecamatan }}</td>
+                            <td class="{{ $tdClass }}">{{ $item->kelurahan_desa }}</td>
+                           <td class="{{ $tdClass }}">
+                                <span class="rounded-lg bg-yellow-100 px-2.5 py-1 text-xs font-bold text-yellow-700">
+                                    Perlu Perhatian
+                                </span>
+                            </td>
+                            <td class="{{ $tdClass }} whitespace-nowrap">
+                                {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">
+                                Belum ada data risiko Ibu Hamil.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+            <x-pagination :paginator="$pgRisikoIbu" satuan="data" />
+        </div>
     </div>
+
+    {{-- GRAFIK RISIKO ANAK --}}
+    <div class="rounded-2xl border border-[#F1D5E0] bg-white p-5 shadow-sm">
+        <div class="border-b border-[#F1D5E0] pb-4">
+            <h2 class="font-bold text-[#542D3D]">
+                Grafik Risiko Anak per Puskesmas
+            </h2>
+
+            <p class="mt-1 text-sm text-slate-500">
+                Jumlah Anak dengan risiko sedang dan tinggi berdasarkan pemeriksaan terakhir.
+            </p>
+        </div>
+
+        <div class="mt-5 space-y-4">
+            @forelse ($grafikDataRisiko as $item)
+                @php
+                    $jumlah = (int) $item->anak;
+                @endphp
+
+                <div>
+                    <div class="mb-1 flex justify-between gap-3 text-sm">
+                        <span class="font-semibold text-[#542D3D]">
+                            {{ $item->nama_puskesmas }}
+                        </span>
+                        <span class="font-bold text-[#542D3D]">
+                            {{ number_format($jumlah) }} Anak
+                        </span>
+                    </div>
+
+                    <div class="h-4 overflow-hidden rounded-full bg-[#FCE7F0]">
+                        <div
+                            class="h-full rounded-full bg-[#542D3D]"
+                            style="width: {{ ($jumlah / $maksAnak) * 100 }}%"
+                        ></div>
+                    </div>
+                </div>
+            @empty
+                <p class="py-5 text-center text-sm text-slate-500">
+                    Belum ada data risiko Anak.
+                </p>
+            @endforelse
+        </div>
+    </div>
+
+    {{-- TABEL RISIKO ANAK --}}
+    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+        <div class="border-b border-[#F1D5E0] px-4 py-4">
+            <h2 class="font-bold text-[#542D3D]">
+                Data Risiko Anak
+            </h2>
+            <p class="mt-1 text-xs text-slate-500">
+              Daftar Anak dengan status perlu perhatian berdasarkan pemeriksaan terakhir.
+            </p>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[75rem] text-left">
+                <thead class="bg-[#FCE7F0]">
+                    <tr>
+                        <th class="{{ $thClass }}">Nama Anak</th>
+                        <th class="{{ $thClass }}">Puskesmas</th>
+                        <th class="{{ $thClass }}">Kecamatan</th>
+                        <th class="{{ $thClass }}">Kelurahan/Desa</th>
+                        <th class="{{ $thClass }}">Tingkat Risiko</th>
+                        <th class="{{ $thClass }}">Status Stunting</th>
+                        <th class="{{ $thClass }}">Tanggal Pemeriksaan</th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-[#F7E6ED]">
+                    @forelse ($pgRisikoAnak as $item)
+                        <tr class="transition hover:bg-[#FCE7F0]/50">
+                            <td class="{{ $tdClass }} font-semibold text-[#542D3D]">
+                                {{ $item->nama }}
+                            </td>
+                            <td class="{{ $tdClass }}">{{ $item->nama_puskesmas }}</td>
+                            <td class="{{ $tdClass }}">{{ $item->nama_kecamatan }}</td>
+                            <td class="{{ $tdClass }}">{{ $item->kelurahan_desa }}</td>
+                            <td class="{{ $tdClass }}">
+                                <span class="rounded-lg px-2.5 py-1 text-xs font-bold
+                                    {{ strtolower($item->risiko) === 'tinggi'
+                                        ? 'bg-red-100 text-red-700'
+                                        : 'bg-yellow-100 text-yellow-700' }}">
+                                    {{ $item->risiko }}
+                                </span>
+                            </td>
+                            <td class="{{ $tdClass }}">
+                                {{ $item->stunting }}
+                            </td>
+                            <td class="{{ $tdClass }} whitespace-nowrap">
+                                {{ $item->tanggal ? \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') : '-' }}
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
+                                Belum ada data risiko Anak.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+            <x-pagination :paginator="$pgRisikoAnak" satuan="data" />
+        </div>
+    </div>
+
 
     {{-- REKAP KEGIATAN --}}
     @elseif ($tabAktif === 'rekap-kegiatan')
