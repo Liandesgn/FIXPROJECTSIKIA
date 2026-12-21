@@ -77,6 +77,33 @@ class WilayahKerja extends Model
         return $this->hasMany(Kader::class, 'wilayah_kerja_id');
     }
 
+
+/**
+ * Semua Bidan yang bertugas di Kelurahan/Desa ini.
+ */
+public function bidansKelurahan(): HasMany
+{
+    return $this->hasMany(
+        Bidan::class,
+        'kelurahan_desa_id',
+        'kelurahan_desa_id'
+    );
+}
+
+/**
+ * Semua Kader yang bertugas di Kelurahan/Desa ini.
+ */
+public function kadersKelurahan(): HasMany
+{
+    return $this->hasMany(
+        Kader::class,
+        'kelurahan_desa_id',
+        'kelurahan_desa_id'
+    );
+}
+
+
+
     public function ibus(): HasMany
     {
         return $this->hasMany(Ibu::class, 'wilayah_kerja_id');

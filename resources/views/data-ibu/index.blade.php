@@ -1,14 +1,28 @@
+
 @extends('layouts.app')
 
 @section('title', 'Data Ibu')
 
 @section('content')
+
+
 @php
-    use Illuminate\Support\Facades\Route;
+    $user = auth()->user();
+
+    $base = $base ?? match (true) {
+        $user?->hasRole('ibu') => 'ibu',
+        $user?->hasRole('kader') => 'kader',
+        $user?->hasRole('bidan') => 'bidan',
+        default => 'admin',
+    };
 
     $isAdmin = $base === 'admin';
 
-    $pg = $ibus instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $ibus : null;
+    $pg = $ibus instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator
+        ? $ibus
+        : null;
+
+    $total = $pg ? $pg->total() : $ibus->count();
     $nomorAwal = $pg ? ($pg->firstItem() ?? 1) : 1;
 
     if ($pg) {
@@ -16,139 +30,128 @@
     }
 
     $daftarWilayah = collect($wilayahs ?? []);
-    $statuses = $statuses ?? \App\Enums\StatusKehamilanEnum::cases();
-    $namaFilterWilayah = in_array($base, ['kader', 'bidan'], true) ? 'rw_id' : 'wilayah_kerja_id';
-    $sedangMencari = request()->hasAny(['search', 'status_kehamilan', 'wilayah_kerja_id', 'rw_id']);
 
+    $namaFilterWilayah = in_array($base, ['kader', 'bidan'], true)
+        ? 'rw_id'
+        : 'wilayah_kerja_id';
+
+    $sedangMencari = request()->hasAny([
+        'search',
+        'wilayah_kerja_id',
+        'rw_id',
+        'status_kehamilan',
+    ]);
+
+    $inputClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+
+    // Mengambil relasi.
     $relasi = function ($w, string $nama) {
-        if ($w->relationLoaded($nama)) return $w->getRelation($nama);
-        return method_exists($w, $nama) ? $w->{$nama}()->first() : null;
+        if (! $w) {
+            return null;
+        }
+
+        if ($w->relationLoaded($nama)) {
+            return $w->getRelation($nama);
+        }
+
+        return method_exists($w, $nama)
+            ? $w->{$nama}()->first()
+            : null;
     };
 
+    // Mengambil nama Kelurahan/Desa.
     $namaDesa = function ($w) use ($relasi) {
         $d = $w ? $relasi($w, 'kelurahanDesa') : null;
 
-        if (! $d) return null;
+        if (! $d) {
+            return null;
+        }
 
         $jenis = ucfirst(strtolower($d->jenis ?? 'Desa'));
-        $nama = preg_replace('/^(?:(?:Desa|Kelurahan)\s+)+/i', '', trim($d->nama_kelurahan_desa ?? ''));
+
+        $nama = preg_replace(
+            '/^(?:(?:Desa|Kelurahan)\s+)+/i',
+            '',
+            trim($d->nama_kelurahan_desa ?? '')
+        );
 
         return trim($jenis . ' ' . $nama);
     };
 
-    $labelRw = function ($w) use ($relasi) {
-        // Data filter Bidan/Kader berasal langsung dari tabel rw.
-        if (isset($w->nomor_rw)) {
-            return 'RW ' . $w->nomor_rw;
+    // Mengambil alamat ibu.
+    $alamatDari = function ($ibu) use ($relasi, $namaDesa) {
+        $wilayah = $ibu->wilayahKerja ?? null;
+
+        $kecamatan = $wilayah
+            ? $relasi($wilayah, 'masterKecamatan')
+            : null;
+
+        $rt = $ibu->rt ?? null;
+
+        $rw = $rt
+            ? $relasi($rt, 'rw')
+            : null;
+
+        $bagian = [];
+
+        if ($kecamatan?->nama_kecamatan) {
+            $bagian[] = 'Kecamatan ' . $kecamatan->nama_kecamatan;
         }
 
-        $rw = $relasi($w, 'rw');
-
-        return $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : 'RW -';
-    };
-
-   $labelFilter = function ($w) use ($isAdmin, $namaDesa, $labelRw) {
-    return $isAdmin
-        ? trim(($namaDesa($w) ?? 'Wilayah') . ' - ' . $labelRw($w))
-        : $labelRw($w);
-    };
-
-    $nilaiFilterWilayah = function ($w) use ($namaFilterWilayah) {
-        if ($namaFilterWilayah === 'rw_id') {
-            return $w->rw_id ?? $w->rw?->id ?? $w->id;
+        if ($wilayah) {
+            $bagian[] = $namaDesa($wilayah);
         }
 
-        return $w->id;
+        if ($rt?->nomor_rt) {
+            $bagian[] = 'RT ' . $rt->nomor_rt;
+        }
+
+        if ($rw?->nomor_rw) {
+            $bagian[] = 'RW ' . $rw->nomor_rw;
+        }
+
+        return implode(', ', array_filter($bagian)) ?: '-';
     };
 
-    $placeholderFilter = $isAdmin ? 'Desa/Kelurahan' : 'Semua RW';
-
-  $alamatDari = function ($ibu) use ($relasi) {
-    if (! $ibu) {
-        return '-';
-    }
-
-    $wilayah = $ibu->wilayahKerja;
-    $rt = $ibu->rt;
-    $rw = $rt?->rw;
-
-    $kec = $wilayah ? $relasi($wilayah, 'masterKecamatan') : null;
-    $desa = $wilayah ? $relasi($wilayah, 'kelurahanDesa') : null;
-
-    $bagian = [];
-
-    if ($kec?->nama_kecamatan) {
-        $bagian[] = $kec->nama_kecamatan;
-    }
-
-    if ($desa?->nama_kelurahan_desa) {
-        $bagian[] = $desa->nama_kelurahan_desa;
-    }
-
-    if ($rt?->nomor_rt) {
-        $bagian[] = 'RT ' . $rt->nomor_rt;
-    }
-
-    if ($rw?->nomor_rw) {
-        $bagian[] = 'RW ' . $rw->nomor_rw;
-    }
-
-    return $bagian ? implode(', ', $bagian) : '-';
-};
-
-    $inputClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
-
+    // Link detail sesuai role.
     $linkDetail = function ($ibu) use ($base) {
         if ($base === 'bidan') {
-            return route('bidan.pemeriksaan-ibu.show', $ibu->id) . '?dari=data-ibu';
+            return route('bidan.pemeriksaan-ibu.show', $ibu->id)
+                . '?dari=data-ibu';
         }
 
-        return Route::has($base . '.data-ibu.show')
-            ? route($base . '.data-ibu.show', $ibu->id)
+        $routeName = $base . '.data-ibu.show';
+
+        return \Illuminate\Support\Facades\Route::has($routeName)
+            ? route($routeName, $ibu->id)
             : null;
     };
 
-    /*
-     * Mengubah kode faktor risiko menjadi keterangan.
-     */
-    $keteranganFaktor = [
-        'T1' => 'Tekanan darah sangat tinggi (minimal 160/110 mmHg).',
-        'T2' => 'Terdapat gejala berat yang mengarah pada kemungkinan komplikasi kehamilan.',
-        'T3' => 'Tekanan darah tinggi disertai proteinuria minimal +1.',
-        'T4' => 'Tekanan darah tinggi sebelum usia kehamilan 20 minggu.',
-        'T5' => 'Usia kehamilan 42 minggu atau lebih dan belum melahirkan.',
-        'S1' => 'Tekanan darah meningkat tanpa proteinuria pada usia kehamilan 20 minggu atau lebih.',
-        'S2' => 'Terdapat proteinuria meskipun tekanan darah normal pada usia kehamilan 20 minggu atau lebih.',
-        'S3' => 'Terdapat gejala berat sebelum usia kehamilan 20 minggu dengan tekanan darah normal.',
-        'N1' => 'Tidak ditemukan faktor risiko berdasarkan pemeriksaan.',
-        'N2' => 'Terdapat proteinuria sebelum usia kehamilan 20 minggu tanpa gejala berat.',
-        'L1' => 'Lingkar lengan atas (LILA) kurang dari 23,5 cm.',
-        'H1' => 'Kadar hemoglobin (Hb) kurang dari 11 g/dL.',
-    ];
+   // Label dropdown sesuai role.
+$labelFilter = function ($w) use ($base, $namaDesa) {
+    if (in_array($base, ['bidan', 'kader'], true)) {
+        return 'Posyandu RW ' . str_pad(
+            (string) ($w->nomor_rw ?? ''),
+            3,
+            '0',
+            STR_PAD_LEFT
+        );
+    }
 
-    /*
-     * Membaca kode dan menampilkan keterangan.
-     */
-    $formatAlasanPerhatian = function ($alasan) use ($keteranganFaktor) {
-        if (! $alasan) {
-            return '-';
-        }
+    return $namaDesa($w) ?? 'Wilayah';
+};
 
-        $kode = collect(explode(';', $alasan))
-            ->map(fn ($item) => trim($item))
-            ->filter();
+$placeholderFilter = in_array($base, ['bidan', 'kader'], true)
+    ? 'Pilih Posyandu'
+    : 'Desa/Kelurahan';
 
-        $hasil = $kode
-            ->map(fn ($item) => $keteranganFaktor[$item] ?? null)
-            ->filter()
-            ->unique()
-            ->values();
 
-        return $hasil->isNotEmpty()
-            ? $hasil->implode(' ')
-            : $alasan;
+    // Nilai dropdown.
+    $nilaiFilterWilayah = function ($w) {
+        return $w->id;
     };
 @endphp
+
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
 
@@ -193,14 +196,27 @@
 
                 @if ($daftarWilayah->isNotEmpty())
                     <div class="md:w-64">
-                        <label for="filterWilayah" class="sr-only">{{ $placeholderFilter }}</label>
+                        <label for="filterWilayah" class="sr-only">
+                            {{ $placeholderFilter }}
+                        </label>
 
-                        <select id="filterWilayah" name="{{ $namaFilterWilayah }}" onchange="this.form.submit()" class="{{ $inputClass }}">
+                        <select
+                            id="filterWilayah"
+                            name="{{ $namaFilterWilayah }}"
+                            onchange="this.form.submit()"
+                            class="{{ $inputClass }}"
+                        >
                             <option value="">{{ $placeholderFilter }}</option>
 
                             @foreach ($daftarWilayah as $w)
-                                @php $nilaiW = $nilaiFilterWilayah($w); @endphp
-                                <option value="{{ $nilaiW }}" @selected((string) request($namaFilterWilayah) === (string) $nilaiW)>
+                                @php
+                                    $nilaiW = $nilaiFilterWilayah($w);
+                                @endphp
+
+                                <option
+                                    value="{{ $nilaiW }}"
+                                    @selected((string) request($namaFilterWilayah) === (string) $nilaiW)
+                                >
                                     {{ $labelFilter($w) }}
                                 </option>
                             @endforeach
@@ -209,13 +225,23 @@
                 @endif
 
                 <div class="md:w-60">
-                    <label for="filterStatus" class="sr-only">Filter status kehamilan</label>
+                    <label for="filterStatus" class="sr-only">
+                        Filter status kehamilan
+                    </label>
 
-                    <select id="filterStatus" name="status_kehamilan" onchange="this.form.submit()" class="{{ $inputClass }}">
+                    <select
+                        id="filterStatus"
+                        name="status_kehamilan"
+                        onchange="this.form.submit()"
+                        class="{{ $inputClass }}"
+                    >
                         <option value="">Semua status kehamilan</option>
 
                         @foreach ($statuses as $s)
-                            <option value="{{ $s->value }}" @selected(request('status_kehamilan') === $s->value)>
+                            <option
+                                value="{{ $s->value }}"
+                                @selected(request('status_kehamilan') === $s->value)
+                            >
                                 {{ $s->label() }}
                             </option>
                         @endforeach
@@ -377,12 +403,12 @@
                         </div>
 
                         <div class="grid grid-cols-2 gap-3">
-                          <div>
-                            <p class="text-xs text-slate-500">Usia Kehamilan</p>
-                            <p class="font-medium text-slate-800">
-                                {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang . ' minggu' : '-' }}
-                            </p>
-                        </div>
+                            <div>
+                                <p class="text-xs text-slate-500">Usia Kehamilan</p>
+                                <p class="font-medium text-slate-800">
+                                    {{ $ibu->usia_kehamilan_sekarang !== null ? $ibu->usia_kehamilan_sekarang . ' minggu' : '-' }}
+                                </p>
+                            </div>
                         </div>
 
                         <div>
@@ -432,7 +458,6 @@
         {{-- Pagination --}}
         <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
             @if ($pg)
-
                 <x-pagination :paginator="$pg" satuan="data" />
             @endif
         </div>

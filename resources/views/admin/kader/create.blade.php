@@ -18,11 +18,11 @@
         <form action="{{ route('admin.kader.store') }}" method="POST" class="space-y-5 p-4 sm:p-6">
             @csrf
 
-            @include('admin.petugas.partials.fields', [
+           @include('admin.petugas.partials.fields', [
                 'user' => null,
-                'wilayahs' => $wilayahs
+                'kelurahans' => $kelurahans
             ])
-
+            
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
                 <a href="{{ route('admin.kader.index') }}"
                    class="inline-flex w-full justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">

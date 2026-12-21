@@ -49,34 +49,73 @@ class LaporanController extends Controller
 
         $puskesmasId = (int) $admin->puskesmas_id;
 
-        $wilayah = WilayahKerja::query()
+        // Ambil semua wilayah kerja milik Puskesmas.
+        $semuaWilayah = WilayahKerja::query()
             ->where('puskesmas_id', $puskesmasId)
             ->with('kelurahanDesa')
-            ->orderBy('nama_wilayah')
-            ->get();
+            ->orderBy('id')
+            ->get()
+            ->filter(fn ($item) => $item->kelurahanDesa)
+            ->groupBy('kelurahan_desa_id')
+            ->map(function ($items) {
+                // Satu Kelurahan/Desa hanya ditampilkan satu kali.
+                $wilayahItem = $items->first();
+
+                // Simpan semua ID wilayah kerja (RW) dalam desa tersebut.
+                $wilayahItem->wilayah_ids = $items
+                    ->pluck('id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+
+                // Nama yang ditampilkan hanya nama Kelurahan/Desa.
+                $wilayahItem->nama_wilayah =
+                    $wilayahItem->kelurahanDesa->nama_kelurahan_desa;
+
+                return $wilayahItem;
+            })
+            ->sortBy('nama_wilayah', SORT_NATURAL)
+            ->values();
+
+        $wilayah = $semuaWilayah;
 
         $wilayahTerpilih = $request->input('wilayah_id');
         $wilayahKerjaTerpilih = null;
 
         if ($wilayahTerpilih !== null && $wilayahTerpilih !== '') {
-            $wilayahKerjaTerpilih = $wilayah->firstWhere(
-                'id',
-                (int) $wilayahTerpilih
+            // Cari berdasarkan seluruh ID RW dalam Kelurahan/Desa.
+            $wilayahKerjaTerpilih = $semuaWilayah->first(
+                fn ($item) => in_array(
+                    (int) $wilayahTerpilih,
+                    $item->wilayah_ids
+                )
             );
 
             abort_unless($wilayahKerjaTerpilih, 404);
 
-            $wilayahTerpilih = (int) $wilayahTerpilih;
+            // Gunakan ID perwakilan agar sesuai dengan dropdown.
+            $wilayahTerpilih = (int) $wilayahKerjaTerpilih->id;
 
-            $daftarWilayah = $wilayah
-                ->where('id', $wilayahTerpilih)
-                ->values();
+            $daftarWilayah = collect([$wilayahKerjaTerpilih]);
         } else {
             $wilayahTerpilih = null;
-            $daftarWilayah = $wilayah;
+            $daftarWilayah = $semuaWilayah;
         }
 
-        $wilayahIds = $daftarWilayah->pluck('id')->all();
+        // Seluruh ID wilayah kerja tetap digunakan untuk mengambil data.
+        $wilayahIds = $daftarWilayah
+            ->flatMap(fn ($item) => $item->wilayah_ids)
+            ->unique()
+            ->values()
+            ->all();
+
+        // Pemetaan ID RW ke ID perwakilan Kelurahan/Desa.
+        $wilayahIdPerId = [];
+
+        foreach ($semuaWilayah as $item) {
+            foreach ($item->wilayah_ids as $id) {
+                $wilayahIdPerId[$id] = $item->id;
+            }
+        }
 
         $namaWilayah = DB::table('puskesmas')
             ->where('id', $puskesmasId)
@@ -112,7 +151,11 @@ class LaporanController extends Controller
         | 3. HELPER
         |--------------------------------------------------------------------------
         */
-        $paginasi = function (Collection $items, string $pageName = 'page') use ($request) {
+
+        $paginasi = function (
+            Collection $items,
+            string $pageName = 'page'
+        ) use ($request) {
             $halaman = LengthAwarePaginator::resolveCurrentPage($pageName);
 
             return new LengthAwarePaginator(
@@ -190,7 +233,11 @@ class LaporanController extends Controller
         $filterKegiatanPerWilayah = function (
             $query,
             $wilayahItem
-        ) use ($tanggalAwalString, $tanggalAkhirString, $puskesmasId) {
+        ) use (
+            $tanggalAwalString,
+            $tanggalAkhirString,
+            $puskesmasId
+        ) {
             $query->whereBetween('tanggal', [
                 $tanggalAwalString,
                 $tanggalAkhirString,
@@ -200,7 +247,11 @@ class LaporanController extends Controller
                 $wilayahItem,
                 $puskesmasId
             ) {
-                $scope->where('id_wilayah', $wilayahItem->id);
+                // Ambil kegiatan dari seluruh RW dalam Kelurahan/Desa.
+                $scope->whereIn(
+                    'id_wilayah',
+                    $wilayahItem->wilayah_ids
+                );
 
                 if ($wilayahItem->kelurahan_desa_id) {
                     $scope->orWhereHas(
@@ -261,9 +312,9 @@ class LaporanController extends Controller
                 $wilayahItem
             ) {
                 if ($wilayahItem) {
-                    $ibu->where(
+                    $ibu->whereIn(
                         'wilayah_kerja_id',
-                        $wilayahItem->id
+                        $wilayahItem->wilayah_ids
                     );
                 } else {
                     $ibu->whereIn('wilayah_kerja_id', $wilayahIds);
@@ -286,20 +337,20 @@ class LaporanController extends Controller
             $tanggalAwalString,
             $tanggalAkhirString
         ) {
-           $query = PemeriksaanIbu::query()
-    ->terakhirPerIbuDalamPeriode(
-        $tanggalAwalString,
-        $tanggalAkhirString
-    );
+            $query = PemeriksaanIbu::query()
+                ->terakhirPerIbuDalamPeriode(
+                    $tanggalAwalString,
+                    $tanggalAkhirString
+                );
 
             $query->whereHas('ibu', function ($ibu) use (
                 $wilayahIds,
                 $wilayahItem
             ) {
                 if ($wilayahItem) {
-                    $ibu->where(
+                    $ibu->whereIn(
                         'wilayah_kerja_id',
-                        $wilayahItem->id
+                        $wilayahItem->wilayah_ids
                     );
                 } else {
                     $ibu->whereIn('wilayah_kerja_id', $wilayahIds);
@@ -309,8 +360,6 @@ class LaporanController extends Controller
             return $query;
         };
 
-       
-        
         /*
         |--------------------------------------------------------------------------
         | 7. REKAP KESEHATAN
@@ -322,27 +371,28 @@ class LaporanController extends Controller
                 $buatQueryAnakTerakhir,
                 $buatQueryIbuTerakhir
             ) {
-                // Seluruh Ibu yang terdaftar di wilayah.
+                // Seluruh Ibu dalam Kelurahan/Desa.
                 $ibuHamil = Ibu::query()
-                    ->where('wilayah_kerja_id', $wilayahItem->id)
+                    ->whereIn(
+                        'wilayah_kerja_id',
+                        $wilayahItem->wilayah_ids
+                    )
                     ->count();
 
-                // Seluruh Anak yang terdaftar melalui Ibu di wilayah.
+                // Seluruh Anak dalam Kelurahan/Desa.
                 $anak = Anak::query()
                     ->whereHas('ibu', function ($query) use ($wilayahItem) {
-                        $query->where(
+                        $query->whereIn(
                             'wilayah_kerja_id',
-                            $wilayahItem->id
+                            $wilayahItem->wilayah_ids
                         );
                     })
                     ->count();
 
-                // Jumlah Ibu yang diperiksa pada periode laporan.
                 $ibuDiperiksa = $buatQueryIbuTerakhir($wilayahItem)
                     ->distinct()
                     ->count('ibu_id');
 
-                // Jumlah Anak yang diperiksa pada periode laporan.
                 $anakDiperiksa = $buatQueryAnakTerakhir($wilayahItem)
                     ->distinct()
                     ->count('anak_id');
@@ -361,21 +411,18 @@ class LaporanController extends Controller
                         ->distinct()
                         ->count('anak_id');
 
-                // Risiko Ibu.
                 $ibuRendah = $risikoIbu(PemeriksaanIbu::RISIKO_RENDAH);
                 $ibuSedang = $risikoIbu(PemeriksaanIbu::RISIKO_SEDANG);
                 $ibuTinggi = $risikoIbu(PemeriksaanIbu::RISIKO_TINGGI);
 
-                // Risiko Anak.
                 $anakRendah = $risikoAnak(PemeriksaanPosyandu::RISIKO_RENDAH);
                 $anakSedang = $risikoAnak(PemeriksaanPosyandu::RISIKO_SEDANG);
                 $anakTinggi = $risikoAnak(PemeriksaanPosyandu::RISIKO_TINGGI);
 
-                // Ibu dan Anak yang perlu perhatian.
                 $ibuPerhatian = $ibuSedang + $ibuTinggi;
                 $anakPerhatian = $anakSedang + $anakTinggi;
 
-                // Status stunting anak.
+                // Status stunting normal.
                 $stuntingNormal = $buatQueryAnakTerakhir($wilayahItem)
                     ->where('status_stunting', 'normal')
                     ->where(function ($query) {
@@ -420,7 +467,6 @@ class LaporanController extends Controller
                     'wilayah' => $wilayahItem->nama_wilayah,
                     'nama_wilayah' => $wilayahItem->nama_wilayah,
 
-                    // Data Ibu.
                     'ibu_hamil' => $ibuHamil,
                     'ibu_diperiksa' => $ibuDiperiksa,
                     'ibu_belum' => max(0, $ibuHamil - $ibuDiperiksa),
@@ -430,7 +476,6 @@ class LaporanController extends Controller
                     'ibu_sedang' => $ibuSedang,
                     'ibu_tinggi' => $ibuTinggi,
 
-                    // Data Anak.
                     'anak' => $anak,
                     'anak_diperiksa' => $anakDiperiksa,
                     'anak_belum' => max(0, $anak - $anakDiperiksa),
@@ -440,13 +485,11 @@ class LaporanController extends Controller
                     'anak_sedang' => $anakSedang,
                     'anak_tinggi' => $anakTinggi,
 
-                    // Status stunting.
                     'stunting_normal' => $stuntingNormal,
                     'stunting_waspada' => $stuntingWaspada,
                     'stunting_pendek' => $stuntingPendek,
                     'stunting_sangat_pendek' => $stuntingSangatPendek,
 
-                    // Total anak stunting.
                     'stunting' => $stunting,
                 ];
             }
@@ -475,8 +518,7 @@ class LaporanController extends Controller
                 + $rekapWilayahSemua->sum('anak_tinggi'),
         ];
 
-
-                $ringkasan = array_merge($ringkasan, [
+        $ringkasan = array_merge($ringkasan, [
             'ibu_rendah' => $rekapWilayahSemua->sum('ibu_rendah'),
             'ibu_sedang' => $rekapWilayahSemua->sum('ibu_sedang'),
             'ibu_tinggi' => $rekapWilayahSemua->sum('ibu_tinggi'),
@@ -485,18 +527,19 @@ class LaporanController extends Controller
             'anak_tinggi' => $rekapWilayahSemua->sum('anak_tinggi'),
         ]);
 
-
         $rekapWilayah = $paginasi($rekapWilayahSemua);
 
-
-               /*
+        /*
         |--------------------------------------------------------------------------
         | 8. KEGIATAN POSYANDU
         |--------------------------------------------------------------------------
         */
 
         $kegiatanSemua = KegiatanPosyandu::query()
-            ->with(['wilayah', 'rw.kelurahanDesa'])
+            ->with([
+                'wilayah.kelurahanDesa',
+                'rw.kelurahanDesa',
+            ])
             ->addSelect([
                 'anak_diperiksa' => PemeriksaanPosyandu::query()
                     ->selectRaw(
@@ -520,49 +563,71 @@ class LaporanController extends Controller
             'anak_diperiksa' => $kegiatanSemua->sum('anak_diperiksa'),
         ];
 
-        // Jumlah Ibu dan Anak terdaftar per wilayah kerja.
+        // Jumlah Ibu dan Anak terdaftar per Kelurahan/Desa.
         $ibuTerdaftarPerWilayah = [];
         $anakTerdaftarPerWilayah = [];
 
         foreach ($wilayah as $w) {
             $ibuTerdaftarPerWilayah[$w->id] = Ibu::query()
-                ->where('wilayah_kerja_id', $w->id)
+                ->whereIn('wilayah_kerja_id', $w->wilayah_ids)
                 ->count();
 
             $anakTerdaftarPerWilayah[$w->id] = Anak::query()
-                ->whereHas('ibu', fn ($q) => $q->where('wilayah_kerja_id', $w->id))
+                ->whereHas('ibu', fn ($q) => $q->whereIn(
+                    'wilayah_kerja_id',
+                    $w->wilayah_ids
+                ))
                 ->count();
         }
 
-        // Pemeriksaan Ibu pada periode (dicocokkan ke kegiatan lewat tanggal dan wilayah).
+        // Pemeriksaan Ibu pada periode.
         $pemeriksaanIbuPeriode = PemeriksaanIbu::query()
             ->with('ibu:id,wilayah_kerja_id')
             ->whereBetween('tgl_pemeriksaan', [
                 $tanggalAwalString,
                 $tanggalAkhirString,
             ])
-            ->whereHas('ibu', fn ($q) => $q->whereIn('wilayah_kerja_id', $wilayahIds))
+            ->whereHas(
+                'ibu',
+                fn ($q) => $q->whereIn(
+                    'wilayah_kerja_id',
+                    $wilayahIds
+                )
+            )
             ->get(['id', 'ibu_id', 'tgl_pemeriksaan'])
             ->map(fn ($p) => (object) [
                 'ibu_id' => $p->ibu_id,
-                'wilayah_id' => $p->ibu?->wilayah_kerja_id,
-                'tanggal' => Carbon::parse($p->tgl_pemeriksaan)->toDateString(),
+                'wilayah_id' => $wilayahIdPerId[
+                    $p->ibu?->wilayah_kerja_id
+                ] ?? null,
+                'tanggal' => Carbon::parse(
+                    $p->tgl_pemeriksaan
+                )->toDateString(),
             ]);
 
         $kegiatanPosyanduSemua = $kegiatanSemua->map(
             function ($k) use (
                 $wilayah,
+                $wilayahIdPerId,
                 $labelRw,
                 $ibuTerdaftarPerWilayah,
                 $anakTerdaftarPerWilayah,
                 $pemeriksaanIbuPeriode
             ) {
-                // Tentukan wilayah kerja kegiatan.
-                $wilayahId = $k->id_wilayah
-                    ?: $wilayah->firstWhere(
+                // Tentukan ID perwakilan Kelurahan/Desa kegiatan.
+                $wilayahIdAsli = $k->id_wilayah;
+
+                $wilayahId = $wilayahIdPerId[$wilayahIdAsli] ?? null;
+
+                if (! $wilayahId) {
+                    $kelurahanDesaId = $k->rw?->kelurahan_desa_id
+                        ?? $k->wilayah?->kelurahan_desa_id;
+
+                    $wilayahId = $wilayah->firstWhere(
                         'kelurahan_desa_id',
-                        $k->rw?->kelurahan_desa_id
+                        $kelurahanDesaId
                     )?->id;
+                }
 
                 $tanggal = Carbon::parse($k->tanggal)->toDateString();
 
@@ -581,7 +646,6 @@ class LaporanController extends Controller
                     'tanggal' => $k->tanggal,
                     'jenis_kegiatan' => $k->jenis_kegiatan,
 
-                    // Aturan pembeda jadwal ibu hamil: jenis kegiatan memuat kata "ibu".
                     'untuk_ibu' => str_contains(
                         strtolower((string) $k->jenis_kegiatan),
                         'ibu'
@@ -589,7 +653,7 @@ class LaporanController extends Controller
 
                     'kelurahan' =>
                         $k->rw?->kelurahanDesa?->nama_kelurahan_desa
-                        ?? $k->wilayah?->nama_wilayah
+                        ?? $k->wilayah?->kelurahanDesa?->nama_kelurahan_desa
                         ?? '-',
 
                     'posyandu' => $k->rw
@@ -599,24 +663,33 @@ class LaporanController extends Controller
                     'lokasi' => $k->lokasi,
 
                     'anak_diperiksa' => $anakDiperiksa,
-                    'anak_belum' => max(0, $anakTerdaftar - $anakDiperiksa),
+                    'anak_belum' => max(
+                        0,
+                        $anakTerdaftar - $anakDiperiksa
+                    ),
 
                     'ibu_diperiksa' => $ibuDiperiksa,
-                    'ibu_belum' => max(0, $ibuTerdaftar - $ibuDiperiksa),
+                    'ibu_belum' => max(
+                        0,
+                        $ibuTerdaftar - $ibuDiperiksa
+                    ),
                 ];
             }
         );
 
         $kegiatanIbu = $paginasi(
-            $kegiatanPosyanduSemua->where('untuk_ibu', true)->values(),
+            $kegiatanPosyanduSemua
+                ->where('untuk_ibu', true)
+                ->values(),
             'page_ibu_kegiatan'
         );
 
         $kegiatanPosyandu = $paginasi(
-            $kegiatanPosyanduSemua->where('untuk_ibu', false)->values(),
+            $kegiatanPosyanduSemua
+                ->where('untuk_ibu', false)
+                ->values(),
             'page_posyandu'
         );
-
 
         /*
         |--------------------------------------------------------------------------
@@ -628,7 +701,10 @@ class LaporanController extends Controller
 
         // Data risiko Ibu: sedang dan tinggi.
         $risikoIbuData = $buatQueryIbuTerakhir()
-            ->with(['ibu.user', 'ibu.wilayahKerja'])
+            ->with([
+                'ibu.user',
+                'ibu.wilayahKerja.kelurahanDesa',
+            ])
             ->whereIn('tingkat_risiko', [
                 PemeriksaanIbu::RISIKO_SEDANG,
                 PemeriksaanIbu::RISIKO_TINGGI,
@@ -641,7 +717,8 @@ class LaporanController extends Controller
                 'jenis' => 'Ibu hamil',
 
                 'wilayah' =>
-                    $pemeriksaan->ibu?->wilayahKerja?->nama_wilayah
+                    $pemeriksaan->ibu?->wilayahKerja?->kelurahanDesa
+                        ?->nama_kelurahan_desa
                     ?? '-',
 
                 'posyandu' => '-',
@@ -661,7 +738,7 @@ class LaporanController extends Controller
         $risikoAnakData = $buatQueryAnakTerakhir()
             ->with([
                 'anak.ibu.user',
-                'anak.ibu.wilayahKerja',
+                'anak.ibu.wilayahKerja.kelurahanDesa',
                 'kegiatan.rw.kelurahanDesa',
             ])
             ->where(function ($query) {
@@ -687,8 +764,10 @@ class LaporanController extends Controller
                 'jenis' => 'Anak',
 
                 'wilayah' =>
-                    $pemeriksaan->anak?->ibu?->wilayahKerja?->nama_wilayah
-                    ?? $pemeriksaan->kegiatan?->rw?->kelurahanDesa?->nama_kelurahan_desa
+                    $pemeriksaan->anak?->ibu?->wilayahKerja
+                        ?->kelurahanDesa?->nama_kelurahan_desa
+                    ?? $pemeriksaan->kegiatan?->rw
+                        ?->kelurahanDesa?->nama_kelurahan_desa
                     ?? '-',
 
                 'posyandu' => $labelRw(
@@ -721,13 +800,17 @@ class LaporanController extends Controller
 
         $dataRisiko = $paginasi($dataRisikoSemua);
 
-            $dataRisikoIbu = $paginasi(
-            $dataRisikoSemua->where('jenis', 'Ibu hamil')->values(),
+        $dataRisikoIbu = $paginasi(
+            $dataRisikoSemua
+                ->where('jenis', 'Ibu hamil')
+                ->values(),
             'page_ibu'
         );
 
         $dataRisikoAnak = $paginasi(
-            $dataRisikoSemua->where('jenis', 'Anak')->values(),
+            $dataRisikoSemua
+                ->where('jenis', 'Anak')
+                ->values(),
             'page_anak'
         );
 
@@ -781,7 +864,6 @@ class LaporanController extends Controller
         |--------------------------------------------------------------------------
         */
 
-       
         $grafikRekapKesehatan = [
             'labels' => $rekapWilayahSemua
                 ->pluck('nama_wilayah')
@@ -806,21 +888,45 @@ class LaporanController extends Controller
                 ->all(),
         ];
 
-                $grafikRekapIbu = [
-            'labels' => $rekapWilayahSemua->pluck('nama_wilayah')->all(),
-            'risiko_rendah' => $rekapWilayahSemua->pluck('ibu_rendah')->all(),
-            'risiko_sedang' => $rekapWilayahSemua->pluck('ibu_sedang')->all(),
-            'risiko_tinggi' => $rekapWilayahSemua->pluck('ibu_tinggi')->all(),
+        $grafikRekapIbu = [
+            'labels' => $rekapWilayahSemua
+                ->pluck('nama_wilayah')
+                ->all(),
+
+            'risiko_rendah' => $rekapWilayahSemua
+                ->pluck('ibu_rendah')
+                ->all(),
+
+            'risiko_sedang' => $rekapWilayahSemua
+                ->pluck('ibu_sedang')
+                ->all(),
+
+            'risiko_tinggi' => $rekapWilayahSemua
+                ->pluck('ibu_tinggi')
+                ->all(),
         ];
 
         $grafikRekapAnak = [
-            'labels' => $rekapWilayahSemua->pluck('nama_wilayah')->all(),
-            'risiko_rendah' => $rekapWilayahSemua->pluck('anak_rendah')->all(),
-            'risiko_sedang' => $rekapWilayahSemua->pluck('anak_sedang')->all(),
-            'risiko_tinggi' => $rekapWilayahSemua->pluck('anak_tinggi')->all(),
-            'stunting' => $rekapWilayahSemua->pluck('stunting')->all(),
-        ];
+            'labels' => $rekapWilayahSemua
+                ->pluck('nama_wilayah')
+                ->all(),
 
+            'risiko_rendah' => $rekapWilayahSemua
+                ->pluck('anak_rendah')
+                ->all(),
+
+            'risiko_sedang' => $rekapWilayahSemua
+                ->pluck('anak_sedang')
+                ->all(),
+
+            'risiko_tinggi' => $rekapWilayahSemua
+                ->pluck('anak_tinggi')
+                ->all(),
+
+            'stunting' => $rekapWilayahSemua
+                ->pluck('stunting')
+                ->all(),
+        ];
 
         /*
         |--------------------------------------------------------------------------
@@ -850,10 +956,14 @@ class LaporanController extends Controller
             ->values();
 
         $grafikKegiatan = [
-            'labels' => $grafikKegiatanData->pluck('label')->all(),
+            'labels' => $grafikKegiatanData
+                ->pluck('label')
+                ->all(),
+
             'jumlah_kegiatan' => $grafikKegiatanData
                 ->pluck('jumlah_kegiatan')
                 ->all(),
+
             'anak_diperiksa' => $grafikKegiatanData
                 ->pluck('anak_diperiksa')
                 ->all(),

@@ -30,6 +30,7 @@ class StoreIbuRequest extends FormRequest
                 'string',
                 'max:255',
                 'regex:/^[\pL]+(?: [\pL]+)*$/u',
+                Rule::unique('users', 'name')->ignore($userId, 'id'),
             ],
 
             'email' => [
@@ -103,6 +104,7 @@ class StoreIbuRequest extends FormRequest
         return [
             'name.required' => 'Nama wajib diisi.',
             'name.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
+            'name.unique' => 'Nama lengkap sudah digunakan. Gunakan nama lain.',
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
             'email.unique' => 'Email sudah digunakan akun lain.',

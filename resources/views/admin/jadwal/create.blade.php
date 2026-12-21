@@ -87,21 +87,20 @@ $dataRws = $rws->map(fn($rw) => [
                             Kelurahan/Desa {!! $star !!}
                         </label>
 
-                        <select name="id_wilayah_kerja"
-                                id="id_wilayah_kerja" data-pink data-pink-grid
-                                required
-                                class="{{ $fieldClass }}">
+                     <select name="id_wilayah_kerja"
+        id="id_wilayah_kerja"
+        required
+        class="{{ $fieldClass }}">
 
-                            <option value="">Pilih kelurahan/desa</option>
+    <option value="">Pilih kelurahan/desa</option>
 
-                            @foreach (collect($wilayahs)->sortBy('kelurahanDesa.nama_kelurahan_desa', SORT_NATURAL) as $wilayah)
-                                <option value="{{ $wilayah->id }}"
-                                    @selected((string) old('id_wilayah_kerja') === (string) $wilayah->id)>
-                                    {{ $wilayah->kelurahanDesa?->nama_kelurahan_desa ?? '-' }}
-                                </option>
-                            @endforeach
-
-                        </select>
+    @foreach ($wilayahPemeriksaan as $wilayah)
+        <option value="{{ $wilayah->id }}"
+            @selected((string) old('id_wilayah_kerja') === (string) $wilayah->id)>
+            {{ $wilayah->kelurahanDesa->nama_kelurahan_desa }}
+        </option>
+    @endforeach
+</select>
                     </div>
 
                     <div>

@@ -19,10 +19,10 @@
             @csrf
             @method('PUT')
 
-            @include('admin.petugas.partials.fields', [
-                'user' => $bidan,
-                'wilayahs' => $wilayahs
-            ])
+           @include('admin.petugas.partials.fields', [
+            'user' => $bidan,
+            'kelurahans' => $kelurahans
+        ])
 
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
                 <a href="{{ route('admin.bidan.index') }}"

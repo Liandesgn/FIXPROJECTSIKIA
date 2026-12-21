@@ -19,7 +19,7 @@ class UpdateProfileRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'name' => ['sometimes', 'required', 'string', 'max:255', Rule::unique('users', 'name')->ignore($this->user()->id)],
             'email' => ['sometimes', 'required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->user()->id)],
             'phone' => ['nullable', 'regex:/^[0-9]+$/', 'min:10', 'max:13'],
         ];
@@ -44,6 +44,7 @@ class UpdateProfileRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'name.unique' => 'Nama lengkap sudah digunakan. Gunakan nama lain.',
             'email.unique' => 'Email sudah terdaftar.',
             'nik.digits' => 'NIK harus terdiri dari 16 digit.',
         ];

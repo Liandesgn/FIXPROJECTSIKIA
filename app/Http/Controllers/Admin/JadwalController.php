@@ -45,6 +45,16 @@ private function dataForm(Admin $admin): array
         ->with('kelurahanDesa')
         ->get();
 
+    // Satu pilihan wilayah kerja untuk setiap Kelurahan/Desa.
+$wilayahPemeriksaan = $wilayahs
+    ->filter(fn ($wilayah) => $wilayah->kelurahanDesa)
+    ->unique('kelurahan_desa_id')
+    ->sortBy(
+        fn ($wilayah) => $wilayah->kelurahanDesa->nama_kelurahan_desa,
+        SORT_NATURAL
+    )
+    ->values();
+
     // Hanya RW yang sudah terdaftar di wilayah_kerja.
     $rwTerdaftar = $wilayahs
         ->pluck('rw_id')
@@ -58,11 +68,12 @@ private function dataForm(Admin $admin): array
         ->get();
 
     // Kelurahan/Desa hanya dari wilayah kerja yang terdaftar.
-    $kelurahanDesas = $wilayahs
-        ->pluck('kelurahanDesa')
-        ->filter()
-        ->unique('id')
-        ->values();
+  $kelurahanDesas = $wilayahs
+    ->pluck('kelurahanDesa')
+    ->filter()
+    ->unique('id')
+    ->sortBy('nama_kelurahan_desa', SORT_NATURAL)
+    ->values();
 
     // Menghitung jumlah RT berdasarkan RW.
     $jumlahRtPerRw = Rt::select('rw_id')
@@ -84,14 +95,15 @@ private function dataForm(Admin $admin): array
         ->with(['user', 'wilayahKerja.kelurahanDesa'])
         ->get();
 
-    return compact(
-        'kelurahanDesas',
-        'rws',
-        'bidans',
-        'kaders',
-        'wilayahs',
-        'jumlahRtPerRw'
-    );
+return compact(
+    'kelurahanDesas',
+    'rws',
+    'bidans',
+    'kaders',
+    'wilayahs',
+    'wilayahPemeriksaan',
+    'jumlahRtPerRw'
+);
 }
 
   /**

@@ -43,7 +43,6 @@ class User extends Authenticatable
             'password' => 'hashed',
             'status' => UserStatusEnum::class,
              'last_login_at' => 'datetime', 
-             'last_activity_at' => 'datetime',
         ];
     }
 
@@ -109,6 +108,42 @@ class User extends Authenticatable
             'wilayah_kerja_id' => $wilayahId,
         ])->save();
     }
+
+
+/**
+ * Tetapkan Bidan/Kader ke satu Kelurahan/Desa.
+ * wilayah_kerja_id tetap disimpan sementara sebagai jembatan
+ * kompatibilitas dengan fitur lama.
+ */
+public function assignKelurahan(int $kelurahanDesaId, int $wilayahId): void
+{
+    if ($this->hasRole(RoleEnum::Bidan->value)) {
+        $this->bidan()->updateOrCreate(
+            [],
+            [
+                'kelurahan_desa_id' => $kelurahanDesaId,
+                'wilayah_kerja_id' => $wilayahId,
+            ]
+        );
+    } elseif ($this->hasRole(RoleEnum::Kader->value)) {
+        $this->kader()->updateOrCreate(
+            [],
+            [
+                'kelurahan_desa_id' => $kelurahanDesaId,
+                'wilayah_kerja_id' => $wilayahId,
+            ]
+        );
+    } else {
+        throw new \LogicException(
+            'Hanya Bidan dan Kader yang dapat diberikan wilayah kerja.'
+        );
+    }
+
+    $this->forceFill([
+        'wilayah_kerja_id' => $wilayahId,
+    ])->save();
+}
+
 
     /**
      * Bidan yang bertugas pada desa/wilayah yang sama.
@@ -196,16 +231,28 @@ public function notifications(): MorphMany
         return $name ? RoleEnum::tryFrom($name) : null;
     }
 
-        /**
-     * Lepas bidan/kader dari wilayahnya (akun tidak dihapus).
-     */
-    public function lepasWilayah(): void
-    {
-        $profil = $this->hasRole(RoleEnum::Bidan->value) ? $this->bidan() : $this->kader();
-        $profil->update(['wilayah_kerja_id' => null]);
-
-        // JEMBATAN: dihapus di tahap C
-        $this->forceFill(['wilayah_kerja_id' => null])->save();
+     
+/**
+ * Lepas Bidan/Kader dari penugasan wilayahnya.
+ */
+public function lepasWilayah(): void
+{
+    if ($this->hasRole(RoleEnum::Bidan->value)) {
+        $this->bidan()->update([
+            'wilayah_kerja_id' => null,
+            'kelurahan_desa_id' => null,
+        ]);
+    } elseif ($this->hasRole(RoleEnum::Kader->value)) {
+        $this->kader()->update([
+            'wilayah_kerja_id' => null,
+            'kelurahan_desa_id' => null,
+        ]);
     }
+
+    $this->forceFill([
+        'wilayah_kerja_id' => null,
+    ])->save();
+}
+
 
 }

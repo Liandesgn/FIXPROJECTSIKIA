@@ -24,6 +24,7 @@ class UpdateIbuRequest extends FormRequest
                 'string',
                 'max:255',
                 'regex:/^[\pL]+(?: [\pL]+)*$/u',
+                Rule::unique('users', 'name')->ignore($ibu?->user_id),
             ],
 
             'email' => [
@@ -90,6 +91,7 @@ class UpdateIbuRequest extends FormRequest
         return [
             'name.required' => 'Nama ibu wajib diisi.',
             'name.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
+            'name.unique' => 'Nama lengkap sudah digunakan. Gunakan nama lain.',
             'email.required' => 'Email wajib diisi.',
             'email.unique' => 'Email sudah digunakan.',
             'phone.digits_between' => 'Nomor HP harus terdiri dari 10 sampai 13 digit.',

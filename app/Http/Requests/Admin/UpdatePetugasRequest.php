@@ -2,10 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Models\Kader;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Illuminate\Support\Facades\DB;
 
 class UpdatePetugasRequest extends FormRequest
 {
@@ -20,21 +20,20 @@ class UpdatePetugasRequest extends FormRequest
         $kader = $this->route('kader');
 
         $userId = $bidan?->id ?? $kader?->id;
-        $puskesmasId = $this->user()?->managedPuskesmasId();
 
-        $rules = [
+        return [
             'name' => [
                 'required',
                 'string',
                 'max:255',
                 'regex:/^[\pL]+(?:[ ]+[\pL]+)*$/u',
+                Rule::unique('users', 'name')->ignore($userId),
             ],
 
             'email' => [
                 'required',
                 'string',
                 'email',
-                'max:255',
                 Rule::unique('users', 'email')->ignore($userId),
             ],
 
@@ -51,53 +50,85 @@ class UpdatePetugasRequest extends FormRequest
                 'regex:/^[0-9]+$/',
             ],
 
-            'wilayah_kerja_id' => [
+            'kelurahan_desa_id' => [
                 'required',
                 'integer',
-                Rule::exists('wilayah_kerja', 'id')
-                    ->where('puskesmas_id', $puskesmasId),
+                Rule::exists('kelurahan_desa', 'id'),
             ],
         ];
-
-        // Satu Kelurahan/Desa hanya boleh memiliki satu Bidan.
-        if ($this->routeIs('admin.bidan.*')) {
-            $rules['wilayah_kerja_id'][] = Rule::unique(
-                'bidan',
-                'wilayah_kerja_id'
-            )->ignore($bidan?->bidan?->id);
-        }
-
-        return $rules;
     }
 
     public function after(): array
     {
         return [
             function (Validator $validator) {
-                if (
-                    ! $this->routeIs('admin.kader.*')
-                    || $validator->errors()->isNotEmpty()
-                ) {
+                if ($validator->errors()->isNotEmpty()) {
                     return;
                 }
 
-                $wilayahId = (int) $this->input('wilayah_kerja_id');
+                $kelurahanId = (int) $this->input('kelurahan_desa_id');
+                $puskesmasId = $this->user()?->managedPuskesmasId();
 
-                $currentId = $this->route('kader')?->kader?->id;
+                // Pastikan Kelurahan/Desa berada di Puskesmas Admin.
+                $wilayahValid = $puskesmasId
+                    && DB::table('kelurahan_desa')
+                        ->where('id', $kelurahanId)
+                        ->where('puskesmas_id', $puskesmasId)
+                        ->exists();
 
-                // Kader yang sedang diedit tidak ikut dihitung.
-                $jumlah = Kader::where('wilayah_kerja_id', $wilayahId)
-                    ->when(
-                        $currentId,
-                        fn ($query) => $query->where('id', '!=', $currentId)
-                    )
-                    ->count();
-
-                if ($jumlah >= 5) {
+                if (! $wilayahValid) {
                     $validator->errors()->add(
-                        'wilayah_kerja_id',
-                        'Wilayah ini sudah mencapai batas maksimal 5 kader.'
+                        'kelurahan_desa_id',
+                        'Kelurahan/Desa yang dipilih tidak tersedia atau bukan bagian dari Puskesmas Anda.'
                     );
+
+                    return;
+                }
+
+               // Satu Kelurahan/Desa hanya boleh memiliki satu Bidan.
+if ($this->routeIs('admin.bidan.*')) {
+    $userBidan = $this->route('bidan');
+
+    $currentId = $userBidan
+        ? DB::table('bidan')
+            ->where('user_id', $userBidan->id)
+            ->value('id')
+        : null;
+
+    $sudahAdaBidan = DB::table('bidan')
+        ->where('kelurahan_desa_id', $kelurahanId)
+        ->when(
+            $currentId !== null,
+            fn ($query) => $query->where('id', '!=', $currentId)
+        )
+        ->exists();
+
+    if ($sudahAdaBidan) {
+        $validator->errors()->add(
+            'kelurahan_desa_id',
+            'Kelurahan/Desa ini sudah memiliki bidan penanggung jawab.'
+        );
+    }
+}
+
+                // Maksimal 5 Kader dalam satu Kelurahan/Desa.
+                if ($this->routeIs('admin.kader.*')) {
+                    $currentId = $this->route('kader')?->kader?->id;
+
+                    $jumlahKader = DB::table('kader')
+                        ->where('kelurahan_desa_id', $kelurahanId)
+                        ->when(
+                            $currentId,
+                            fn ($query) => $query->where('id', '!=', $currentId)
+                        )
+                        ->count();
+
+                    if ($jumlahKader >= 5) {
+                        $validator->errors()->add(
+                            'kelurahan_desa_id',
+                            'Kelurahan/Desa ini sudah mencapai batas maksimal 5 kader.'
+                        );
+                    }
                 }
             },
         ];
@@ -108,6 +139,7 @@ class UpdatePetugasRequest extends FormRequest
         return [
             'name.required' => 'Nama lengkap wajib diisi.',
             'name.regex' => 'Nama hanya boleh berisi huruf dan spasi. Angka dan simbol tidak diperbolehkan.',
+            'name.unique' => 'Nama lengkap sudah digunakan. Gunakan nama lain.',
 
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
@@ -120,9 +152,8 @@ class UpdatePetugasRequest extends FormRequest
             'phone.digits_between' => 'Nomor HP harus terdiri dari 10 sampai 13 digit.',
             'phone.regex' => 'Nomor HP hanya boleh berisi angka.',
 
-            'wilayah_kerja_id.required' => 'Wilayah kerja wajib dipilih.',
-            'wilayah_kerja_id.unique' => 'Wilayah ini sudah memiliki bidan penanggung jawab.',
-            'wilayah_kerja_id.exists' => 'Wilayah yang dipilih tidak tersedia atau bukan bagian dari Puskesmas Anda.',
+            'kelurahan_desa_id.required' => 'Wilayah kerja wajib dipilih.',
+            'kelurahan_desa_id.exists' => 'Kelurahan/Desa yang dipilih tidak ditemukan.',
         ];
     }
 }

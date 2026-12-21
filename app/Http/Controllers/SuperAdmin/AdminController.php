@@ -55,6 +55,7 @@ class AdminController extends Controller
                 'string',
                 'max:255',
                 'regex:/^[\pL]+(?:[ ]+[\pL]+)*$/u',
+                Rule::unique('users', 'name'),
             ],
             'email' => [
                 'required',
@@ -77,6 +78,7 @@ class AdminController extends Controller
         ], [
             'name.required' => 'Nama admin wajib diisi.',
             'name.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
+            'name.unique' => 'Nama lengkap sudah digunakan. Gunakan nama lain.',
             'email.unique' => 'Email tersebut sudah terdaftar.',
             'puskesmas_id.required' => 'Puskesmas wajib dipilih.',
             'puskesmas_id.unique' => 'Puskesmas tersebut sudah memiliki Admin.',
@@ -127,6 +129,7 @@ class AdminController extends Controller
                 'string',
                 'max:255',
                 'regex:/^[\pL]+(?:[ ]+[\pL]+)*$/u',
+                Rule::unique('users', 'name')->ignore($admin->user_id),
             ],
             'email' => [
                 'required',
@@ -154,6 +157,7 @@ class AdminController extends Controller
         ], [
             'name.required' => 'Nama admin wajib diisi.',
             'name.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
+            'name.unique' => 'Nama lengkap sudah digunakan. Gunakan nama lain.',
             'email.unique' => 'Email tersebut sudah terdaftar.',
             'password.min' => 'Password harus terdiri dari tepat 8 karakter.',
             'password.max' => 'Password harus terdiri dari tepat 8 karakter.',

@@ -62,8 +62,9 @@ class DataAnakController extends Controller
                 $riwayatSemuaAnak,
                 $standarMedianSemua
             ) {
-                $riwayatPemeriksaan = ($riwayatSemuaAnak->get($anak->id) ?? collect())
-                    ->values();
+                $riwayatPemeriksaan = (
+                    $riwayatSemuaAnak->get($anak->id) ?? collect()
+                )->values();
 
                 return [
                     'anak' => $anak,
@@ -83,88 +84,111 @@ class DataAnakController extends Controller
         $anaks = Anak::query()
             ->visibleTo($user)
             ->with(['ibu.user', 'ibu.wilayahKerja'])
-           ->when(
-    ($user->hasRole('kader') || $user->hasRole('bidan')) && $request->filled('rw_id'),
-    function ($query) use ($request) {
-        $rwId = $request->integer('rw_id');
 
-        $query->whereHas('ibu.rt', function ($rtQuery) use ($rwId) {
-            $rtQuery->where('rw_id', $rwId);
-        });
-    }
-)
-->when(
-    ($user->hasRole('kader') || $user->hasRole('bidan')) && !$request->filled('rw_id') && $request->filled('wilayah_kerja_id'),
-    function ($query) use ($request, $user) {
-        $wilayah = $this->wilayahQuery($user)
-            ->whereKey($request->integer('wilayah_kerja_id'))
-            ->first();
-        $rwId = $wilayah?->rw_id;
+            // Filter Posyandu untuk Bidan dan Kader.
+            ->when(
+                ($user->hasRole('kader') || $user->hasRole('bidan'))
+                    && $request->filled('rw_id'),
+                function ($query) use ($request, $user) {
+                    $user->loadMissing(['bidan', 'kader']);
 
-        $query->whereHas('ibu.rt', function ($rtQuery) use ($rwId) {
-            $rwId ? $rtQuery->where('rw_id', $rwId) : $rtQuery->whereRaw('1 = 0');
-        });
-    }
-)
-->when(
-    !($user->hasRole('kader') || $user->hasRole('bidan')) && $request->filled('wilayah_kerja_id'),
-    function ($query) use ($request, $user) {
-        $wilayahId = $this->wilayahFilterQuery($user)
-            ->whereKey($request->integer('wilayah_kerja_id'))
-            ->value('id');
+                    $wilayahTugasId = $user->bidan?->wilayah_kerja_id
+                        ?? $user->kader?->wilayah_kerja_id
+                        ?? $user->wilayah_kerja_id;
 
-        $query->whereHas('ibu', function ($ibuQuery) use ($wilayahId) {
-            if ($wilayahId) {
-                $ibuQuery->where('wilayah_kerja_id', $wilayahId);
-            } else {
-                $ibuQuery->whereRaw('1 = 0');
-            }
-        });
-    }
-)
+                    $kelurahanId = $wilayahTugasId
+                        ? WilayahKerja::whereKey($wilayahTugasId)
+                            ->value('kelurahan_desa_id')
+                        : null;
+
+                    $rw = $kelurahanId
+                        ? Rw::whereKey($request->integer('rw_id'))
+                            ->where('kelurahan_desa_id', $kelurahanId)
+                            ->first()
+                        : null;
+
+                    $rwValid = $rw
+                        && (int) $rw->nomor_rw >= 1
+                        && (int) $rw->nomor_rw <= 5;
+
+                    if (! $rwValid) {
+                        $query->whereRaw('1 = 0');
+                        return;
+                    }
+
+                    $query->whereHas('ibu.rt', function ($rtQuery) use ($rw) {
+                        $rtQuery->where('rw_id', $rw->id);
+                    });
+                }
+            )
+
+            // Filter Desa/Kelurahan untuk Admin dan Super Admin.
+            ->when(
+                ! ($user->hasRole('kader') || $user->hasRole('bidan'))
+                    && $request->filled('wilayah_kerja_id'),
+                function ($query) use ($request, $user) {
+                    $wilayah = $this->wilayahFilterQuery($user)
+                        ->whereKey($request->integer('wilayah_kerja_id'))
+                        ->first();
+
+                    $wilayahIds = $wilayah
+                        ? WilayahKerja::where(
+                            'kelurahan_desa_id',
+                            $wilayah->kelurahan_desa_id
+                        )->whereIn(
+                            'id',
+                            $this->wilayahQuery($user)->pluck('id')
+                        )->pluck('id')
+                        : collect();
+
+                    $query->whereHas('ibu', function ($ibuQuery) use ($wilayahIds) {
+                        $ibuQuery->whereIn('wilayah_kerja_id', $wilayahIds);
+                    });
+                }
+            )
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-$tampilkanStatusPerhatian = $user->isAdmin()
-    || $user->hasRole('bidan')
-    || $user->hasRole('kader');
+        $tampilkanStatusPerhatian = $user->isAdmin()
+            || $user->hasRole('bidan')
+            || $user->hasRole('kader');
 
-if ($tampilkanStatusPerhatian) {
-    // Ambil pemeriksaan terakhir untuk anak-anak di halaman ini saja.
-    $pemeriksaanTerakhirAnak = PemeriksaanPosyandu::query()
-        ->whereIn('anak_id', $anaks->getCollection()->modelKeys())
-        ->orderByDesc('tgl_pemeriksaan')
-        ->orderByDesc('id')
-        ->get()
-        ->unique('anak_id')
-        ->keyBy('anak_id');
+        if ($tampilkanStatusPerhatian) {
+            // Ambil pemeriksaan terakhir untuk anak-anak di halaman ini saja.
+            $pemeriksaanTerakhirAnak = PemeriksaanPosyandu::query()
+                ->whereIn('anak_id', $anaks->getCollection()->modelKeys())
+                ->orderByDesc('tgl_pemeriksaan')
+                ->orderByDesc('id')
+                ->get()
+                ->unique('anak_id')
+                ->keyBy('anak_id');
 
-    foreach ($anaks as $anak) {
-        $status = $pemeriksaanTerakhirAnak->get($anak->id)?->status_stunting;
+            foreach ($anaks as $anak) {
+                $status = strtolower(trim(
+                    (string) $pemeriksaanTerakhirAnak->get($anak->id)?->status_stunting
+                ));
 
-        $status = strtolower(trim((string) $status));
+                $statusPerhatian = match ($status) {
+                    'normal' => 'Tidak Perlu Perhatian',
+                    'waspada', 'normal (waspada)' => 'Perlu Perhatian',
+                    'pendek', 'pendek (stunting)' => 'Perlu Perhatian',
+                    'sangat_pendek', 'sangat pendek' => 'Perlu Perhatian',
+                    default => 'Belum Ada Pemeriksaan',
+                };
 
-        $statusPerhatian = match ($status) {
-            'normal' => 'Tidak Perlu Perhatian',
-            'waspada', 'normal (waspada)' => 'Perlu Perhatian',
-            'pendek', 'pendek (stunting)' => 'Perlu Perhatian',
-            'sangat_pendek', 'sangat pendek' => 'Perlu Perhatian',
-            default => 'Belum Ada Pemeriksaan',
-        };
+                $alasanPerhatian = match ($status) {
+                    'normal' => '-',
+                    'waspada', 'normal (waspada)' => 'Pertumbuhan perlu dipantau',
+                    'pendek', 'pendek (stunting)' => 'Tinggi badan di bawah standar',
+                    'sangat_pendek', 'sangat pendek' => 'Tinggi badan jauh di bawah standar',
+                    default => '-',
+                };
 
-        $alasanPerhatian = match ($status) {
-            'normal' => '-',
-            'waspada', 'normal (waspada)' => 'Pertumbuhan perlu dipantau',
-            'pendek', 'pendek (stunting)' => 'Tinggi badan di bawah standar',
-            'sangat_pendek', 'sangat pendek' => 'Tinggi badan jauh di bawah standar',
-            default => '-',
-        };
-
-        $anak->setAttribute('status_perhatian', $statusPerhatian);
-        $anak->setAttribute('alasan_perhatian', $alasanPerhatian);
-    }
-}
+                $anak->setAttribute('status_perhatian', $statusPerhatian);
+                $anak->setAttribute('alasan_perhatian', $alasanPerhatian);
+            }
+        }
 
         return view('data-anak.index', [
             'anaks' => $anaks,
@@ -174,88 +198,87 @@ if ($tampilkanStatusPerhatian) {
         ]);
     }
 
+    public function create(Request $request): View
+    {
+        $ibus = $this->ibus($request->user());
 
-public function create(Request $request): View
-{
-    $ibus = $this->ibus($request->user());
+        $selectedIbuId = $request->query('ibu_id');
 
-    $selectedIbuId = $request->query('ibu_id');
+        if ($selectedIbuId) {
+            $ibuTerpilih = $ibus->firstWhere('id', (int) $selectedIbuId);
 
-    if ($selectedIbuId) {
-        $ibuTerpilih = $ibus->firstWhere('id', (int) $selectedIbuId);
-
-        abort_unless($ibuTerpilih, 403, 'Ibu tidak ditemukan atau akses ditolak.');
-    }
-
-    return view('data-anak.create', [
-        'ibus' => $ibus,
-        'selectedIbuId' => $selectedIbuId,
-        'jadwalImunisasi' => JadwalImunisasi::query()
-            ->orderBy('usia_min_bulan')
-            ->orderBy('jenis_vaksin')
-            ->get(),
-        'riwayatVaksin' => collect(),
-        'jadwalVitamin' => $this->jadwalVitamin(),
-        'riwayatVitamin' => collect(),
-    ]);
-}
-
-public function store(AnakRequest $request): RedirectResponse
-{
-    $data = $request->validated();
-
-    abort_unless(
-        Ibu::visibleTo($request->user())
-            ->whereKey($data['ibu_id'])
-            ->exists(),
-        403,
-        'Akses ditolak.'
-    );
-
-    $riwayatVaksin = collect($data['riwayat_vaksin'] ?? [])
-        ->filter(fn ($item) => !empty($item['id_jadwal_imunisasi']))
-        ->values();
-
-    unset($data['riwayat_vaksin'], $data['riwayat_vitamin']);
-
-    $riwayatVitamin = $this->validasiVitamin($request);
-
-    $anak = DB::transaction(function () use ($data, $riwayatVaksin, $riwayatVitamin) {
-        $anak = Anak::create($data);
-
-        foreach ($riwayatVaksin as $vaksin) {
-            ImunisasiAnak::create([
-                'anak_id' => $anak->id,
-                'id_pemeriksaan' => null,
-                'id_jadwal_imunisasi' => $vaksin['id_jadwal_imunisasi'],
-                'tanggal_pemberian' => $vaksin['tanggal_pemberian'],
-                'tempat_pemberian' => $vaksin['tempat_pemberian'],
-            ]);
+            abort_unless($ibuTerpilih, 403, 'Ibu tidak ditemukan atau akses ditolak.');
         }
 
-        $this->simpanVitamin($anak, $riwayatVitamin);
-
-        return $anak;
-    });
-
-    $kembaliKeIbuId = $request->input('kembali_ke_ibu_id');
-
-    if ($kembaliKeIbuId) {
-        $ibu = Ibu::visibleTo($request->user())
-            ->whereKey($kembaliKeIbuId)
-            ->first();
-
-        if ($ibu && (int) $ibu->id === (int) $data['ibu_id']) {
-            return redirect()
-                ->route('admin.data-ibu.show', $ibu)
-                ->with('success', 'Data anak berhasil ditambahkan.');
-        }
+        return view('data-anak.create', [
+            'ibus' => $ibus,
+            'selectedIbuId' => $selectedIbuId,
+            'jadwalImunisasi' => JadwalImunisasi::query()
+                ->orderBy('usia_min_bulan')
+                ->orderBy('jenis_vaksin')
+                ->get(),
+            'riwayatVaksin' => collect(),
+            'jadwalVitamin' => $this->jadwalVitamin(),
+            'riwayatVitamin' => collect(),
+        ]);
     }
 
-    return redirect()
-        ->route($this->base($request) . '.data-anak.index')
-        ->with('success', 'Data anak berhasil ditambahkan.');
-}
+    public function store(AnakRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+
+        abort_unless(
+            Ibu::visibleTo($request->user())
+                ->whereKey($data['ibu_id'])
+                ->exists(),
+            403,
+            'Akses ditolak.'
+        );
+
+        $riwayatVaksin = collect($data['riwayat_vaksin'] ?? [])
+            ->filter(fn ($item) => !empty($item['id_jadwal_imunisasi']))
+            ->values();
+
+        unset($data['riwayat_vaksin'], $data['riwayat_vitamin']);
+
+        $riwayatVitamin = $this->validasiVitamin($request);
+
+        $anak = DB::transaction(function () use ($data, $riwayatVaksin, $riwayatVitamin) {
+            $anak = Anak::create($data);
+
+            foreach ($riwayatVaksin as $vaksin) {
+                ImunisasiAnak::create([
+                    'anak_id' => $anak->id,
+                    'id_pemeriksaan' => null,
+                    'id_jadwal_imunisasi' => $vaksin['id_jadwal_imunisasi'],
+                    'tanggal_pemberian' => $vaksin['tanggal_pemberian'],
+                    'tempat_pemberian' => $vaksin['tempat_pemberian'],
+                ]);
+            }
+
+            $this->simpanVitamin($anak, $riwayatVitamin);
+
+            return $anak;
+        });
+
+        $kembaliKeIbuId = $request->input('kembali_ke_ibu_id');
+
+        if ($kembaliKeIbuId) {
+            $ibu = Ibu::visibleTo($request->user())
+                ->whereKey($kembaliKeIbuId)
+                ->first();
+
+            if ($ibu && (int) $ibu->id === (int) $data['ibu_id']) {
+                return redirect()
+                    ->route('admin.data-ibu.show', $ibu)
+                    ->with('success', 'Data anak berhasil ditambahkan.');
+            }
+        }
+
+        return redirect()
+            ->route($this->base($request) . '.data-anak.index')
+            ->with('success', 'Data anak berhasil ditambahkan.');
+    }
 
     public function show(Request $request, Anak $anak): View
     {
@@ -294,15 +317,15 @@ public function store(AnakRequest $request): RedirectResponse
 
         // Ambil semua pemeriksaan, termasuk kegiatan_posyandu_id NULL.
         $riwayatPemeriksaan = PemeriksaanPosyandu::query()
-        ->with([
-            'kegiatan.rw.kelurahanDesa',
-            'imunisasiAnak.jadwalImunisasi',
-            'pemberianVitaminAnak.jadwalVitamin',
-        ])
-        ->where('anak_id', $anak->id)
-        ->orderBy('tgl_pemeriksaan')
-        ->orderBy('id')
-        ->get();
+            ->with([
+                'kegiatan.rw.kelurahanDesa',
+                'imunisasiAnak.jadwalImunisasi',
+                'pemberianVitaminAnak.jadwalVitamin',
+            ])
+            ->where('anak_id', $anak->id)
+            ->orderBy('tgl_pemeriksaan')
+            ->orderBy('id')
+            ->get();
 
         $pemeriksaanTerakhir = $riwayatPemeriksaan->last();
 
@@ -315,158 +338,156 @@ public function store(AnakRequest $request): RedirectResponse
         ]);
     }
 
-   
-public function detailStatus(Request $request, Anak $anak): View
-{
-    $user = $request->user();
+    public function detailStatus(Request $request, Anak $anak): View
+    {
+        $user = $request->user();
 
-    // Ibu hanya boleh melihat status anak miliknya sendiri.
-    if ($user->isOrangTua()) {
-        $anakMilikIbu = Anak::query()
-            ->whereKey($anak->id)
-            ->whereHas('ibu', function ($query) use ($user) {
-                $query->where('user_id', $user->id);
-            })
-            ->exists();
-
-        abort_unless(
-            $anakMilikIbu,
-            403,
-            'Akses ditolak. Anak bukan milik akun Anda.'
-        );
-    } else {
-        abort_unless(
-            Anak::visibleTo($user)
+        // Ibu hanya boleh melihat status anak miliknya sendiri.
+        if ($user->isOrangTua()) {
+            $anakMilikIbu = Anak::query()
                 ->whereKey($anak->id)
+                ->whereHas('ibu', function ($query) use ($user) {
+                    $query->where('user_id', $user->id);
+                })
+                ->exists();
+
+            abort_unless(
+                $anakMilikIbu,
+                403,
+                'Akses ditolak. Anak bukan milik akun Anda.'
+            );
+        } else {
+            abort_unless(
+                Anak::visibleTo($user)
+                    ->whereKey($anak->id)
+                    ->exists(),
+                403,
+                'Akses ditolak.'
+            );
+        }
+
+        $anak->load('ibu.user');
+
+        // Ambil pemeriksaan terakhir beserta data imunisasi dan vitamin.
+        $pemeriksaanTerakhir = PemeriksaanPosyandu::query()
+            ->with([
+                'kegiatan',
+                'imunisasiAnak.jadwalImunisasi',
+                'jadwalVitamin',
+            ])
+            ->where('anak_id', $anak->id)
+            ->orderByDesc('tgl_pemeriksaan')
+            ->orderByDesc('id')
+            ->first();
+
+        return view('data-anak.detail-status', [
+            'anak' => $anak,
+            'base' => $this->base($request),
+            'pemeriksaan' => $pemeriksaanTerakhir,
+        ]);
+    }
+
+    public function edit(Request $request, Anak $anak): View
+    {
+        abort_unless(
+            Anak::visibleTo($request->user())->whereKey($anak->id)->exists(),
+            403,
+            'Akses ditolak.'
+        );
+
+        return view('data-anak.edit', [
+            'anak' => $anak,
+            'ibus' => $this->ibus($request->user()),
+            'jadwalImunisasi' => JadwalImunisasi::query()
+                ->orderBy('usia_min_bulan')
+                ->orderBy('jenis_vaksin')
+                ->get(),
+            'riwayatVaksin' => ImunisasiAnak::query()
+                ->with('jadwalImunisasi')
+                ->where('anak_id', $anak->id)
+                ->whereNull('id_pemeriksaan')
+                ->orderBy('tanggal_pemberian')
+                ->get(),
+            'jadwalVitamin' => $this->jadwalVitamin(),
+            'riwayatVitamin' => PemberianVitaminAnak::query()
+                ->where('anak_id', $anak->id)
+                ->whereNull('id_pemeriksaan')
+                ->orderBy('tanggal_pemberian')
+                ->get(),
+        ]);
+    }
+
+    public function update(AnakRequest $request, Anak $anak): RedirectResponse
+    {
+        $data = $request->validated();
+
+        abort_unless(
+            Anak::visibleTo($request->user())->whereKey($anak->id)->exists(),
+            403,
+            'Akses ditolak.'
+        );
+
+        abort_unless(
+            Ibu::visibleTo($request->user())
+                ->whereKey($data['ibu_id'])
                 ->exists(),
             403,
             'Akses ditolak.'
         );
-    }
 
-    $anak->load('ibu.user');
+        $data['tgl_lahir'] = $anak->tgl_lahir?->format('Y-m-d');
 
-    // Ambil pemeriksaan terakhir beserta data imunisasi dan vitamin.
-    $pemeriksaanTerakhir = PemeriksaanPosyandu::query()
-        ->with([
-            'kegiatan',
-            'imunisasiAnak.jadwalImunisasi',
-            'jadwalVitamin',
-        ])
-        ->where('anak_id', $anak->id)
-        ->orderByDesc('tgl_pemeriksaan')
-        ->orderByDesc('id')
-        ->first();
+        $riwayatVaksin = collect($data['riwayat_vaksin'] ?? [])
+            ->filter(fn ($item) => !empty($item['id_jadwal_imunisasi']))
+            ->values();
 
-    return view('data-anak.detail-status', [
-        'anak' => $anak,
-        'base' => $this->base($request),
-        'pemeriksaan' => $pemeriksaanTerakhir,
-    ]);
-}
+        unset($data['riwayat_vaksin'], $data['riwayat_vitamin']);
 
+        $riwayatVitamin = $this->validasiVitamin($request);
 
-  public function edit(Request $request, Anak $anak): View
-{
-    abort_unless(
-        Anak::visibleTo($request->user())->whereKey($anak->id)->exists(),
-        403,
-        'Akses ditolak.'
-    );
+        DB::transaction(function () use ($anak, $data, $riwayatVaksin, $riwayatVitamin) {
+            $anak->update($data);
 
-    return view('data-anak.edit', [
-        'anak' => $anak,
-        'ibus' => $this->ibus($request->user()),
-        'jadwalImunisasi' => JadwalImunisasi::query()
-            ->orderBy('usia_min_bulan')
-            ->orderBy('jenis_vaksin')
-            ->get(),
-        'riwayatVaksin' => ImunisasiAnak::query()
-            ->with('jadwalImunisasi')
-            ->where('anak_id', $anak->id)
-            ->whereNull('id_pemeriksaan')
-            ->orderBy('tanggal_pemberian')
-            ->get(),
-        'jadwalVitamin' => $this->jadwalVitamin(),
-        'riwayatVitamin' => PemberianVitaminAnak::query()
-            ->where('anak_id', $anak->id)
-            ->whereNull('id_pemeriksaan')
-            ->orderBy('tanggal_pemberian')
-            ->get(),
-    ]);
-}
+            $idVaksinTersimpan = [];
 
-    public function update(AnakRequest $request, Anak $anak): RedirectResponse
-{
-    $data = $request->validated();
+            foreach ($riwayatVaksin as $vaksin) {
+                $isiVaksin = [
+                    'anak_id' => $anak->id,
+                    'id_pemeriksaan' => null,
+                    'id_jadwal_imunisasi' => $vaksin['id_jadwal_imunisasi'],
+                    'tanggal_pemberian' => $vaksin['tanggal_pemberian'],
+                    'tempat_pemberian' => $vaksin['tempat_pemberian'],
+                ];
 
-    abort_unless(
-        Anak::visibleTo($request->user())->whereKey($anak->id)->exists(),
-        403,
-        'Akses ditolak.'
-    );
+                if (!empty($vaksin['id_imunisasi'])) {
+                    $catatan = ImunisasiAnak::query()
+                        ->where('id_imunisasi', $vaksin['id_imunisasi'])
+                        ->where('anak_id', $anak->id)
+                        ->whereNull('id_pemeriksaan')
+                        ->firstOrFail();
 
-    abort_unless(
-        Ibu::visibleTo($request->user())
-            ->whereKey($data['ibu_id'])
-            ->exists(),
-        403,
-        'Akses ditolak.'
-    );
-
-    $data['tgl_lahir'] = $anak->tgl_lahir?->format('Y-m-d');
-
-    $riwayatVaksin = collect($data['riwayat_vaksin'] ?? [])
-        ->filter(fn ($item) => !empty($item['id_jadwal_imunisasi']))
-        ->values();
-
-    unset($data['riwayat_vaksin'], $data['riwayat_vitamin']);
-
-    $riwayatVitamin = $this->validasiVitamin($request);
-
-    DB::transaction(function () use ($anak, $data, $riwayatVaksin, $riwayatVitamin) {
-        $anak->update($data);
-
-        $idVaksinTersimpan = [];
-
-        foreach ($riwayatVaksin as $vaksin) {
-            $isiVaksin = [
-                'anak_id' => $anak->id,
-                'id_pemeriksaan' => null,
-                'id_jadwal_imunisasi' => $vaksin['id_jadwal_imunisasi'],
-                'tanggal_pemberian' => $vaksin['tanggal_pemberian'],
-                'tempat_pemberian' => $vaksin['tempat_pemberian'],
-            ];
-
-            if (!empty($vaksin['id_imunisasi'])) {
-                $catatan = ImunisasiAnak::query()
-                    ->where('id_imunisasi', $vaksin['id_imunisasi'])
-                    ->where('anak_id', $anak->id)
-                    ->whereNull('id_pemeriksaan')
-                    ->firstOrFail();
-
-                $catatan->update($isiVaksin);
-                $idVaksinTersimpan[] = $catatan->id_imunisasi;
-            } else {
-                $catatan = ImunisasiAnak::create($isiVaksin);
-                $idVaksinTersimpan[] = $catatan->id_imunisasi;
+                    $catatan->update($isiVaksin);
+                    $idVaksinTersimpan[] = $catatan->id_imunisasi;
+                } else {
+                    $catatan = ImunisasiAnak::create($isiVaksin);
+                    $idVaksinTersimpan[] = $catatan->id_imunisasi;
+                }
             }
-        }
 
-        // Hanya menghapus catatan awal milik Admin yang dihilangkan dari form.
-        ImunisasiAnak::query()
-            ->where('anak_id', $anak->id)
-            ->whereNull('id_pemeriksaan')
-            ->whereNotIn('id_imunisasi', $idVaksinTersimpan)
-            ->delete();
+            // Hanya menghapus catatan awal milik Admin yang dihilangkan dari form.
+            ImunisasiAnak::query()
+                ->where('anak_id', $anak->id)
+                ->whereNull('id_pemeriksaan')
+                ->whereNotIn('id_imunisasi', $idVaksinTersimpan)
+                ->delete();
 
-        $this->simpanVitamin($anak, $riwayatVitamin);
-    });
+            $this->simpanVitamin($anak, $riwayatVitamin);
+        });
 
-    return redirect()
-        ->route($this->base($request) . '.data-anak.index')
-        ->with('success', 'Data anak berhasil diperbarui.');
-}
+        return redirect()
+            ->route($this->base($request) . '.data-anak.index')
+            ->with('success', 'Data anak berhasil diperbarui.');
+    }
 
     private function jadwalVitamin()
     {
@@ -482,12 +503,21 @@ public function detailStatus(Request $request, Anak $anak): View
             'riwayat_vitamin' => ['nullable', 'array'],
             'riwayat_vitamin.*.id' => ['nullable', 'integer'],
             'riwayat_vitamin.*.id_jadwal_vitamin' => [
-                'required', 'distinct', 'exists:jadwal_vitamin,id_jadwal_vitamin',
+                'required',
+                'distinct',
+                'exists:jadwal_vitamin,id_jadwal_vitamin',
             ],
             'riwayat_vitamin.*.tanggal_pemberian' => [
-                'required', 'date', 'after_or_equal:tgl_lahir', 'before_or_equal:today',
+                'required',
+                'date',
+                'after_or_equal:tgl_lahir',
+                'before_or_equal:today',
             ],
-            'riwayat_vitamin.*.tempat_pemberian' => ['nullable', 'string', 'max:150'],
+            'riwayat_vitamin.*.tempat_pemberian' => [
+                'nullable',
+                'string',
+                'max:150',
+            ],
         ], [], [
             'riwayat_vitamin.*.tanggal_pemberian' => 'tanggal pemberian vitamin',
             'riwayat_vitamin.*.tempat_pemberian' => 'tempat pemberian vitamin',
@@ -499,59 +529,56 @@ public function detailStatus(Request $request, Anak $anak): View
     /**
      * Menyimpan catatan vitamin awal dari Admin (tanpa pemeriksaan).
      */
-    /**
- * Menyimpan catatan vitamin awal dari Admin (tanpa pemeriksaan).
- */
-private function simpanVitamin(Anak $anak, array $riwayat): void
-{
-    $idTersimpan = [];
+    private function simpanVitamin(Anak $anak, array $riwayat): void
+    {
+        $idTersimpan = [];
 
-    foreach ($riwayat as $vitamin) {
-        $jadwal = JadwalVitamin::findOrFail(
-            $vitamin['id_jadwal_vitamin']
-        );
+        foreach ($riwayat as $vitamin) {
+            $jadwal = JadwalVitamin::findOrFail(
+                $vitamin['id_jadwal_vitamin']
+            );
 
-        $tanggal = \Carbon\Carbon::parse(
-            $vitamin['tanggal_pemberian']
-        );
+            $tanggal = \Carbon\Carbon::parse(
+                $vitamin['tanggal_pemberian']
+            );
 
-        // Menentukan periode berdasarkan jenis vitamin.
-        if ($jadwal->jenis_vitamin === 'Vitamin A Biru') {
-            $periode = $tanggal->format('Y') . '-tahunan';
-        } else {
-            $periode = $tanggal->format('Y-m');
+            // Menentukan periode berdasarkan jenis vitamin.
+            if ($jadwal->jenis_vitamin === 'Vitamin A Biru') {
+                $periode = $tanggal->format('Y') . '-tahunan';
+            } else {
+                $periode = $tanggal->format('Y-m');
+            }
+
+            $isi = [
+                'anak_id' => $anak->id,
+                'id_pemeriksaan' => null,
+                'id_jadwal_vitamin' => $vitamin['id_jadwal_vitamin'],
+                'periode' => $periode,
+                'tanggal_pemberian' => $vitamin['tanggal_pemberian'],
+                'tempat_pemberian' => $vitamin['tempat_pemberian'] ?? null,
+            ];
+
+            if (!empty($vitamin['id'])) {
+                $catatan = PemberianVitaminAnak::query()
+                    ->whereKey($vitamin['id'])
+                    ->where('anak_id', $anak->id)
+                    ->whereNull('id_pemeriksaan')
+                    ->firstOrFail();
+
+                $catatan->update($isi);
+            } else {
+                $catatan = PemberianVitaminAnak::query()->create($isi);
+            }
+
+            $idTersimpan[] = $catatan->getKey();
         }
 
-        $isi = [
-            'anak_id' => $anak->id,
-            'id_pemeriksaan' => null,
-            'id_jadwal_vitamin' => $vitamin['id_jadwal_vitamin'],
-            'periode' => $periode,
-            'tanggal_pemberian' => $vitamin['tanggal_pemberian'],
-            'tempat_pemberian' => $vitamin['tempat_pemberian'] ?? null,
-        ];
-
-        if (!empty($vitamin['id'])) {
-            $catatan = PemberianVitaminAnak::query()
-                ->whereKey($vitamin['id'])
-                ->where('anak_id', $anak->id)
-                ->whereNull('id_pemeriksaan')
-                ->firstOrFail();
-
-            $catatan->update($isi);
-        } else {
-            $catatan = PemberianVitaminAnak::query()->create($isi);
-        }
-
-        $idTersimpan[] = $catatan->getKey();
+        PemberianVitaminAnak::query()
+            ->where('anak_id', $anak->id)
+            ->whereNull('id_pemeriksaan')
+            ->whereNotIn('id', $idTersimpan)
+            ->delete();
     }
-
-    PemberianVitaminAnak::query()
-        ->where('anak_id', $anak->id)
-        ->whereNull('id_pemeriksaan')
-        ->whereNotIn('id', $idTersimpan)
-        ->delete();
-}
 
     /**
      * Mengambil wilayah yang boleh diakses pengguna.
@@ -590,59 +617,68 @@ private function simpanVitamin(Anak $anak, array $riwayat): void
             : $query->whereRaw('1 = 0');
     }
 
-
     private function wilayahFilterQuery(User $user): Builder
-{
-    if (!$user->hasRole('kader')) {
-        return $this->wilayahQuery($user);
-    }
+    {
+        if (!$user->hasRole('kader')) {
+            return $this->wilayahQuery($user);
+        }
 
-    $user->loadMissing('kader');
+        $user->loadMissing('kader');
 
-    $wilayahId = $user->kader?->wilayah_kerja_id
-        ?? $user->wilayah_kerja_id;
-
-    $kelurahanId = $wilayahId
-        ? WilayahKerja::query()
-            ->whereKey($wilayahId)
-            ->value('kelurahan_desa_id')
-        : null;
-
-    return $kelurahanId
-        ? WilayahKerja::query()->where('kelurahan_desa_id', $kelurahanId)
-        : WilayahKerja::query()->whereRaw('1 = 0');
-}
-
-
-    /**
-     * Mengambil daftar wilayah sesuai hak akses pengguna.
-     */
- private function wilayahs(User $user)
-{
-    // Bidan dan Kader: daftar RW di kelurahan/desa tugasnya.
-    if ($user->hasRole('kader') || $user->hasRole('bidan')) {
-        $user->loadMissing(['kader', 'bidan']);
-
-        $wilayahId = $user->bidan?->wilayah_kerja_id
-            ?? $user->kader?->wilayah_kerja_id
+        $wilayahId = $user->kader?->wilayah_kerja_id
             ?? $user->wilayah_kerja_id;
 
         $kelurahanId = $wilayahId
-            ? WilayahKerja::whereKey($wilayahId)
+            ? WilayahKerja::query()
+                ->whereKey($wilayahId)
                 ->value('kelurahan_desa_id')
             : null;
 
         return $kelurahanId
-            ? Rw::where('kelurahan_desa_id', $kelurahanId)
-                ->orderBy('nomor_rw')
-                ->get()
-            : collect();
+            ? WilayahKerja::query()->where('kelurahan_desa_id', $kelurahanId)
+            : WilayahKerja::query()->whereRaw('1 = 0');
     }
 
-    return $this->wilayahQuery($user)
-        ->orderBy('nama_wilayah')
-        ->get();
-}
+    /**
+     * Mengambil daftar Posyandu atau wilayah sesuai hak akses pengguna.
+     */
+    private function wilayahs(User $user)
+    {
+        // Bidan dan Kader mendapatkan Posyandu RW 001 sampai RW 005
+        // hanya dari Kelurahan/Desa tempat mereka bertugas.
+        if ($user->hasRole('kader') || $user->hasRole('bidan')) {
+            $user->loadMissing(['kader', 'bidan']);
+
+            $wilayahId = $user->bidan?->wilayah_kerja_id
+                ?? $user->kader?->wilayah_kerja_id
+                ?? $user->wilayah_kerja_id;
+
+            $kelurahanId = $wilayahId
+                ? WilayahKerja::whereKey($wilayahId)
+                    ->value('kelurahan_desa_id')
+                : null;
+
+            return $kelurahanId
+                ? Rw::where('kelurahan_desa_id', $kelurahanId)
+                    ->get()
+                    ->filter(function ($rw) {
+                        return (int) $rw->nomor_rw >= 1
+                            && (int) $rw->nomor_rw <= 5;
+                    })
+                    ->sortBy(fn ($rw) => (int) $rw->nomor_rw)
+                    ->values()
+                : collect();
+        }
+
+        // Admin dan Super Admin tetap mendapatkan daftar Desa/Kelurahan.
+        return $this->wilayahQuery($user)
+            ->with('kelurahanDesa')
+            ->whereNotNull('kelurahan_desa_id')
+            ->orderBy('kelurahan_desa_id')
+            ->get()
+            ->unique('kelurahan_desa_id')
+            ->values();
+    }
 
     private function base(Request $request): string
     {
@@ -662,35 +698,36 @@ private function simpanVitamin(Anak $anak, array $riwayat): void
             ->sortBy(fn ($i) => $i->user?->name)
             ->values();
     }
+
     /**
- * Mengambil median WHO berdasarkan jenis kelamin anak.
- */
-private function standarMedianAnak(Anak $anak): array
-{
-    $jenisKelamin = $anak->jenis_kelamin;
+     * Mengambil median WHO berdasarkan jenis kelamin anak.
+     */
+    private function standarMedianAnak(Anak $anak): array
+    {
+        $jenisKelamin = $anak->jenis_kelamin;
 
-    $standarBBU = \Illuminate\Support\Facades\Schema::hasTable('standar_bbu')
-        ? StandarBBU::query()
-            ->where('jenis_kelamin', $jenisKelamin)
-            ->pluck('median', 'umur_bulan')
-        : collect();
+        $standarBBU = \Illuminate\Support\Facades\Schema::hasTable('standar_bbu')
+            ? StandarBBU::query()
+                ->where('jenis_kelamin', $jenisKelamin)
+                ->pluck('median', 'umur_bulan')
+            : collect();
 
-    $standarTBU = \Illuminate\Support\Facades\Schema::hasTable('standar_tbu')
-        ? \App\Models\StandarTBU::query()
-            ->where('jenis_kelamin', $jenisKelamin)
-            ->pluck('median', 'umur_bulan')
-        : collect();
+        $standarTBU = \Illuminate\Support\Facades\Schema::hasTable('standar_tbu')
+            ? \App\Models\StandarTBU::query()
+                ->where('jenis_kelamin', $jenisKelamin)
+                ->pluck('median', 'umur_bulan')
+            : collect();
 
-    $standarLKU = \Illuminate\Support\Facades\Schema::hasTable('standar_lku')
-        ? StandarLKU::query()
-            ->where('jenis_kelamin', $jenisKelamin)
-            ->pluck('median', 'umur_bulan')
-        : collect();
+        $standarLKU = \Illuminate\Support\Facades\Schema::hasTable('standar_lku')
+            ? StandarLKU::query()
+                ->where('jenis_kelamin', $jenisKelamin)
+                ->pluck('median', 'umur_bulan')
+            : collect();
 
-    return [
-        'berat_badan' => $standarBBU,
-        'tinggi_badan' => $standarTBU,
-        'lingkar_kepala' => $standarLKU,
-    ];
-}
+        return [
+            'berat_badan' => $standarBBU,
+            'tinggi_badan' => $standarTBU,
+            'lingkar_kepala' => $standarLKU,
+        ];
+    }
 }

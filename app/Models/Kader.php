@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 #[Fillable([
     'user_id',
     'wilayah_kerja_id',
+    'kelurahan_desa_id',
 ])]
 class Kader extends Model
 {
@@ -23,6 +24,11 @@ class Kader extends Model
     public function wilayahKerja(): BelongsTo
     {
         return $this->belongsTo(WilayahKerja::class, 'wilayah_kerja_id');
+    }
+
+    public function kelurahanDesa(): BelongsTo
+    {
+        return $this->belongsTo(KelurahanDesa::class, 'kelurahan_desa_id');
     }
 
     // Satu Kader dapat ditugaskan ke banyak jadwal Posyandu.
