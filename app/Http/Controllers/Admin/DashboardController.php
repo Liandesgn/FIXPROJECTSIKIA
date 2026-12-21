@@ -46,11 +46,14 @@ class DashboardController extends Controller
         if ($puskesmasId) {
             $hamil = StatusKehamilanEnum::Hamil->value;
 
-            // Semua Kelurahan/Desa Puskesmas ini, walau belum ada pemeriksaan.
-            $daftarKelurahan = DB::table('kelurahan_desa')
-                ->where('puskesmas_id', $puskesmasId)
-                ->orderBy('nama_kelurahan_desa')
-                ->pluck('nama_kelurahan_desa', 'id')
+           // Desa/Kelurahan yang sudah didaftarkan melalui Kelola Wilayah Super Admin.
+            $daftarKelurahan = DB::table('wilayah_kerja as wk')
+                ->join('kelurahan_desa as kd', 'kd.id', '=', 'wk.kelurahan_desa_id')
+                ->where('wk.puskesmas_id', $puskesmasId)
+                ->select('kd.id', 'kd.nama_kelurahan_desa')
+                ->distinct()
+                ->orderBy('kd.nama_kelurahan_desa')
+                ->pluck('kd.nama_kelurahan_desa', 'kd.id')
                 ->all();
 
             $stats['kelurahan'] = count($daftarKelurahan);
