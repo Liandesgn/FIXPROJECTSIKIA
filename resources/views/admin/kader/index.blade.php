@@ -162,14 +162,14 @@
                 <tbody class="divide-y divide-[#F7E6ED]">
                     @forelse ($kaders as $kader)
                         @php
-                            $wilayahKerja = $kader->kader?->wilayahKerja;
+                           $profilKader = $kader->kader;
 
-                            $kelurahanDesa = $wilayahKerja?->kelurahanDesa;
+                            $kelurahanDesa = $profilKader?->kelurahanDesa;
 
                             $namaWilayah = $formatNamaWilayah($kelurahanDesa);
 
                             $namaPuskesmas = $formatNamaPuskesmas(
-                                $wilayahKerja?->puskesmas?->nama_puskesmas
+                                $kelurahanDesa?->puskesmas?->nama_puskesmas
                             );
                         @endphp
 

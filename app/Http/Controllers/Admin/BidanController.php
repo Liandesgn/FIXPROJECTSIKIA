@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StorePetugasRequest;
 use App\Http\Requests\Admin\UpdatePetugasRequest;
 use App\Models\Bidan;
+use App\Models\KelurahanDesa;
 use App\Models\User;
 use App\Models\WilayahKerja;
 use Illuminate\Http\RedirectResponse;
@@ -29,35 +30,45 @@ class BidanController extends Controller
         $bidans = User::query()
             ->role(RoleEnum::Bidan->value)
             ->with([
+                'bidan.kelurahanDesa',
                 'bidan.wilayahKerja.kelurahanDesa',
                 'bidan.wilayahKerja.puskesmas',
             ])
-            ->whereHas('bidan.wilayahKerja', function ($query) use ($puskesmasId) {
+            ->whereHas('bidan.kelurahanDesa', function ($query) use ($puskesmasId) {
                 $query->where('puskesmas_id', $puskesmasId);
             })
-->when($search !== '', function ($query) use ($search) {
-    $query->where(function ($q) use ($search) {
-        $q->where('name', 'like', "%{$search}%")
-            ->orWhereHas('bidan.wilayahKerja', function ($wilayahQuery) use ($search) {
-                $wilayahQuery
-                    ->where('nama_wilayah', 'like', "%{$search}%")
-                    ->orWhereHas('kelurahanDesa', function ($desaQuery) use ($search) {
-                        $desaQuery->where(
-                            'nama_kelurahan_desa',
-                            'like',
-                            "%{$search}%"
-                        );
-                    });
-            });
-    });
-})
-            ->when($request->filled('wilayah_kerja_id'), function ($query) use ($request, $puskesmasId) {
-                $query->whereHas('bidan.wilayahKerja', function ($wilayahQuery) use ($request, $puskesmasId) {
-                    $wilayahQuery
-                        ->where('puskesmas_id', $puskesmasId)
-                        ->where('id', $request->integer('wilayah_kerja_id'));
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhereHas('bidan.kelurahanDesa', function ($desaQuery) use ($search) {
+                            $desaQuery->where(
+                                'nama_kelurahan_desa',
+                                'like',
+                                "%{$search}%"
+                            );
+                        });
                 });
             })
+            ->when(
+                $request->filled('kelurahan_desa_id'),
+                function ($query) use ($request, $puskesmasId) {
+                    $query->whereHas('bidan.kelurahanDesa', function ($desaQuery) use ($request, $puskesmasId) {
+                        $desaQuery
+                            ->where('puskesmas_id', $puskesmasId)
+                            ->where('id', $request->integer('kelurahan_desa_id'));
+                    });
+                }
+            )
+            ->when(
+                ! $request->filled('kelurahan_desa_id') && $request->filled('wilayah_kerja_id'),
+                function ($query) use ($request, $puskesmasId) {
+                    $query->whereHas('bidan.wilayahKerja', function ($wilayahQuery) use ($request, $puskesmasId) {
+                        $wilayahQuery
+                            ->where('puskesmas_id', $puskesmasId)
+                            ->where('id', $request->integer('wilayah_kerja_id'));
+                    });
+                }
+            )
             ->latest()
             ->paginate(10)
             ->withQueryString();
@@ -65,6 +76,7 @@ class BidanController extends Controller
         return view('admin.bidan.index', [
             'bidans' => $bidans,
             'wilayahs' => $this->wilayahs($puskesmasId),
+            'kelurahans' => $this->kelurahans($puskesmasId),
         ]);
     }
 
@@ -77,6 +89,7 @@ class BidanController extends Controller
         return view('admin.bidan.create', [
             'bidan' => new User(),
             'wilayahs' => $this->wilayahs($puskesmasId),
+            'kelurahans' => $this->kelurahans($puskesmasId),
         ]);
     }
 
@@ -87,12 +100,32 @@ class BidanController extends Controller
 
         abort_if($puskesmasId === null, 403, 'Admin belum memiliki Puskesmas.');
 
-        $this->pastikanWilayahMilikPuskesmas(
-            (int) $data['wilayah_kerja_id'],
-            $puskesmasId
-        );
+        $kelurahanId = (int) $data['kelurahan_desa_id'];
 
-        DB::transaction(function () use ($data) {
+        $this->pastikanKelurahanMilikPuskesmas($kelurahanId, $puskesmasId);
+
+        DB::transaction(function () use ($data, $kelurahanId) {
+
+            // Mengunci Kelurahan agar tidak terjadi penambahan Bidan bersamaan.
+            KelurahanDesa::query()
+                ->whereKey($kelurahanId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $sudahAdaBidan = Bidan::query()
+                ->where('kelurahan_desa_id', $kelurahanId)
+                ->exists();
+
+            if ($sudahAdaBidan) {
+                throw ValidationException::withMessages([
+                    'kelurahan_desa_id' =>
+                        'Kelurahan/Desa ini sudah memiliki bidan penanggung jawab.',
+                ]);
+            }
+
+            // Mengambil salah satu RW sebagai penghubung fitur lama.
+            $wilayahId = $this->ambilWilayahJembatan($kelurahanId);
+
             $bidan = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
@@ -102,7 +135,19 @@ class BidanController extends Controller
             ]);
 
             $bidan->assignRole(RoleEnum::Bidan->value);
-            $bidan->assignWilayah((int) $data['wilayah_kerja_id']);
+
+            $bidan->bidan()->updateOrCreate(
+                [],
+                [
+                    'kelurahan_desa_id' => $kelurahanId,
+                    'wilayah_kerja_id' => $wilayahId,
+                ]
+            );
+
+            // Jembatan sementara untuk fitur lama.
+            $bidan->forceFill([
+                'wilayah_kerja_id' => $wilayahId,
+            ])->save();
         });
 
         return redirect()
@@ -122,11 +167,13 @@ class BidanController extends Controller
 
         return view('admin.bidan.edit', [
             'bidan' => $bidan->load([
+                'bidan.kelurahanDesa',
                 'bidan.wilayahKerja.kelurahanDesa',
                 'bidan.wilayahKerja.puskesmas',
             ]),
             'bidans' => $bidan,
             'wilayahs' => $this->wilayahs($puskesmasId),
+            'kelurahans' => $this->kelurahans($puskesmasId),
         ]);
     }
 
@@ -143,13 +190,37 @@ class BidanController extends Controller
         $this->pastikanBidanMilikPuskesmas($bidan, $puskesmasId);
 
         $data = $request->validated();
+        $kelurahanId = (int) $data['kelurahan_desa_id'];
 
-        $this->pastikanWilayahMilikPuskesmas(
-            (int) $data['wilayah_kerja_id'],
-            $puskesmasId
-        );
+        $this->pastikanKelurahanMilikPuskesmas($kelurahanId, $puskesmasId);
 
-        DB::transaction(function () use ($data, $bidan) {
+        DB::transaction(function () use ($data, $bidan, $kelurahanId) {
+
+            // Mengunci Kelurahan tujuan sebelum memeriksa kapasitas.
+            KelurahanDesa::query()
+                ->whereKey($kelurahanId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $currentBidanId = $bidan->bidan?->id;
+
+            $sudahAdaBidan = Bidan::query()
+                ->where('kelurahan_desa_id', $kelurahanId)
+                ->when(
+                    $currentBidanId,
+                    fn ($query) => $query->where('id', '!=', $currentBidanId)
+                )
+                ->exists();
+
+            if ($sudahAdaBidan) {
+                throw ValidationException::withMessages([
+                    'kelurahan_desa_id' =>
+                        'Kelurahan/Desa ini sudah memiliki bidan penanggung jawab.',
+                ]);
+            }
+
+            $wilayahId = $this->ambilWilayahJembatan($kelurahanId);
+
             $bidan->fill([
                 'name' => $data['name'],
                 'email' => $data['email'],
@@ -162,7 +233,18 @@ class BidanController extends Controller
 
             $bidan->save();
 
-            $bidan->assignWilayah((int) $data['wilayah_kerja_id']);
+            $bidan->bidan()->updateOrCreate(
+                [],
+                [
+                    'kelurahan_desa_id' => $kelurahanId,
+                    'wilayah_kerja_id' => $wilayahId,
+                ]
+            );
+
+            // Perbarui jembatan sementara.
+            $bidan->forceFill([
+                'wilayah_kerja_id' => $wilayahId,
+            ])->save();
         });
 
         return redirect()
@@ -193,7 +275,8 @@ class BidanController extends Controller
     }
 
     /**
-     * Mengambil seluruh wilayah kerja dalam Puskesmas Admin.
+     * Mengambil wilayah kerja dalam Puskesmas Admin.
+     * Dipertahankan untuk kebutuhan halaman lama.
      */
     private function wilayahs(int $puskesmasId)
     {
@@ -205,23 +288,46 @@ class BidanController extends Controller
     }
 
     /**
-     * Memastikan wilayah yang dipilih berada di Puskesmas Admin.
+     * Mengambil daftar Kelurahan/Desa dalam Puskesmas Admin.
      */
-    private function pastikanWilayahMilikPuskesmas(
-        int $wilayahId,
+    private function kelurahans(int $puskesmasId)
+    {
+        return KelurahanDesa::query()
+            ->where('puskesmas_id', $puskesmasId)
+            ->orderBy('nama_kelurahan_desa')
+            ->get();
+    }
+
+    /**
+     * Memastikan Kelurahan/Desa berada di Puskesmas Admin.
+     */
+    private function pastikanKelurahanMilikPuskesmas(
+        int $kelurahanId,
         int $puskesmasId
     ): void {
-        $sesuai = WilayahKerja::query()
-            ->whereKey($wilayahId)
+        $sesuai = KelurahanDesa::query()
+            ->whereKey($kelurahanId)
             ->where('puskesmas_id', $puskesmasId)
             ->exists();
 
         if (! $sesuai) {
             throw ValidationException::withMessages([
-                'wilayah_kerja_id' => 'Wilayah yang dipilih tidak termasuk Puskesmas Anda.',
+                'kelurahan_desa_id' =>
+                    'Kelurahan/Desa yang dipilih tidak termasuk Puskesmas Anda.',
             ]);
         }
     }
+
+    /**
+     * Mengambil salah satu RW sebagai penghubung sementara.
+     */
+  private function ambilWilayahJembatan(int $kelurahanId): ?int
+{
+    return WilayahKerja::query()
+        ->where('kelurahan_desa_id', $kelurahanId)
+        ->orderBy('id')
+        ->value('id');
+}
 
     /**
      * Memastikan Bidan yang dikelola berada di Puskesmas Admin.
@@ -232,7 +338,7 @@ class BidanController extends Controller
     ): void {
         $sesuai = Bidan::query()
             ->where('user_id', $bidan->id)
-            ->whereHas('wilayahKerja', function ($query) use ($puskesmasId) {
+            ->whereHas('kelurahanDesa', function ($query) use ($puskesmasId) {
                 $query->where('puskesmas_id', $puskesmasId);
             })
             ->exists();

@@ -5,6 +5,7 @@
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
 
     $akun = $user?->bidan ?? $user?->kader;
+<<<<<<< Updated upstream
 
     // Saat edit, tampilkan wilayah lama.
     // Saat tambah, Admin harus memilih wilayah sendiri.
@@ -25,6 +26,9 @@
     };
 
     // Tambahkan kata "Desa" / "Kelurahan" hanya jika namanya belum memuatnya
+=======
+
+>>>>>>> Stashed changes
     $labelKelurahan = function ($kd) {
         $nama  = trim((string) $kd->nama_kelurahan_desa);
         $jenis = ucfirst(trim((string) $kd->jenis));
@@ -36,6 +40,7 @@
         return $jenis . ' ' . $nama;
     };
 
+<<<<<<< Updated upstream
     // Tingkat 1: daftar Puskesmas
     $daftarPuskesmas = $listWilayah
         ->map(fn ($w) => $w->puskesmas)
@@ -59,16 +64,31 @@
                 'value'  => $w->id,
                 'label'  => $kd ? $labelKelurahan($kd) : 'Wilayah #' . $w->id,
                 'parent' => $w->puskesmas->id,
+=======
+    $itemsDesa = collect($kelurahans ?? [])
+        ->map(function ($kd) use ($labelKelurahan) {
+            return [
+                'value' => (string) $kd->id,
+                'label' => $labelKelurahan($kd),
+>>>>>>> Stashed changes
             ];
         })
         ->sortBy('label')
         ->values()
         ->all();
 
+<<<<<<< Updated upstream
     // Puskesmas milik wilayah yang sedang dipilih (untuk Edit atau validasi gagal)
     $wilayahDipilih    = $listWilayah->first(fn ($w) => (string) $w->id === (string) $wilayahTerpilih);
     $puskesmasTerpilih = $wilayahDipilih?->puskesmas?->id ?? '';
+=======
+    $desaTerpilih = old(
+        'kelurahan_desa_id',
+        $akun?->kelurahan_desa_id ?? ''
+    );
+>>>>>>> Stashed changes
 @endphp
+
 
 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
@@ -184,6 +204,7 @@
         @enderror
     </div>
 
+<<<<<<< Updated upstream
     {{-- Wilayah Kerja: Puskesmas lalu Kelurahan/Desa (satu kolom) --}}
     <div class="sm:col-span-2">
         @include('partials.dropdown-bertingkat', [
@@ -202,6 +223,36 @@
         ])
     </div>
 
+=======
+  {{-- Wilayah Kerja: pilih Desa/Kelurahan --}}
+<div class="sm:col-span-2">
+    @include('partials.dropdown-bertingkat', [
+        'ddId' => 'wilayah_kerja',
+        'ddLabel' => 'Wilayah Kerja',
+        'ddPlaceholder' => 'Pilih Desa/Kelurahan',
+        'ddHint' => '',
+        'ddLevels' => [
+            [
+                'title' => 'Pilih Desa / Kelurahan',
+                'items' => $itemsDesa,
+            ],
+        ],
+        'ddHidden' => [
+            [
+                'name' => 'kelurahan_desa_id',
+                'level' => 0,
+                'value' => $desaTerpilih,
+            ],
+        ],
+        'ddSelected' => [
+            $desaTerpilih,
+        ],
+    ])
+
+    @error('kelurahan_desa_id')
+        <p class="{{ $errorClass }}">{{ $message }}</p>
+    @enderror
+>>>>>>> Stashed changes
 </div>
 
 @once

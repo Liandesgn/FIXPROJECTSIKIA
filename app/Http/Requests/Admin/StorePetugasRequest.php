@@ -2,10 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Models\Kader;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Illuminate\Support\Facades\DB;
 
 class StorePetugasRequest extends FormRequest
 {
@@ -16,9 +16,7 @@ class StorePetugasRequest extends FormRequest
 
     public function rules(): array
     {
-        $puskesmasId = $this->user()?->managedPuskesmasId();
-
-        $rules = [
+        return [
             'name' => [
                 'required',
                 'string',
@@ -47,46 +45,67 @@ class StorePetugasRequest extends FormRequest
                 'regex:/^[0-9]+$/',
             ],
 
-            'wilayah_kerja_id' => [
+            'kelurahan_desa_id' => [
                 'required',
                 'integer',
-                Rule::exists('wilayah_kerja', 'id')
-                    ->where('puskesmas_id', $puskesmasId),
+                Rule::exists('kelurahan_desa', 'id'),
             ],
         ];
-
-        // Satu Kelurahan/Desa hanya boleh memiliki satu Bidan.
-        if ($this->routeIs('admin.bidan.*')) {
-            $rules['wilayah_kerja_id'][] = Rule::unique(
-                'bidan',
-                'wilayah_kerja_id'
-            );
-        }
-
-        return $rules;
     }
 
     public function after(): array
     {
         return [
             function (Validator $validator) {
-                if (
-                    ! $this->routeIs('admin.kader.*')
-                    || $validator->errors()->isNotEmpty()
-                ) {
+                if ($validator->errors()->isNotEmpty()) {
                     return;
                 }
 
-                $wilayahId = (int) $this->input('wilayah_kerja_id');
+                $kelurahanId = (int) $this->input('kelurahan_desa_id');
+                $puskesmasId = $this->user()?->managedPuskesmasId();
+
+                // Pastikan Kelurahan/Desa berada di Puskesmas Admin.
+                $wilayahValid = $puskesmasId
+                    && DB::table('kelurahan_desa')
+                        ->where('id', $kelurahanId)
+                        ->where('puskesmas_id', $puskesmasId)
+                        ->exists();
+
+                if (! $wilayahValid) {
+                    $validator->errors()->add(
+                        'kelurahan_desa_id',
+                        'Kelurahan/Desa yang dipilih tidak tersedia atau bukan bagian dari Puskesmas Anda.'
+                    );
+
+                    return;
+                }
+
+                // Satu Kelurahan/Desa hanya boleh memiliki satu Bidan.
+                if ($this->routeIs('admin.bidan.*')) {
+                    $sudahAdaBidan = DB::table('bidan')
+                        ->where('kelurahan_desa_id', $kelurahanId)
+                        ->exists();
+
+                    if ($sudahAdaBidan) {
+                        $validator->errors()->add(
+                            'kelurahan_desa_id',
+                            'Kelurahan/Desa ini sudah memiliki bidan penanggung jawab.'
+                        );
+                    }
+                }
 
                 // Maksimal 5 Kader dalam satu Kelurahan/Desa.
-                if (
-                    Kader::where('wilayah_kerja_id', $wilayahId)->count() >= 5
-                ) {
-                    $validator->errors()->add(
-                        'wilayah_kerja_id',
-                        'Wilayah ini sudah mencapai batas maksimal 5 kader.'
-                    );
+                if ($this->routeIs('admin.kader.*')) {
+                    $jumlahKader = DB::table('kader')
+                        ->where('kelurahan_desa_id', $kelurahanId)
+                        ->count();
+
+                    if ($jumlahKader >= 5) {
+                        $validator->errors()->add(
+                            'kelurahan_desa_id',
+                            'Kelurahan/Desa ini sudah mencapai batas maksimal 5 kader.'
+                        );
+                    }
                 }
             },
         ];
@@ -110,9 +129,8 @@ class StorePetugasRequest extends FormRequest
             'phone.digits_between' => 'Nomor HP harus terdiri dari 10 sampai 13 digit.',
             'phone.regex' => 'Nomor HP hanya boleh berisi angka.',
 
-            'wilayah_kerja_id.required' => 'Wilayah kerja wajib dipilih.',
-            'wilayah_kerja_id.unique' => 'Wilayah ini sudah memiliki bidan penanggung jawab.',
-            'wilayah_kerja_id.exists' => 'Wilayah yang dipilih tidak tersedia atau bukan bagian dari Puskesmas Anda.',
+            'kelurahan_desa_id.required' => 'Wilayah kerja wajib dipilih.',
+            'kelurahan_desa_id.exists' => 'Kelurahan/Desa yang dipilih tidak ditemukan.',
         ];
     }
 }

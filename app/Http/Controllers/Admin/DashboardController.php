@@ -41,10 +41,22 @@ class DashboardController extends Controller
 
         if ($puskesmasId) {
 
+<<<<<<< Updated upstream
             // Jumlah Kelurahan/Desa pada Puskesmas Admin.
             $stats['kelurahan'] = DB::table('kelurahan_desa')
                 ->where('puskesmas_id', $puskesmasId)
                 ->count();
+=======
+           // Desa/Kelurahan yang sudah didaftarkan melalui Kelola Wilayah Super Admin.
+            $daftarKelurahan = DB::table('wilayah_kerja as wk')
+                ->join('kelurahan_desa as kd', 'kd.id', '=', 'wk.kelurahan_desa_id')
+                ->where('wk.puskesmas_id', $puskesmasId)
+                ->select('kd.id', 'kd.nama_kelurahan_desa')
+                ->distinct()
+                ->orderBy('kd.nama_kelurahan_desa')
+                ->pluck('kd.nama_kelurahan_desa', 'kd.id')
+                ->all();
+>>>>>>> Stashed changes
 
             // Jumlah Posyandu dihitung dari RW unik yang memiliki kegiatan.
             $stats['posyandu'] = DB::table('kegiatan_posyandu as kp')

@@ -21,7 +21,7 @@
 
             @include('admin.petugas.partials.fields', [
                 'user' => $kader,
-                'wilayahs' => $wilayahs
+                'kelurahans' => $kelurahans
             ])
 
             <div class="flex flex-col-reverse gap-3 border-t border-[#F1D5E0] pt-5 sm:flex-row sm:justify-end">
