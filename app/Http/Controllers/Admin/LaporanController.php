@@ -222,6 +222,7 @@ class LaporanController extends Controller
         ) {
             $query = PemeriksaanPosyandu::query()->terakhirPerAnak();
 
+<<<<<<< Updated upstream
             $query->whereHas(
                 'kegiatan',
                 function ($kegiatan) use (
@@ -238,6 +239,65 @@ class LaporanController extends Controller
                             $tanggalAwalString,
                             $tanggalAkhirString,
                         ]);
+=======
+            $query->whereHas('kegiatan', function ($kegiatan) use (
+                $wilayahItem,
+                $tanggalAwalString,
+                $tanggalAkhirString,
+                $filterKegiatanPuskesmas,
+                $filterKegiatanPerWilayah
+            ) {
+                if ($wilayahItem) {
+                    $filterKegiatanPerWilayah(
+                        $kegiatan,
+                        $wilayahItem
+                    );
+                } else {
+                    $kegiatan->whereBetween('tanggal', [
+                        $tanggalAwalString,
+                        $tanggalAkhirString,
+                    ]);
+
+                    $filterKegiatanPuskesmas($kegiatan);
+                }
+            });
+
+            $query->whereHas('anak.ibu', function ($ibu) use (
+                $wilayahIds,
+                $wilayahItem
+            ) {
+                if ($wilayahItem) {
+                    $ibu->where(
+                        'wilayah_kerja_id',
+                        $wilayahItem->id
+                    );
+                } else {
+                    $ibu->whereIn('wilayah_kerja_id', $wilayahIds);
+                }
+            });
+
+            return $query;
+        };
+
+        /*
+        |--------------------------------------------------------------------------
+        | 6. QUERY PEMERIKSAAN TERAKHIR IBU
+        |--------------------------------------------------------------------------
+        */
+
+        $buatQueryIbuTerakhir = function (
+            $wilayahItem = null
+        ) use (
+            $wilayahIds,
+            $tanggalAwalString,
+            $tanggalAkhirString
+        ) {
+           $query = PemeriksaanIbu::query()
+    ->terakhirPerIbuDalamPeriode(
+        $tanggalAwalString,
+        $tanggalAkhirString
+    );
+>>>>>>> Stashed changes
 
                         $filterKegiatanPuskesmas($kegiatan);
                     }
@@ -258,6 +318,11 @@ class LaporanController extends Controller
             return $query;
         };
 
+<<<<<<< Updated upstream
+=======
+       
+        
+>>>>>>> Stashed changes
         /*
         |--------------------------------------------------------------------------
         | 8. TAB REKAP KESEHATAN: rekap per kelurahan/desa

@@ -129,6 +129,7 @@ if ($isBidan) {
         $namaWilayah = Puskesmas::where(
             'id',
             $puskesmasId
+<<<<<<< Updated upstream
         )->value('nama_puskesmas') ?? 'Puskesmas';
     }
 }
@@ -142,19 +143,120 @@ if ($isBidan) {
 
         $data = collect();
         $grafikStatus = null;
+=======
+        ) {
+            if ($isBidan) {
+                $query->whereIn('rw_id', $rwIds);
+            } else {
+                $query->where(function ($scope) use ($wilayahIds, $puskesmasId) {
+                    $scope->whereIn('id_wilayah', $wilayahIds);
 
-        /*
-        |--------------------------------------------------------------------------
-        | TAB 1: REKAP KESEHATAN
-        |--------------------------------------------------------------------------
-        */
+                    if ($puskesmasId) {
+                        $scope->orWhereHas(
+                            'rw.kelurahanDesa',
+                            fn ($kelurahan) => $kelurahan->where(
+                                'puskesmas_id',
+                                $puskesmasId
+                            )
+                        );
+                    }
+                });
+            }
 
+            $query->whereBetween('tanggal', [$awal, $akhirStr]);
+                    };
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | JUDUL DAN DATA AWAL
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $judul = match ($tab) {
+                        'rekap-kesehatan' => 'Rekap Kesehatan',
+                        'kegiatan-posyandu' => 'Laporan Kegiatan Posyandu',
+                        'data-risiko' => 'Data Risiko',
+                        'rekap-pemeriksaan' => 'Rekap Kegiatan',
+                    };
+
+                    $data = collect();
+                    $jadwalPemeriksaan = collect();
+                    $grafikStatus = null;
+>>>>>>> Stashed changes
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | TAB 1: REKAP KESEHATAN
+                    |--------------------------------------------------------------------------
+                    */
+
+<<<<<<< Updated upstream
         if ($tab === 'rekap-kesehatan') {
             $data = WilayahKerja::query()
                 ->whereIn('id', $wilayahIds)
                 ->orderBy('nama_wilayah')
                 ->get()
                 ->map(function ($wilayah) use ($mulai, $akhir) {
+=======
+                    if ($tab === 'rekap-kesehatan') {
+                        $data = WilayahKerja::query()
+                            ->whereIn('id', $wilayahIds)
+                            ->orderBy('nama_wilayah')
+                            ->get()
+                            ->map(function ($wilayah) use (
+                                $awal,
+                                $akhirStr,
+                                $isBidan,
+                                $rwIds,
+                                $puskesmasId
+                            ) {
+                                // Filter Ibu khusus wilayah ini.
+                                $filterIbuWilayah = function ($query) use (
+                                    $wilayah,
+                                    $isBidan,
+                                    $rwIds
+                                ) {
+                                    $query->where('wilayah_kerja_id', $wilayah->id);
+
+                                    if ($isBidan) {
+                                        $query->whereHas(
+                                            'rt',
+                                            fn ($rt) => $rt->whereIn('rw_id', $rwIds)
+                                        );
+                                    }
+                                };
+
+                            // Filter kegiatan khusus wilayah ini (sama dengan index).
+            $filterKegiatanWilayah = function ($query) use (
+                $wilayah,
+                $isBidan,
+                $rwIds,
+                $awal,
+                $akhirStr,
+                $puskesmasId
+            ) {
+                if ($isBidan) {
+                    $query->whereIn('rw_id', $rwIds);
+                } else {
+                    $query->where(function ($scope) use ($wilayah, $puskesmasId) {
+                        $scope->where('id_wilayah', $wilayah->id);
+
+                        if ($wilayah->kelurahan_desa_id) {
+                            $scope->orWhereHas(
+                                'rw.kelurahanDesa',
+                                fn ($kelurahan) => $kelurahan
+                                    ->where('id', $wilayah->kelurahan_desa_id)
+                                    ->where('puskesmas_id', $puskesmasId)
+                            );
+                        }
+                    });
+                }
+
+                $query->whereBetween('tanggal', [$awal, $akhirStr]);
+            };
+
+                    // Jumlah Ibu yang masih berstatus hamil.
+>>>>>>> Stashed changes
                     $ibuHamil = Ibu::query()
                         ->where('wilayah_kerja_id', $wilayah->id)
                         ->where(
@@ -248,6 +350,8 @@ if ($isBidan) {
                         'anak_risiko' => $anakRisiko,
                     ];
                 });
+
+                
 
             $grafikStatus = [
                 'ibu_normal' => max(
