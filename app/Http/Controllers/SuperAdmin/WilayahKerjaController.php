@@ -2,6 +2,11 @@
 
 namespace App\Http\Controllers\SuperAdmin;
 
+use App\Models\Anak;
+use App\Models\PemeriksaanIbu;
+use App\Models\PemeriksaanPosyandu;
+use App\Models\ImunisasiAnak;
+use App\Models\PemberianVitaminAnak;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\WilayahKerjaRequest;
 use App\Models\Bidan;
@@ -27,16 +32,14 @@ class WilayahKerjaController extends Controller
 
 // Menampilkan Puskesmas yang sudah memiliki Wilayah Kerja.
 
+// Menampilkan seluruh Puskesmas, termasuk yang belum memiliki wilayah kerja.
 public function index(Request $request): View
 {
-    // Mengambil Puskesmas yang sudah memiliki wilayah kerja.
     $wilayahs = Puskesmas::with([
         'kecamatan',
         'wilayahKerja.rw.rt',
     ])
         ->whereHas('wilayahKerja')
-
-        // Pencarian berdasarkan nama Puskesmas atau Kecamatan.
         ->when($request->filled('search'), function ($query) use ($request) {
             $search = '%' . $request->search . '%';
 
@@ -47,17 +50,14 @@ public function index(Request $request): View
                     });
             });
         })
-
-        // Filter berdasarkan Kecamatan yang dipilih.
         ->when($request->filled('kecamatan_id'), function ($query) use ($request) {
             $query->where('kecamatan_id', $request->kecamatan_id);
         })
-
-        ->orderBy('nama_puskesmas')
+        ->orderByDesc('created_at')
+        ->orderByDesc('id')
         ->paginate(10)
         ->withQueryString();
 
-    // Mengambil daftar Kecamatan yang memiliki wilayah kerja.
     $idKecamatan = Puskesmas::whereHas('wilayahKerja')
         ->pluck('kecamatan_id')
         ->unique()
@@ -118,16 +118,57 @@ private function ambilDaftarRw(array $data): array
 }
 
 
-    private function wilayahMasihDigunakan(WilayahKerja $wilayah): bool
-    {
-        return $wilayah->users()->exists()
-            || $wilayah->admins()->exists()
-            || $wilayah->kegiatanPosyandu()->exists()
-            || Ibu::where('wilayah_kerja_id', $wilayah->id)->exists()
-            || Bidan::where('wilayah_kerja_id', $wilayah->id)->exists()
-            || Kader::where('wilayah_kerja_id', $wilayah->id)->exists()
-            || JadwalPemeriksaan::where('id_wilayah_kerja', $wilayah->id)->exists();
+   private function wilayahMasihDigunakan(WilayahKerja $wilayah): bool
+{
+    return $wilayah->users()->exists()
+        || $wilayah->admins()->exists()
+        || Bidan::where('wilayah_kerja_id', $wilayah->id)->exists()
+        || Kader::where('wilayah_kerja_id', $wilayah->id)->exists()
+
+        // Data Ibu dan pemeriksaannya.
+        || Ibu::where('wilayah_kerja_id', $wilayah->id)->exists()
+        || PemeriksaanIbu::whereHas('ibu', function ($query) use ($wilayah) {
+            $query->where('wilayah_kerja_id', $wilayah->id);
+        })->exists()
+
+        // Data Anak dan seluruh riwayat penginputannya.
+        || Anak::whereHas('ibu', function ($query) use ($wilayah) {
+            $query->where('wilayah_kerja_id', $wilayah->id);
+        })->exists()
+
+        || PemeriksaanPosyandu::whereHas('anak.ibu', function ($query) use ($wilayah) {
+            $query->where('wilayah_kerja_id', $wilayah->id);
+        })->exists()
+
+        || ImunisasiAnak::whereHas('anak.ibu', function ($query) use ($wilayah) {
+            $query->where('wilayah_kerja_id', $wilayah->id);
+        })->exists()
+
+        || PemberianVitaminAnak::whereHas('anak.ibu', function ($query) use ($wilayah) {
+            $query->where('wilayah_kerja_id', $wilayah->id);
+        })->exists()
+
+        // Kegiatan dan jadwal.
+        || $wilayah->kegiatanPosyandu()->exists()
+        || JadwalPemeriksaan::where('id_wilayah_kerja', $wilayah->id)->exists();
+}
+
+private function puskesmasMasihDigunakan(Puskesmas $puskesmas): bool
+{
+    // Admin yang terhubung langsung dengan Puskesmas.
+    if ($puskesmas->admin()->exists()) {
+        return true;
     }
+
+    // Periksa seluruh wilayah kerja milik Puskesmas.
+    foreach ($puskesmas->wilayahKerja as $wilayah) {
+        if ($this->wilayahMasihDigunakan($wilayah)) {
+            return true;
+        }
+    }
+
+    return false;
+}
 
     private function validasiRwBerulang(array $daftarRw): void
     {
@@ -182,11 +223,21 @@ private function ambilDaftarRw(array $data): array
                 ]);
             }
 
-            foreach ($daftarRw as $item) {
-                WilayahKerja::create(
-                    $this->buatDataWilayah($item, $data)
-                );
-            }
+           foreach ($daftarRw as $item) {
+            WilayahKerja::create(
+                $this->buatDataWilayah($item, $data)
+            );
+        }
+
+        // Hubungkan Kelurahan/Desa dengan Puskesmas yang dipilih.
+        $idKelurahan = collect($daftarRw)
+            ->pluck('kelurahan_desa_id')
+            ->unique();
+
+        KelurahanDesa::whereIn('id', $idKelurahan)
+            ->update([
+                'puskesmas_id' => $data['puskesmas_id'],
+            ]);
         });
 
         return redirect()
@@ -267,6 +318,10 @@ public function update(
             ->lockForUpdate()
             ->get();
 
+        $kelurahanLama = $wilayahLama
+        ->pluck('kelurahan_desa_id')
+        ->unique();
+
         $rwLama = $wilayahLama->keyBy('rw_id');
 
         $rwDipilih = collect($daftarRw)->pluck('rw_id')->map(fn ($id) => (int) $id);
@@ -320,33 +375,52 @@ public function update(
                 WilayahKerja::create($dataWilayah);
             }
         }
+        // Hubungkan Kelurahan/Desa yang dipilih dengan Puskesmas.
+        $idKelurahanDipilih = collect($daftarRw)
+            ->pluck('kelurahan_desa_id')
+            ->unique();
+
+        KelurahanDesa::whereIn('id', $idKelurahanDipilih)
+            ->update([
+                'puskesmas_id' => $puskesmas->id,
+            ]);
+            });
+
+            return redirect()
+                ->route('superadmin.wilayah-kerja.index')
+                ->with('success', 'Wilayah kerja berhasil diperbarui.');
+}
+
+    // Hapus Puskesmas hanya jika belum memiliki data terkait.
+// Hapus wilayah kerja tanpa menghapus data master Puskesmas.
+public function destroy(Puskesmas $puskesmas): RedirectResponse
+{
+    $puskesmas->load('wilayahKerja');
+
+    // Tidak boleh dihapus jika masih memiliki akun atau data SI-KIA.
+    if ($this->puskesmasMasihDigunakan($puskesmas)) {
+        return back()->with(
+            'error',
+            'Wilayah kerja tidak dapat dihapus karena masih memiliki akun atau data SI-KIA yang terkait.'
+        );
+    }
+
+    DB::transaction(function () use ($puskesmas) {
+        foreach ($puskesmas->wilayahKerja as $wilayah) {
+            $wilayah->delete();
+        }
+
+        // Jangan menghapus Puskesmas.
+        // Jangan menghapus Kelurahan/Desa.
     });
 
     return redirect()
         ->route('superadmin.wilayah-kerja.index')
-        ->with('success', 'Wilayah kerja berhasil diperbarui.');
+        ->with(
+            'success',
+            'Wilayah kerja berhasil dihapus.'
+        );
 }
-
-    // Hapus Puskesmas hanya jika belum memiliki data terkait.
-    public function destroy(Puskesmas $puskesmas): RedirectResponse
-    {
-        $masihDigunakan = $puskesmas->admin()->exists()
-            || $puskesmas->kelurahanDesa()->exists()
-            || $puskesmas->wilayahKerja()->exists();
-
-        if ($masihDigunakan) {
-            return back()->with(
-                'error',
-                'Puskesmas tidak dapat dihapus karena masih memiliki data Admin, Desa/Kelurahan, atau Wilayah Kerja.'
-            );
-        }
-
-        $puskesmas->delete();
-
-        return redirect()
-            ->route('superadmin.wilayah-kerja.index')
-            ->with('success', 'Data Puskesmas berhasil dihapus.');
-    }
 
   // Mengambil Puskesmas berdasarkan Kecamatan.
 public function getPuskesmas(Request $request): JsonResponse
@@ -362,19 +436,22 @@ public function getPuskesmas(Request $request): JsonResponse
     );
 }
 
-    // Dropdown Desa/Kelurahan.
-    public function getKelurahanDesa(Request $request): JsonResponse
-    {
-        $request->validate([
-            'puskesmas_id' => ['required', 'exists:puskesmas,id'],
-        ]);
+  // Dropdown Desa/Kelurahan.
+public function getKelurahanDesa(Request $request): JsonResponse
+{
+    $request->validate([
+        'puskesmas_id' => ['required', 'exists:puskesmas,id'],
+    ]);
 
-        return response()->json(
-            KelurahanDesa::where('puskesmas_id', $request->puskesmas_id)
-                ->orderBy('nama_kelurahan_desa')
-                ->get(['id', 'nama_kelurahan_desa', 'jenis'])
-        );
-    }
+    return response()->json(
+        KelurahanDesa::where(function ($query) use ($request) {
+            $query->whereNull('puskesmas_id')
+                ->orWhere('puskesmas_id', $request->puskesmas_id);
+        })
+            ->orderBy('nama_kelurahan_desa')
+            ->get(['id', 'nama_kelurahan_desa', 'jenis'])
+    );
+}
 
     // Dropdown RW.
     public function getRw(Request $request): JsonResponse

@@ -4,6 +4,105 @@
 
 @section('content')
 @php
+    // Penggambar grafik batang berkelompok (dipakai semua tab, selalu di atas tabel).
+    // Warna otomatis: rendah/normal hijau, sedang/waspada kuning, tinggi merah, pendek oranye.
+    $gambarGrafik = function ($judul, $deskripsi, $labels, $seri, $kelas = '') {
+        $palet = ['#C9517E', '#542D3D', '#E99AB7', '#F4A98B'];
+
+        $pilihWarna = function (string $nama, int $i) use ($palet) {
+            $n = strtolower($nama);
+
+            return match (true) {
+                str_contains($n, 'sangat')   => '#991B1B',
+                str_contains($n, 'pendek')   => '#EA7A3A',
+                str_contains($n, 'waspada')  => '#F59E0B',
+                str_contains($n, 'tinggi')   => '#DC2626',
+                str_contains($n, 'sedang')   => '#F59E0B',
+                str_contains($n, 'rendah'),
+                str_contains($n, 'normal')   => '#3E9B6B',
+                str_contains($n, 'stunting') => '#542D3D',
+                default                      => $palet[$i % count($palet)],
+            };
+        };
+
+        $labels = collect($labels)->values()->all();
+
+        $seri = collect($seri)->values()->map(fn ($s, $i) => [
+            'nama'   => $s['nama'] ?? '',
+            'values' => collect($s['values'] ?? [])->values()->map(fn ($v) => (int) $v)->all(),
+            'warna'  => $s['warna'] ?? $pilihWarna((string) ($s['nama'] ?? ''), $i),
+        ])->all();
+
+        $maks = max(1, collect($seri)->map(fn ($s) => collect($s['values'])->max() ?? 0)->max() ?? 0);
+        $jumlahSeri = count($seri);
+        $atas = max(4, (int) (ceil($maks / 4) * 4));
+        $garis = [$atas, $atas * 3 / 4, $atas / 2, $atas / 4, 0];
+        $lebarGrup = max(76, $jumlahSeri * 30 + 28);
+        $tinggi = 180;
+
+        $legenda = '';
+
+        if ($jumlahSeri > 1) {
+            $legenda = '<ul class="mb-1 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-slate-700">';
+
+            foreach ($seri as $s) {
+                $legenda .= '<li class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded-sm" style="background: ' . e($s['warna']) . '"></span>' . e($s['nama']) . '</li>';
+            }
+
+            $legenda .= '</ul>';
+        }
+
+        if (count($labels) === 0) {
+            $isi = '<p class="py-6 text-center text-sm text-slate-500">Data grafik belum tersedia.</p>';
+        } else {
+            $sumbu = '';
+            $kisi = '';
+
+            foreach ($garis as $g) {
+                $bawah = round(($g / $atas) * 100, 2);
+                $sumbu .= '<span class="absolute right-1 translate-y-1/2" style="bottom: ' . $bawah . '%">' . ((int) $g) . '</span>';
+
+                if ($g > 0) {
+                    $kisi .= '<div class="absolute inset-x-0 border-t border-dashed border-slate-200" style="bottom: ' . $bawah . '%"></div>';
+                }
+            }
+
+            $batang = '';
+            $nama = '';
+
+            foreach ($labels as $i => $label) {
+                $batang .= '<div class="flex flex-1 items-end justify-center gap-1.5 px-1">';
+
+                foreach ($seri as $s) {
+                    $v = (int) ($s['values'][$i] ?? 0);
+                    $h = $v > 0 ? max(3, (int) round($v / $atas * $tinggi)) : 0;
+
+                    $batang .= '<div class="flex flex-col items-center justify-end" style="width: 24px">'
+                        . '<span class="mb-0.5 text-[11px] font-bold leading-none text-[#542D3D]">' . $v . '</span>'
+                        . '<div class="w-full rounded-t-md" style="height: ' . $h . 'px; background: ' . e($s['warna']) . '"></div>'
+                        . '</div>';
+                }
+
+                $batang .= '</div>';
+                $nama .= '<div class="flex-1 break-words px-1 text-center text-xs font-semibold leading-tight text-slate-700">' . e($label) . '</div>';
+            }
+
+            $isi = '<div class="flex" role="img" aria-label="' . e($judul) . '">'
+                . '<div class="relative mt-5 w-8 shrink-0 text-[11px] text-slate-500" style="height: ' . $tinggi . 'px">' . $sumbu . '</div>'
+                . '<div class="min-w-0 flex-1 overflow-x-auto pb-1 pt-5"><div style="min-width: ' . (count($labels) * $lebarGrup) . 'px">'
+                . '<div class="relative border-b border-slate-300" style="height: ' . $tinggi . 'px">' . $kisi . '<div class="absolute inset-0 flex">' . $batang . '</div></div>'
+                . '<div class="flex pt-2">' . $nama . '</div>'
+                . '</div></div></div>';
+        }
+
+        $kepala = '<header class="bg-[#7A1038] px-4 py-3 sm:px-5"><h2 class="text-sm font-bold text-white sm:text-base">' . e($judul) . '</h2>'
+            . ($deskripsi ? '<p class="mt-0.5 text-xs text-pink-100">' . e($deskripsi) . '</p>' : '')
+            . '</header>';
+
+        return '<section class="min-w-0 overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm ' . e($kelas) . '">'
+            . $kepala . '<div class="p-4 sm:p-5">' . $legenda . $isi . '</div></section>';
+    };
+
     $base = 'bidan';
 
     $tabs = [
@@ -42,11 +141,6 @@
 
     // Grafik per tab.
     $grupGrafik = $grafikBidan[$tabAktif] ?? [];
-    $warnaSeri = ['#C9517E', '#E99AB7', '#542D3D'];
-
-    $lebarGrafik = fn ($nilai, $maksimal) => $maksimal > 0
-        ? max(0, min(100, ($nilai / $maksimal) * 100))
-        : 0;
 
     // Pagination sisi tampilan.
     $perHalaman = 10;
@@ -131,54 +225,50 @@
         : $periodeLabel;
 
     $kartu = [
-        ['Ibu hamil', $ringkasan['ibu_hamil']],
-        ['Anak', $ringkasan['anak']],
-        ['Ibu risiko tinggi', $ringkasan['ibu_risiko_tinggi']],
-        ['Anak stunting', $ringkasan['anak_stunting']],
+        ['Ibu hamil', $ringkasan['ibu_hamil'], '#C9517E'],
+        ['Anak', $ringkasan['anak'], '#542D3D'],
+        ['Ibu risiko tinggi', $ringkasan['ibu_risiko_tinggi'], '#DC2626'],
+        ['Anak stunting', $ringkasan['anak_stunting'], '#D97706'],
     ];
 
-    // Kelas CSS.
-    $fieldClass = 'w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
-    $btnTampilkan = 'w-full rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40';
-    $btnPdf = 'w-full rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-2.5 text-center text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30';
-    $thClass = 'whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-slate-500';
+    // Kelas tabel (seragam di semua role).
+    $thClass = 'whitespace-nowrap px-4 py-3 text-xs font-bold text-[#542D3D]';
     $tdClass = 'px-4 py-3 text-sm text-slate-800';
+    $trClass = 'transition even:bg-[#FFF8FA] hover:bg-[#FCE7F0]/60';
 
     $badgeStunting = [
-        'Sangat pendek' => 'bg-red-100 text-red-600',
-        'Pendek' => 'bg-amber-100 text-amber-700',
+        'Sangat pendek' => 'bg-red-100 text-red-700',
+        'Pendek' => 'bg-amber-100 text-amber-800',
     ];
 
     $badgeRisiko = [
-        'Tinggi' => 'bg-red-100 text-red-600',
-        'Sedang' => 'bg-amber-100 text-amber-700',
+        'Tinggi' => 'bg-red-100 text-red-700',
+        'Sedang' => 'bg-amber-100 text-amber-800',
     ];
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
 
-    {{-- Judul --}}
-    <div>
-        <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">
-            Laporan Wilayah
-        </h1>
-
-        <p class="mt-1 text-sm font-medium text-slate-500">
-            {{ $namaPosyandu }}
-        </p>
+    <div class="flex items-start gap-3">
+        <span class="mt-1 hidden h-10 w-1.5 shrink-0 rounded-full bg-[#C9517E] sm:block" aria-hidden="true"></span>
+        <div class="min-w-0">
+            <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">{{ 'Laporan Wilayah' }}</h1>
+            <p class="mt-1 text-sm font-medium text-slate-600">{{ $namaPosyandu }}</p>
+        </div>
     </div>
 
-    {{-- Tab laporan --}}
+    @php
+        $kosongkan = collect(['page'])->mapWithKeys(fn ($k) => [$k => null])->all();
+    @endphp
+
     <div class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <nav class="flex w-max gap-1 sm:w-auto sm:flex-wrap" aria-label="Jenis laporan">
+        <nav class="flex w-max gap-1.5 rounded-2xl border border-[#F1D5E0] bg-white p-1.5 shadow-sm sm:w-auto sm:flex-wrap" aria-label="Jenis laporan">
             @foreach ($tabs as $key => $label)
                 <a
-                    href="{{ route('bidan.laporan.index', array_merge(request()->query(), ['tab' => $key, 'page' => null])) }}"
+                    href="{{ route('bidan.laporan.index', array_merge(request()->query(), $kosongkan, ['tab' => $key])) }}"
                     @if ($tabAktif === $key) aria-current="page" @endif
-                    class="whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-semibold transition
-                        {{ $tabAktif === $key
-                            ? 'bg-[#C9517E] text-white shadow-sm'
-                            : 'text-[#542D3D] hover:bg-[#FCE7F0]' }}"
+                    class="whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40
+                        {{ $tabAktif === $key ? 'bg-[#C9517E] text-white shadow-sm' : 'text-[#542D3D] hover:bg-[#FCE7F0]' }}"
                 >
                     {{ $label }}
                 </a>
@@ -186,73 +276,63 @@
         </nav>
     </div>
 
-    {{-- Filter: periode dan Posyandu --}}
-    <form method="GET" action="{{ route('bidan.laporan.index') }}">
+    @php
+        $pdfUrlToolbar = $adaRutePdf ? route('bidan.laporan.pdf', $paramPdf) : null;
+    @endphp
+
+    <form method="GET" action="{{ route('bidan.laporan.index') }}" class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm">
         <input type="hidden" name="tab" value="{{ $tabAktif }}">
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:flex lg:items-center">
-
-            <div class="w-full lg:w-56">
-                <label for="periode" class="sr-only">Periode</label>
-                <input
-                    id="periode"
-                    type="month"
-                    name="periode"
-                    value="{{ $periode }}"
-                    class="{{ $fieldClass }}"
-                >
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[14rem_minmax(0,1fr)_auto_auto] lg:items-end">
+            <div>
+                <label for="periode" class="mb-1 block text-xs font-bold text-[#542D3D]">Periode</label>
+                <input id="periode" type="month" name="periode" value="{{ $periode }}" class="w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
             </div>
 
-            <div class="w-full lg:w-64">
-                <label for="rw_id" class="sr-only">Posyandu</label>
-                <select id="rw_id" name="rw_id" class="{{ $fieldClass }}">
+            <div>
+                <label for="rw_id" class="mb-1 block text-xs font-bold text-[#542D3D]">Posyandu</label>
+                <select id="rw_id" name="rw_id" class="w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
                     <option value="">Semua Posyandu</option>
-                    @foreach ($daftarRw as $rw)
-                        <option
-                            value="{{ $rw->id }}"
-                            @selected((string) $rwTerpilih === (string) $rw->id)
-                        >
-                            Posyandu RW {{ $rw->nomor_rw }}
-                        </option>
-                    @endforeach
+        @foreach ($daftarRw as $rw)
+            <option value="{{ $rw->id }}" @selected((string) $rwTerpilih === (string) $rw->id)>
+                Posyandu RW {{ $rw->nomor_rw }}
+            </option>
+        @endforeach
+    
                 </select>
             </div>
 
-            <button type="submit" class="{{ $btnTampilkan }} lg:w-auto">
+            <button type="submit" class="w-full rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 lg:w-auto">
                 Tampilkan
             </button>
 
-            @if ($adaRutePdf)
+            @if ($pdfUrlToolbar)
                 <button
                     type="button"
                     id="btnUnduhPdf"
-                    data-url="{{ route('bidan.laporan.pdf', $paramPdf) }}"
+                    data-url="{{ $pdfUrlToolbar }}"
                     data-jenis="{{ $tabs[$tabAktif] }}"
                     data-periode="{{ $labelPeriodePdf }}"
-                    data-wilayah="{{ $namaPosyandu }}"
-                    data-file="laporan-{{ $tabAktif }}-{{ $periode }}.pdf"
-                    data-kosong="{{ $kosong ? '1' : '0' }}"
-                    class="{{ $btnPdf }} sm:col-span-2 lg:w-auto"
+                    data-pilihan-label="Posyandu"
+                    data-pilihan="{{ $namaPosyandu }}"
+                    data-file="{{ 'laporan-' . $tabAktif . '-' . $periode . '.pdf' }}"
+                    data-kosong="{{ ($kosong) ? '1' : '0' }}"
+                    class="w-full rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-2.5 text-center text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 sm:col-span-2 lg:col-span-1 lg:w-auto"
                 >
                     Unduh PDF
                 </button>
             @endif
-
         </div>
     </form>
 
     @if ($kosong)
 
-        <div
-            class="flex items-start gap-2.5 rounded-xl border-2 border-red-500 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
-            role="alert"
-        >
+        <div class="flex items-start gap-2.5 rounded-xl border-2 border-red-500 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700" role="alert">
             <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <circle cx="12" cy="12" r="9"/>
                 <path stroke-linecap="round" d="M12 8v5m0 3h.01"/>
             </svg>
-
-            <p>{{ $pesanKosong }} Silakan pilih periode atau Posyandu lain.</p>
+            <p>{{ $pesanKosong }} {{ 'Silakan pilih periode atau Posyandu lain.' }}</p>
         </div>
 
         <div class="flex min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-[#F1D5E0] bg-white p-10 text-center shadow-sm">
@@ -261,93 +341,50 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 3h8l4 4v14H4V3h4Zm0 9h8m-8 4h8"/>
                 </svg>
             </span>
-
-            <p class="text-sm font-semibold text-slate-600">
-                Tidak ada data untuk ditampilkan
-            </p>
+            <p class="text-sm font-semibold text-slate-600">Tidak ada data untuk ditampilkan</p>
         </div>
 
     @else
 
         {{-- Kartu ringkasan: hanya tab Rekap Kesehatan --}}
         @if ($tabAktif === 'rekap-kesehatan')
-            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                @foreach ($kartu as [$labelKartu, $nilai])
-                    <div class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm">
-                        <p class="text-sm font-semibold text-[#542D3D]">{{ $labelKartu }}</p>
-                        <p class="mt-2 text-2xl font-bold leading-none text-[#C9517E]">{{ $nilai }}</p>
+            <div>
+            <div class="grid grid-cols-2 gap-3 {{ count($kartu) >= 5 ? 'lg:grid-cols-5' : (count($kartu) === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4') }}">
+                @foreach ($kartu as [$labelKartu, $nilaiKartu, $warnaKartu])
+                    <div
+                        class="rounded-2xl border border-[#F1D5E0] border-l-4 bg-white p-4 shadow-sm {{ ($loop->last && count($kartu) % 2 === 1) ? 'col-span-2 lg:col-span-1' : '' }}"
+                        style="border-left-color: {{ $warnaKartu }}"
+                    >
+                        <p class="text-xs font-semibold text-slate-600 sm:text-sm">{{ $labelKartu }}</p>
+                        <p class="mt-2 text-2xl font-bold leading-none sm:text-3xl" style="color: {{ $warnaKartu }}">
+                            {{ is_numeric($nilaiKartu) ? number_format($nilaiKartu) : $nilaiKartu }}
+                        </p>
                     </div>
+                @endforeach
+            </div>
+        </div>
+        @endif
+
+        {{-- GRAFIK: selalu di atas tabel --}}
+        @if (count($grupGrafik))
+            <div class="grid gap-5 xl:grid-cols-2">
+                @foreach ($grupGrafik as $grup)
+                    {!! $gambarGrafik($grup['judul'], null, $grup['labels'], $grup['seri'], ($loop->last && $loop->count % 2 === 1) ? 'xl:col-span-2' : '') !!}
                 @endforeach
             </div>
         @endif
 
-        <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+        {{-- ====== 1. REKAP KESEHATAN ====== --}}
+        @if ($tabAktif === 'rekap-kesehatan')
 
-            <h2 class="px-4 pb-1 pt-4 text-sm font-bold text-[#542D3D]">
-                {{ $judulCard }}
-            </h2>
-
-            {{-- Grafik batang --}}
-            @foreach ($grupGrafik as $grup)
-                @php
-                    $maksGrafik = max(
-                        1,
-                        collect($grup['seri'])->map(fn ($s) => collect($s['values'])->max() ?? 0)->max() ?? 1
-                    );
-                    $tunggal = count($grup['seri']) === 1;
-                @endphp
-
-                <div class="mx-4 mb-4 mt-3 rounded-xl border border-[#F1D5E0] bg-white p-4">
-                    <h3 class="mb-4 text-sm font-bold text-[#542D3D]">{{ $grup['judul'] }}</h3>
-
-                    @if (! $tunggal)
-                        <div class="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-                            @foreach ($grup['seri'] as $s => $seri)
-                                <span class="inline-flex items-center gap-1.5">
-                                    <span class="h-2.5 w-2.5 rounded-full" style="background: {{ $warnaSeri[$s % 3] }}"></span>
-                                    {{ $seri['nama'] }}
-                                </span>
-                            @endforeach
-                        </div>
-                    @endif
-
-                    @forelse ($grup['labels'] as $i => $labelGrafik)
-                        <div class="mb-4">
-                            @unless ($tunggal)
-                                <p class="mb-2 text-sm font-bold text-[#542D3D]">{{ $labelGrafik }}</p>
-                            @endunless
-
-                            @foreach ($grup['seri'] as $s => $seri)
-                                @php $nilai = $seri['values'][$i] ?? 0; @endphp
-
-                                <div class="mb-2">
-                                    <div class="mb-1 flex justify-between text-xs text-slate-600">
-                                        <span>{{ $tunggal ? $labelGrafik : $seri['nama'] }}</span>
-                                        <span class="font-semibold">{{ $nilai }}</span>
-                                    </div>
-                                    <div class="h-2.5 overflow-hidden rounded-full bg-[#FCE7F0]">
-                                        <div
-                                            class="h-full rounded-full"
-                                            style="width: {{ $lebarGrafik($nilai, $maksGrafik) }}%; background: {{ $warnaSeri[$s % 3] }}"
-                                        ></div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @empty
-                        <p class="text-sm text-slate-500">Data grafik belum tersedia.</p>
-                    @endforelse
-                </div>
-            @endforeach
-
-            <div class="overflow-x-auto">
-
-                {{-- 1. REKAP KESEHATAN --}}
-                @if ($tabAktif === 'rekap-kesehatan')
-
-                    <h3 class="px-4 pb-2 pt-2 text-sm font-bold text-[#542D3D]">Rekap Ibu Hamil</h3>
+            <section class="min-w-0 overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+                <header class="bg-[#7A1038] px-4 py-3 sm:px-5">
+                    <h2 class="text-sm font-bold text-white sm:text-base">{{ 'Rekap Ibu Hamil' }}</h2>
+                </header>
+                <div>
+                <div class="overflow-x-auto">
                     <table class="w-full min-w-[32rem] text-left">
-                        <thead class="border-b border-[#F1D5E0]">
+                        <thead class="bg-[#FCE7F0]">
                             <tr>
                                 <th class="{{ $thClass }}">Puskesmas</th>
                                 <th class="{{ $thClass }}">Ibu Hamil</th>
@@ -357,7 +394,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#F7E6ED]">
-                            <tr class="transition hover:bg-[#FCE7F0]/50">
+                            <tr class="{{ $trClass }}">
                                 <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $namaPuskesmas ?? ($namaDesa ?? '-') }}</td>
                                 <td class="{{ $tdClass }}">{{ $ringkasan['ibu_hamil'] ?? 0 }}</td>
                                 <td class="{{ $tdClass }}">{{ $rekapWilayah->sum('ibu_rendah') }}</td>
@@ -366,10 +403,18 @@
                             </tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+            </section>
 
-                    <h3 class="px-4 pb-2 pt-6 text-sm font-bold text-[#542D3D]">Rekap Anak</h3>
+            <section class="min-w-0 overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+                <header class="bg-[#7A1038] px-4 py-3 sm:px-5">
+                    <h2 class="text-sm font-bold text-white sm:text-base">{{ 'Rekap Anak' }}</h2>
+                </header>
+                <div>
+                <div class="overflow-x-auto">
                     <table class="w-full min-w-[32rem] text-left">
-                        <thead class="border-b border-[#F1D5E0]">
+                        <thead class="bg-[#FCE7F0]">
                             <tr>
                                 <th class="{{ $thClass }}">Posyandu</th>
                                 <th class="{{ $thClass }}">Anak</th>
@@ -381,7 +426,7 @@
                         </thead>
                         <tbody class="divide-y divide-[#F7E6ED]">
                             @foreach ($rekapWilayah as $item)
-                                <tr class="transition hover:bg-[#FCE7F0]/50">
+                                <tr class="{{ $trClass }}">
                                     <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama_wilayah }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->anak }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->anak_rendah }}</td>
@@ -392,13 +437,27 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
 
-                {{-- 3. DATA RISIKO --}}
-                @elseif ($tabAktif === 'data-risiko')
+                @if ($pg)
+                    <div class="border-t border-[#F1D5E0] px-4 py-3">
+                        <x-pagination :paginator="$pg" satuan="data" />
+                    </div>
+                @endif
+            </div>
+            </section>
 
-                    <h3 class="px-4 pb-2 pt-2 text-sm font-bold text-[#542D3D]">Data Risiko Ibu Hamil</h3>
+        {{-- ====== 3. DATA RISIKO ====== --}}
+        @elseif ($tabAktif === 'data-risiko')
+
+            <section class="min-w-0 overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+                <header class="bg-[#7A1038] px-4 py-3 sm:px-5">
+                    <h2 class="text-sm font-bold text-white sm:text-base">{{ 'Data Risiko Ibu Hamil' }}</h2>
+                </header>
+                <div>
+                <div class="overflow-x-auto">
                     <table class="w-full min-w-[32rem] text-left">
-                        <thead class="border-b border-[#F1D5E0]">
+                        <thead class="bg-[#FCE7F0]">
                             <tr>
                                 <th class="{{ $thClass }}">Nama</th>
                                 <th class="{{ $thClass }}">Kelurahan/Desa</th>
@@ -408,12 +467,12 @@
                         </thead>
                         <tbody class="divide-y divide-[#F7E6ED]">
                             @forelse (($dataRisikoIbu ?? collect()) as $item)
-                                <tr class="transition hover:bg-[#FCE7F0]/50">
+                                <tr class="{{ $trClass }}">
                                     <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->wilayah }}</td>
                                     <td class="{{ $tdClass }}">
                                         @if (! empty($item->risiko))
-                                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeRisiko[$item->risiko] ?? 'bg-red-100 text-red-600' }}">{{ $item->risiko }}</span>
+                                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeRisiko[$item->risiko] ?? 'bg-red-100 text-red-700' }}">{{ $item->risiko }}</span>
                                         @else
                                             -
                                         @endif
@@ -422,15 +481,23 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="{{ $tdClass }} text-center text-slate-500">Tidak ada ibu hamil berisiko.</td>
+                                    <td colspan="4" class="{{ $tdClass }} py-8 text-center text-slate-500">Tidak ada ibu hamil berisiko.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
+                </div>
+            </div>
+            </section>
 
-                    <h3 class="px-4 pb-2 pt-6 text-sm font-bold text-[#542D3D]">Data Risiko Anak</h3>
+            <section class="min-w-0 overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+                <header class="bg-[#7A1038] px-4 py-3 sm:px-5">
+                    <h2 class="text-sm font-bold text-white sm:text-base">{{ 'Data Risiko Anak' }}</h2>
+                </header>
+                <div>
+                <div class="overflow-x-auto">
                     <table class="w-full min-w-[44rem] text-left">
-                        <thead class="border-b border-[#F1D5E0]">
+                        <thead class="bg-[#FCE7F0]">
                             <tr>
                                 <th class="{{ $thClass }}">Nama</th>
                                 <th class="{{ $thClass }}">Kelurahan/Desa</th>
@@ -442,20 +509,20 @@
                         </thead>
                         <tbody class="divide-y divide-[#F7E6ED]">
                             @forelse (($dataRisikoAnak ?? collect()) as $item)
-                                <tr class="transition hover:bg-[#FCE7F0]/50">
+                                <tr class="{{ $trClass }}">
                                     <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->nama }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->wilayah }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->posyandu ?? '-' }}</td>
                                     <td class="{{ $tdClass }}">
                                         @if (! empty($item->risiko))
-                                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeRisiko[$item->risiko] ?? 'bg-red-100 text-red-600' }}">{{ $item->risiko }}</span>
+                                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeRisiko[$item->risiko] ?? 'bg-red-100 text-red-700' }}">{{ $item->risiko }}</span>
                                         @else
                                             -
                                         @endif
                                     </td>
                                     <td class="{{ $tdClass }}">
                                         @if (! empty($item->stunting))
-                                            <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeStunting[$item->stunting] ?? 'bg-red-100 text-red-600' }}">{{ $item->stunting }}</span>
+                                            <span class="inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold {{ $badgeStunting[$item->stunting] ?? 'bg-red-100 text-red-700' }}">{{ $item->stunting }}</span>
                                         @else
                                             -
                                         @endif
@@ -464,17 +531,32 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="{{ $tdClass }} text-center text-slate-500">Tidak ada anak berisiko.</td>
+                                    <td colspan="6" class="{{ $tdClass }} py-8 text-center text-slate-500">Tidak ada anak berisiko.</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
+                </div>
 
-                {{-- 4. REKAP KEGIATAN (12 bulan) --}}
-                @else
+                @if ($pg)
+                    <div class="border-t border-[#F1D5E0] px-4 py-3">
+                        <x-pagination :paginator="$pg" satuan="data" />
+                    </div>
+                @endif
+            </div>
+            </section>
 
+        {{-- ====== 4. REKAP KEGIATAN (12 bulan) ====== --}}
+        @else
+
+            <section class="min-w-0 overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+                <header class="bg-[#7A1038] px-4 py-3 sm:px-5">
+                    <h2 class="text-sm font-bold text-white sm:text-base">{{ $judulCard }}</h2>
+                </header>
+                <div>
+                <div class="overflow-x-auto">
                     <table class="w-full min-w-[30rem] text-left">
-                        <thead class="border-b border-[#F1D5E0]">
+                        <thead class="bg-[#FCE7F0]">
                             <tr>
                                 <th class="{{ $thClass }}">Bulan</th>
                                 <th class="{{ $thClass }}">Pemeriksaan Ibu Hamil</th>
@@ -486,7 +568,7 @@
 
                         <tbody class="divide-y divide-[#F7E6ED]">
                             @foreach ($rekapPemeriksaan as $item)
-                                <tr class="transition hover:bg-[#FCE7F0]/50">
+                                <tr class="{{ $trClass }}">
                                     <td class="{{ $tdClass }} font-semibold text-[#542D3D]">{{ $item->bulan }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->pemeriksaan_ibu }}</td>
                                     <td class="{{ $tdClass }}">{{ $item->pemeriksaan_anak }}</td>
@@ -495,7 +577,7 @@
                                 </tr>
                             @endforeach
 
-                            <tr class="bg-[#FFF8FA] font-bold text-[#542D3D]">
+                            <tr class="bg-[#FCE7F0] font-bold text-[#542D3D]">
                                 <td class="{{ $tdClass }}">Total</td>
                                 <td class="{{ $tdClass }}">{{ $rekapPemeriksaan->sum('pemeriksaan_ibu') }}</td>
                                 <td class="{{ $tdClass }}">{{ $rekapPemeriksaan->sum('pemeriksaan_anak') }}</td>
@@ -504,18 +586,11 @@
                             </tr>
                         </tbody>
                     </table>
-
-                @endif
-            </div>
-
-            {{-- Pagination --}}
-            @if ($pg)
-
-                <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
-                    <x-pagination :paginator="$pg" satuan="data" />
                 </div>
-            @endif
-        </div>
+            </div>
+            </section>
+
+        @endif
 
     @endif
 
@@ -523,7 +598,7 @@
 @endsection
 
 @push('scripts')
-<script>
+    <script>
 document.getElementById('btnUnduhPdf')?.addEventListener('click', function () {
     const btn = this;
 
@@ -531,26 +606,21 @@ document.getElementById('btnUnduhPdf')?.addEventListener('click', function () {
         SikiaSwal.fire({
             icon: 'warning',
             title: 'Belum Ada Data',
-            text: 'Belum ada data untuk laporan ini. Silakan pilih periode atau Posyandu lain.',
+            text: 'Belum ada data untuk laporan ini. Silakan pilih periode atau filter lain.',
             confirmButtonText: 'Mengerti',
             confirmButtonColor: '#C9517E',
         });
-
         return;
     }
 
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[c]));
 
     const baris = [
         ['Jenis Laporan', btn.dataset.jenis],
         ['Periode', btn.dataset.periode],
-        ['Posyandu', btn.dataset.wilayah],
+        [btn.dataset.pilihanLabel || 'Wilayah', btn.dataset.pilihan],
         ['Nama File', btn.dataset.file],
     ];
 
@@ -563,7 +633,8 @@ document.getElementById('btnUnduhPdf')?.addEventListener('click', function () {
         }).join('') + '</dl>',
         showCancelButton: true,
         confirmButtonText: 'Unduh PDF',
-        cancelButtonText: 'Batal'
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#C9517E',
     }).then(function (r) {
         if (r.isConfirmed) {
             window.open(btn.dataset.url, '_blank');
@@ -571,6 +642,7 @@ document.getElementById('btnUnduhPdf')?.addEventListener('click', function () {
     });
 });
 
+// Jika server menolak PDF karena data kosong.
 @if (session('error'))
     SikiaSwal.fire({
         icon: 'warning',

@@ -23,7 +23,7 @@
     $wilayahLabel = $wk
         ? collect([
             $wk->kelurahanDesa?->nama_kelurahan_desa,
-            $wk->masterKecamatan?->nama_kecamatan ? $wk->masterKecamatan->nama_kecamatan : null,
+            $wk->masterKecamatan?->nama_kecamatan ? 'Kec. ' . $wk->masterKecamatan->nama_kecamatan : null,
         ])->filter()->implode(', ')
         : null;
 
@@ -140,14 +140,14 @@
     </header>
 
     <div class="space-y-5 p-5">
-        {{-- Legenda: warna + arti --}}
-        <ul class="grid grid-cols-2 gap-x-4 gap-y-3 xl:grid-cols-4">
+        {{-- Legenda: tiap tanda punya ruang sendiri dan melebar rata --}}
+        <ul class="flex flex-wrap gap-3">
             @foreach ($kategori as $meta)
-                <li class="flex items-start gap-2">
-                    <span class="mt-0.5 h-3 w-3 shrink-0 rounded-sm" style="background-color: {{ $meta['warna'] }}"></span>
-                    <span class="min-w-0">
-                        <span class="block text-xs font-semibold text-[#542D3D]">{{ $meta['label'] }}</span>
-                        <span class="block text-[11px] leading-4 text-slate-500">{{ $meta['arti'] }}</span>
+                <li class="flex min-w-[12rem] flex-1 items-start gap-3 rounded-xl border border-[#F7E6ED] bg-slate-50/70 px-4 py-3">
+                    <span class="mt-0.5 h-3.5 w-3.5 shrink-0 rounded-md" style="background-color: {{ $meta['warna'] }}"></span>
+                    <span class="min-w-0 text-xs leading-5">
+                        <span class="block font-semibold text-[#542D3D]">{{ $meta['label'] }}</span>
+                        <span class="block text-slate-500">{{ $meta['arti'] }}</span>
                     </span>
                 </li>
             @endforeach
@@ -161,7 +161,7 @@
             @endif
 
             <div class="overflow-x-auto pb-2" tabindex="0" role="region" aria-label="Grafik {{ $judul }}">
-                <div class="flex min-w-max gap-4">
+                <div class="flex w-full min-w-max gap-4">
 
                     {{-- Sumbu Y (menempel saat digeser) --}}
                     <div class="sticky left-0 z-20 w-9 shrink-0 bg-white">
@@ -180,7 +180,7 @@
                             $terakhir = $g['terakhir'] ?? null;
                         @endphp
 
-                        <div class="w-44 shrink-0">
+                        <div class="min-w-[10.5rem] flex-1">
                             {{-- Ruang kosong di atas supaya angka persen pada batang 100% tidak keluar area --}}
                             <div class="relative mt-7 h-40 border-b border-l border-t border-slate-300 border-t-[#F1D5E0]"
                                  style="background-image: linear-gradient(to top, #F1D5E0 1px, transparent 1px); background-size: 100% 25%;">

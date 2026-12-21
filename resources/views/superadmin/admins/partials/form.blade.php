@@ -1,86 +1,44 @@
-
 @php
+
+    $admin  = $admin ?? null;
+    $isEdit = $isEdit ?? ($admin !== null);
+
     $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+    $pwdClass   = $fieldClass;
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
+    $hintClass  = 'mt-1 text-xs text-slate-500';
 
-    $akun = $user?->bidan ?? $user?->kader;
-    $wilayahTerpilih = old('wilayah_kerja_id', $akun?->wilayah_kerja_id ?? '');
+    // PENTING: nama variabel di bawah ini harus sama dengan yang dikirim AdminController@create/edit.
+    // Sesuaikan jika controller Anda memakai nama lain.
+    $daftarKecamatan  = collect($kecamatans ?? $kecamatan ?? []);
+    $daftarPuskesmas  = collect($puskesmasList ?? $puskesmases ?? $puskesmas ?? []);
+    $puskesmasTerpakai = collect($puskesmasTerpakai ?? $terpakai ?? [])->map(fn ($id) => (string) $id);
 
-    $listWilayah = collect($wilayahs ?? []);
+    $puskesmasAdminIni = (string) ($admin?->puskesmas_id ?? '');
 
-    // Membuat nama Desa/Kelurahan.
-    $labelKelurahan = function ($kd) {
-        $nama = trim((string) $kd->nama_kelurahan_desa);
-        $jenis = ucfirst(trim((string) $kd->jenis));
-
-        if (
-            $jenis === '' ||
-            \Illuminate\Support\Str::startsWith(
-                \Illuminate\Support\Str::lower($nama),
-                \Illuminate\Support\Str::lower($jenis)
-            )
-        ) {
-            return $nama;
-        }
-
-        return $jenis . ' ' . $nama;
-    };
-
-    // Daftar Desa/Kelurahan tanpa nama yang berulang.
-    $itemsDesa = $listWilayah
-        ->filter(fn ($w) => $w->kelurahanDesa)
-        ->unique('kelurahan_desa_id')
-        ->map(function ($w) use ($labelKelurahan) {
-            return [
-                'value' => (string) $w->kelurahan_desa_id,
-                'label' => $labelKelurahan($w->kelurahanDesa),
-            ];
-        })
-        ->sortBy('label')
+    // Puskesmas yang sudah punya Admin disembunyikan (kecuali milik Admin yang sedang diedit).
+    $itemsKecamatan = $daftarKecamatan
+        ->map(fn ($k) => ['value' => (string) $k->id, 'label' => $k->nama_kecamatan])
         ->values()
         ->all();
 
-    // Daftar RW dan RT yang dinaungi Puskesmas Admin.
-    $itemsRw = $listWilayah
-        ->filter(fn ($w) => $w->rw)
-        ->map(function ($w) {
-            $nomorRw = str_pad(
-                (string) $w->rw->nomor_rw,
-                3,
-                '0',
-                STR_PAD_LEFT
-            );
-
-            $daftarRt = $w->rw->rt
-                ->sortBy('nomor_rt')
-                ->map(function ($rt) {
-                    return 'RT ' . str_pad(
-                        (string) $rt->nomor_rt,
-                        3,
-                        '0',
-                        STR_PAD_LEFT
-                    );
-                })
-                ->implode(', ');
-
-            return [
-                // Nilai yang disimpan tetap ID WilayahKerja.
-                'value' => (string) $w->id,
-                'label' => 'RW ' . $nomorRw . ' — ' . ($daftarRt ?: 'Belum ada RT'),
-                'parent' => (string) $w->kelurahan_desa_id,
-            ];
-        })
-        ->sortBy('label')
+    $itemsPuskesmas = $daftarPuskesmas
+        ->filter(fn ($p) => ! $puskesmasTerpakai->contains((string) $p->id) || (string) $p->id === $puskesmasAdminIni)
+        ->map(fn ($p) => [
+            'value'  => (string) $p->id,
+            'label'  => $p->nama_puskesmas,
+            'parent' => (string) $p->kecamatan_id,
+        ])
         ->values()
         ->all();
 
-    // Mengambil Desa/Kelurahan dari RW yang sudah dipilih.
-    $wilayahSaatIni = $listWilayah->firstWhere('id', $wilayahTerpilih);
-
-    $desaTerpilih = old(
-        'kelurahan_desa_id',
-        $wilayahSaatIni?->kelurahan_desa_id ?? ''
+    $selectedPuskesmas = (string) old('puskesmas_id', $admin?->puskesmas_id ?? '');
+    $selectedKecamatan = (string) old(
+        'kecamatan_id',
+        $admin?->puskesmas?->kecamatan_id
+            ?? $daftarPuskesmas->firstWhere('id', $selectedPuskesmas)?->kecamatan_id
+            ?? ''
     );
 @endphp
 

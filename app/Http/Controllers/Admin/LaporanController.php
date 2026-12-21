@@ -286,12 +286,11 @@ class LaporanController extends Controller
             $tanggalAwalString,
             $tanggalAkhirString
         ) {
-            $query = PemeriksaanIbu::query()
-                ->terakhirPerIbu()
-                ->whereBetween('tgl_pemeriksaan', [
-                    $tanggalAwalString,
-                    $tanggalAkhirString,
-                ]);
+           $query = PemeriksaanIbu::query()
+    ->terakhirPerIbuDalamPeriode(
+        $tanggalAwalString,
+        $tanggalAkhirString
+    );
 
             $query->whereHas('ibu', function ($ibu) use (
                 $wilayahIds,
@@ -311,6 +310,7 @@ class LaporanController extends Controller
         };
 
        
+        
         /*
         |--------------------------------------------------------------------------
         | 7. REKAP KESEHATAN

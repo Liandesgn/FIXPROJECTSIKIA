@@ -192,74 +192,87 @@ class LaporanPdfController extends Controller
             }
 
             $query->whereBetween('tanggal', [$awal, $akhirStr]);
-        };
+                    };
 
-        /*
-        |--------------------------------------------------------------------------
-        | JUDUL DAN DATA AWAL
-        |--------------------------------------------------------------------------
-        */
+                    /*
+                    |--------------------------------------------------------------------------
+                    | JUDUL DAN DATA AWAL
+                    |--------------------------------------------------------------------------
+                    */
 
-        $judul = match ($tab) {
-            'rekap-kesehatan' => 'Rekap Kesehatan',
-            'kegiatan-posyandu' => 'Laporan Kegiatan Posyandu',
-            'data-risiko' => 'Data Risiko',
-            'rekap-pemeriksaan' => 'Rekap Kegiatan',
-        };
+                    $judul = match ($tab) {
+                        'rekap-kesehatan' => 'Rekap Kesehatan',
+                        'kegiatan-posyandu' => 'Laporan Kegiatan Posyandu',
+                        'data-risiko' => 'Data Risiko',
+                        'rekap-pemeriksaan' => 'Rekap Kegiatan',
+                    };
 
-        $data = collect();
-        $jadwalPemeriksaan = collect();
-        $grafikStatus = null;
+                    $data = collect();
+                    $jadwalPemeriksaan = collect();
+                    $grafikStatus = null;
 
-        /*
-        |--------------------------------------------------------------------------
-        | TAB 1: REKAP KESEHATAN
-        |--------------------------------------------------------------------------
-        */
+                    /*
+                    |--------------------------------------------------------------------------
+                    | TAB 1: REKAP KESEHATAN
+                    |--------------------------------------------------------------------------
+                    */
 
-        if ($tab === 'rekap-kesehatan') {
-            $data = WilayahKerja::query()
-                ->whereIn('id', $wilayahIds)
-                ->orderBy('nama_wilayah')
-                ->get()
-                ->map(function ($wilayah) use (
-                    $awal,
-                    $akhirStr,
-                    $isBidan,
-                    $rwIds
-                ) {
-                    // Filter Ibu khusus wilayah ini.
-                    $filterIbuWilayah = function ($query) use (
-                        $wilayah,
-                        $isBidan,
-                        $rwIds
-                    ) {
-                        $query->where('wilayah_kerja_id', $wilayah->id);
+                    if ($tab === 'rekap-kesehatan') {
+                        $data = WilayahKerja::query()
+                            ->whereIn('id', $wilayahIds)
+                            ->orderBy('nama_wilayah')
+                            ->get()
+                            ->map(function ($wilayah) use (
+                                $awal,
+                                $akhirStr,
+                                $isBidan,
+                                $rwIds,
+                                $puskesmasId
+                            ) {
+                                // Filter Ibu khusus wilayah ini.
+                                $filterIbuWilayah = function ($query) use (
+                                    $wilayah,
+                                    $isBidan,
+                                    $rwIds
+                                ) {
+                                    $query->where('wilayah_kerja_id', $wilayah->id);
 
-                        if ($isBidan) {
-                            $query->whereHas(
-                                'rt',
-                                fn ($rt) => $rt->whereIn('rw_id', $rwIds)
+                                    if ($isBidan) {
+                                        $query->whereHas(
+                                            'rt',
+                                            fn ($rt) => $rt->whereIn('rw_id', $rwIds)
+                                        );
+                                    }
+                                };
+
+                            // Filter kegiatan khusus wilayah ini (sama dengan index).
+            $filterKegiatanWilayah = function ($query) use (
+                $wilayah,
+                $isBidan,
+                $rwIds,
+                $awal,
+                $akhirStr,
+                $puskesmasId
+            ) {
+                if ($isBidan) {
+                    $query->whereIn('rw_id', $rwIds);
+                } else {
+                    $query->where(function ($scope) use ($wilayah, $puskesmasId) {
+                        $scope->where('id_wilayah', $wilayah->id);
+
+                        if ($wilayah->kelurahan_desa_id) {
+                            $scope->orWhereHas(
+                                'rw.kelurahanDesa',
+                                fn ($kelurahan) => $kelurahan
+                                    ->where('id', $wilayah->kelurahan_desa_id)
+                                    ->where('puskesmas_id', $puskesmasId)
                             );
                         }
-                    };
+                    });
+                }
 
-                    // Filter kegiatan khusus wilayah ini.
-                    $filterKegiatanWilayah = function ($query) use (
-                        $wilayah,
-                        $isBidan,
-                        $rwIds,
-                        $awal,
-                        $akhirStr
-                    ) {
-                        if ($isBidan) {
-                            $query->whereIn('rw_id', $rwIds);
-                        } else {
-                            $query->where('id_wilayah', $wilayah->id);
-                        }
-
-                        $query->whereBetween('tanggal', [$awal, $akhirStr]);
-                    };
+                $query->whereBetween('tanggal', [$awal, $akhirStr]);
+            };
 
                     // Jumlah Ibu yang masih berstatus hamil.
                     $ibuHamil = Ibu::query()
@@ -406,6 +419,8 @@ class LaporanPdfController extends Controller
                             : 0,
                     ];
                 });
+
+                
 
             $grafikStatus = [
                 'ibu_rendah' => $data->sum('ibu_rendah'),

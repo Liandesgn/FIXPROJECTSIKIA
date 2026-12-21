@@ -85,4 +85,30 @@ class PemeriksaanIbu extends Model
             )'
         );
     }
+
+    /**
+ * Mengambil pemeriksaan terakhir setiap ibu
+ * berdasarkan periode laporan.
+ */
+public function scopeTerakhirPerIbuDalamPeriode(
+    Builder $query,
+    string $tanggalAwal,
+    string $tanggalAkhir
+): Builder {
+    return $query
+        ->whereBetween('pemeriksaan_ibu.tgl_pemeriksaan', [
+            $tanggalAwal,
+            $tanggalAkhir,
+        ])
+        ->whereRaw(
+            'pemeriksaan_ibu.tgl_pemeriksaan = (
+                select max(p2.tgl_pemeriksaan)
+                from pemeriksaan_ibu as p2
+                where p2.ibu_id = pemeriksaan_ibu.ibu_id
+                and p2.tgl_pemeriksaan between ? and ?
+            )',
+            [$tanggalAwal, $tanggalAkhir]
+        );
+}
+
 }

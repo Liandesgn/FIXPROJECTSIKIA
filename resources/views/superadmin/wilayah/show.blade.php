@@ -25,7 +25,7 @@
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
             <h1 class="break-words text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">{{ $namaPuskesmas }}</h1>
-            <p class="mt-1 text-sm font-medium text-slate-700">Data Master / Kelola Wilayah / Detail Wilayah</p>
+            <p class="mt-1 text-sm font-medium text-slate-700">Kelola Wilayah / Detail Wilayah</p>
         </div>
 
         <a href="{{ route('superadmin.wilayah-kerja.index') }}"

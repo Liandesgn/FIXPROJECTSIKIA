@@ -226,16 +226,14 @@ class KelurahanDesaSeeder extends Seeder
                 }
 
                 foreach ($data['wilayah'] as $wilayah) {
-                    KelurahanDesa::updateOrCreate(
-                        [
-                            'kecamatan_id' => $kecamatan->id,
-                            'puskesmas_id' => $puskesmas->id,
-                            'nama_kelurahan_desa' => $wilayah['nama'],
-                        ],
-                        [
-                            'jenis' => $wilayah['jenis'],
-                        ]
-                    );
+                  $kelurahanDesa = KelurahanDesa::firstOrNew([
+                    'kecamatan_id' => $kecamatan->id,
+                    'nama_kelurahan_desa' => $wilayah['nama'],
+                ]);
+
+                $kelurahanDesa->puskesmas_id = $puskesmas->id;
+                $kelurahanDesa->jenis = $wilayah['jenis'];
+                $kelurahanDesa->save();
                 }
             }
         });
