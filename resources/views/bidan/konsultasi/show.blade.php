@@ -138,9 +138,45 @@
                             {{ $konsultasi->ibu->user->name ?? 'Ibu' }}
                         </h2>
 
+<<<<<<< Updated upstream
                         <p class="truncate text-[9px] text-gray-500">
                             {{ $konsultasi->ibu->wilayahKerja?->nama_wilayah ?? 'Wilayah Ibu' }}
                         </p>
+=======
+                        <p class="truncate text-xs text-gray-500">
+                {{ $konsultasi->ibu->wilayahKerja?->nama_wilayah ?? 'Wilayah Ibu' }}
+            </p>
+
+            <!-- Status online Ibu -->
+                @php
+                    $terakhirAktif = $konsultasi->ibu->user?->last_activity_at;
+
+                    $terakhirAktif = $terakhirAktif
+                        ? \Carbon\Carbon::parse($terakhirAktif)
+                        : null;
+
+                    $ibuOnline = $terakhirAktif &&
+                        $terakhirAktif->greaterThan(now()->subMinute());
+                @endphp
+
+                    <div id="status-ibu" class="mt-1 flex items-center gap-1.5">
+                        <span
+                            id="status-ibu-dot"
+                            class="h-2 w-2 rounded-full {{ $ibuOnline ? 'bg-green-500' : 'bg-gray-400' }}">
+                        </span>
+
+                        <span id="status-ibu-text" class="text-xs {{ $ibuOnline ? 'font-medium text-green-600' : 'text-gray-500' }}">
+                            @if ($ibuOnline)
+                                Online
+                            @elseif ($terakhirAktif)
+                                Terakhir dilihat {{ $terakhirAktif->format('d/m/Y H:i') }}
+                            @else
+                                Belum Online
+                            @endif
+                        </span>
+                    </div>
+
+>>>>>>> Stashed changes
                     </div>
                 </div>
 

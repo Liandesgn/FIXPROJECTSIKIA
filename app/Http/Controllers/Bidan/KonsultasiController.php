@@ -214,7 +214,57 @@ public function pesanTerbaru(Request $request, Konsultasi $konsultasi)
         'after_id' => ['nullable', 'integer', 'min:0'],
     ]);
 
+<<<<<<< Updated upstream
     $pesan = $konsultasi->pesan()
+=======
+    // Arsipkan sesi dari hari sebelumnya.
+    $this->arsipkanSesiLewatTengahMalam($konsultasi->id);
+
+    // Saat chat dibuka, pesan baru dari Ibu dianggap sudah dibaca.
+    PesanKonsultasi::where('id_konsultasi', $konsultasi->id)
+        ->where('pengirim', 'ibu')
+        ->whereNull('dibaca_at')
+        ->update(['dibaca_at' => now()]);
+
+    // Ambil informasi aktivitas terakhir Ibu.
+    $konsultasi->loadMissing('ibu.user');
+
+   $userIbu = $konsultasi->ibu?->user;
+
+$terakhirAktif = $userIbu?->last_activity_at;
+
+$terakhirAktif = $terakhirAktif
+    ? \Carbon\Carbon::parse($terakhirAktif)
+    : null;
+
+$ibuOnline = $terakhirAktif
+    && $terakhirAktif->greaterThan(now()->subMinute());
+
+    // Data status Ibu dikirim bersama data pesan.
+    $statusIbu = [
+        'ibu_online' => (bool) $ibuOnline,
+        'ibu_terakhir_dilihat' => $terakhirAktif
+            ? $terakhirAktif->format('d/m/Y H:i')
+            : null,
+    ];
+
+    // Ambil sesi aktif saja.
+    $sesiAktif = $konsultasi->sesi()
+        ->where('status', 'aktif')
+        ->latest('id')
+        ->first();
+
+    // Jika tidak ada sesi aktif, tetap kirim status Ibu.
+    if (! $sesiAktif) {
+        return response()->json(array_merge($statusIbu, [
+            'pesan' => [],
+            'dibaca_ids' => [],
+        ]));
+    }
+
+    // Ambil pesan terbaru hanya dari sesi aktif.
+    $pesan = $sesiAktif->pesan()
+>>>>>>> Stashed changes
         ->where('id', '>', $validated['after_id'] ?? 0)
         ->orderBy('id')
         ->get()

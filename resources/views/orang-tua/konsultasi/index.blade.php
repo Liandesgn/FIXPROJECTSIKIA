@@ -26,6 +26,7 @@
                     {{ strtoupper(substr($bidan->user->name ?? 'B', 0, 1)) }}
                 </div>
 
+<<<<<<< Updated upstream
                 <div class="min-w-0">
                     <h2 class="truncate text-[15px] font-semibold leading-tight text-gray-800">
                         {{ $bidan->user->name ?? 'Bidan' }}
@@ -34,6 +35,47 @@
                         Bidan wilayah tempat tinggal Ibu
                     </p>
                 </div>
+=======
+               <div class="min-w-0">
+    <h2 class="truncate text-[15px] font-semibold leading-tight text-gray-800">
+        {{ $bidan->user->name ?? 'Bidan' }}
+    </h2>
+
+    <p class="mt-0.5 text-xs text-gray-500">
+        Bidan wilayah tempat tinggal Ibu
+    </p>
+
+  @php
+    $terakhirAktifBidan = $bidan->user?->last_activity_at;
+
+    $terakhirAktifBidan = $terakhirAktifBidan
+        ? \Carbon\Carbon::parse($terakhirAktifBidan)
+        : null;
+
+    $bidanOnline = $terakhirAktifBidan &&
+        $terakhirAktifBidan->greaterThan(now()->subMinute());
+@endphp
+
+    <div id="status-bidan" class="mt-1 flex items-center gap-1.5">
+        <span
+            id="status-bidan-dot"
+            class="h-2 w-2 rounded-full {{ $bidanOnline ? 'bg-green-500' : 'bg-gray-400' }}">
+        </span>
+
+        <span
+            id="status-bidan-text"
+            class="text-xs {{ $bidanOnline ? 'font-medium text-green-600' : 'text-gray-500' }}">
+            @if ($bidanOnline)
+                Online
+            @elseif ($terakhirAktifBidan)
+                Terakhir dilihat {{ $terakhirAktifBidan->format('d/m/Y H:i') }}
+            @else
+                Belum Online
+            @endif
+        </span>
+    </div>
+</div>
+>>>>>>> Stashed changes
             </div>
 
             <a href="{{ route('ibu.konsultasi.riwayat') }}"
@@ -344,7 +386,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             );
 
-            if (!response.ok) return;
+        if (!response.ok) {
+    const errorText = await response.text();
+    console.error('Gagal mengambil pesan:', response.status, errorText);
+    return;
+}
 
             const data = await response.json();
 

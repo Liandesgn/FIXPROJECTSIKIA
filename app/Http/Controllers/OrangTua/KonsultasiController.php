@@ -208,6 +208,32 @@ public function pesanTerbaru(Request $request)
         ->where('id_ibu', $ibu->id)
         ->first();
 
+<<<<<<< Updated upstream
+=======
+    // Ambil Bidan yang ditugaskan untuk Ibu.
+    $bidan = $konsultasi
+        ? $konsultasi->bidan
+        : $this->bidanWilayahIbu($ibu);
+
+    $userBidan = $bidan?->user;
+    $terakhirAktif = $userBidan?->last_activity_at;
+
+$terakhirAktif = $terakhirAktif
+    ? \Carbon\Carbon::parse($terakhirAktif)
+    : null;
+
+$bidanOnline = $terakhirAktif
+    && $terakhirAktif->greaterThan(now()->subMinute());
+
+$statusBidan = [
+    'bidan_online' => (bool) $bidanOnline,
+    'bidan_terakhir_dilihat' => $terakhirAktif
+        ? $terakhirAktif->format('d/m/Y H:i')
+        : null,
+];
+
+    // Jika konsultasi belum dibuat, tetap kirim status Bidan.
+>>>>>>> Stashed changes
     if (! $konsultasi) {
         return response()->json([
             'pesan' => [],
@@ -218,6 +244,7 @@ public function pesanTerbaru(Request $request)
         ->where('id', '>', $validated['after_id'] ?? 0)
         ->orderBy('id')
         ->get()
+<<<<<<< Updated upstream
         ->map(function ($item) {
             return [
                 'id' => $item->id,
@@ -227,6 +254,22 @@ public function pesanTerbaru(Request $request)
                 'created_at' => $item->created_at->toISOString(),
             ];
         });
+=======
+       ->map(function ($item) {
+    return [
+        'id' => $item->id,
+        'pengirim' => $item->pengirim,
+        'isi' => $item->isi,
+        'jenis' => $item->jenis,
+        'dibaca_at' => $item->dibaca_at
+            ? \Carbon\Carbon::parse($item->dibaca_at)->toISOString()
+            : null,
+        'created_at' => $item->created_at
+            ? \Carbon\Carbon::parse($item->created_at)->toISOString()
+            : null,
+    ];
+});
+>>>>>>> Stashed changes
 
     return response()->json([
         'pesan' => $pesan,
