@@ -17,8 +17,8 @@
     }
 
     // Data dari controller
-    $periode          = $periode ?? now()->format('Y-m');
-    $tahun            = $tahun ?? \Carbon\Carbon::createFromFormat('Y-m', $periode)->year;
+    $periode          = $periode ?? null;
+    $tahun            = $tahun ?? now()->year;
     $daftarRw         = collect($daftarRw ?? []);
     $rwTerpilih       = $rwTerpilih ?? request('rw_id');
     $namaPosyandu     = $namaPosyandu ?? 'Semua Posyandu';
@@ -33,27 +33,43 @@
         'ibu_hamil' => 0, 'anak' => 0, 'ibu_risiko_tinggi' => 0, 'anak_stunting' => 0, 'total_data' => 0,
     ], $ringkasan ?? []);
 
-    $periodeLabel    = \Carbon\Carbon::createFromFormat('Y-m', $periode)->translatedFormat('F Y');
-    $labelPeriodePdf = $tabAktif === 'rekap-pemeriksaan' ? 'Tahun ' . $tahun : $periodeLabel;
+    $periodeLabel    = $periode
+        ? \Carbon\Carbon::createFromFormat('Y-m', $periode)->translatedFormat('F Y')
+        : 'Tahun ' . $tahun;
+    $labelPeriodePdf = $periodeLabel;
     $opsiRw          = $daftarRw->map(fn ($rw) => ['value' => $rw->id, 'label' => 'Posyandu RW ' . $rw->nomor_rw])->values()->all();
     $grupGrafik      = $grafikBidan[$tabAktif] ?? [];
 
-    // Rekap Kesehatan: 3 grafik (Ibu Hamil, Anak, Stunting) per Posyandu (RW)
-    if ($tabAktif === 'rekap-kesehatan') {
-        $labelRw  = $semuaRekap->pluck('nama_wilayah')->all();
-        $seriDari = fn (array $f) => collect($f)->map(fn ($nama, $k) => [
-            'nama'   => $nama,
-            'values' => $semuaRekap->map(fn ($r) => (int) ($r->{$k} ?? 0))->all(),
-        ])->values()->all();
+    // 3 Posyandu (RW) teratas. $skor = jumlah risiko yang dipakai untuk mengurutkan.
+    $buatGrafik = function ($judul, $deskripsi, $baris, array $peta, array $skor) {
+        $atas = collect($baris)->sortByDesc(fn ($r) => collect($skor)->sum(fn ($f) => (int) ($r->{$f} ?? 0)))->take(3)->values();
 
+        return ['judul' => $judul, 'deskripsi' => $deskripsi, 'labels' => $atas->pluck('nama_wilayah')->all(),
+            'seri' => collect($peta)->map(fn ($nama, $f) => ['nama' => $nama, 'values' => $atas->map(fn ($r) => (int) ($r->{$f} ?? 0))->all()])->values()->all()];
+    };
+
+    if ($tabAktif === 'rekap-kesehatan') {
+        $risiko = fn ($p) => [$p . '_rendah' => 'Risiko rendah', $p . '_sedang' => 'Risiko sedang', $p . '_tinggi' => 'Risiko tinggi'];
         $grupGrafik = [
-            ['judul' => 'Grafik Risiko Ibu Hamil', 'deskripsi' => 'Jumlah ibu hamil per Posyandu (RW).', 'labels' => $labelRw,
-             'seri' => $seriDari(['ibu_rendah' => 'Risiko rendah', 'ibu_sedang' => 'Risiko sedang', 'ibu_tinggi' => 'Risiko tinggi'])],
-            ['judul' => 'Grafik Risiko Anak', 'deskripsi' => 'Jumlah anak per Posyandu (RW).', 'labels' => $labelRw,
-             'seri' => $seriDari(['anak_rendah' => 'Risiko rendah', 'anak_sedang' => 'Risiko sedang', 'anak_tinggi' => 'Risiko tinggi'])],
-            ['judul' => 'Grafik Status Stunting Anak', 'deskripsi' => 'Status stunting anak per Posyandu (RW).', 'labels' => $labelRw,
-             'seri' => $seriDari(['stunting_normal' => 'Normal', 'stunting_waspada' => 'Normal (Waspada)', 'stunting_pendek' => 'Pendek', 'stunting_sangat_pendek' => 'Sangat pendek'])],
+            $buatGrafik('Grafik Risiko Ibu Hamil', '3 Posyandu dengan risiko terbanyak.', $semuaRekap, $risiko('ibu'), ['ibu_sedang', 'ibu_tinggi']),
+            $buatGrafik('Grafik Risiko Anak', '3 Posyandu dengan risiko terbanyak.', $semuaRekap, $risiko('anak'), ['anak_sedang', 'anak_tinggi']),
+            $buatGrafik('Grafik Status Stunting Anak', '3 Posyandu dengan stunting terbanyak.', $semuaRekap,
+                ['stunting_normal' => 'Normal', 'stunting_waspada' => 'Normal (Waspada)', 'stunting_pendek' => 'Pendek', 'stunting_sangat_pendek' => 'Sangat pendek'],
+                ['stunting_pendek', 'stunting_sangat_pendek']),
         ];
+    } elseif ($tabAktif === 'data-risiko') {
+        $grupGrafik = collect(['Ibu Hamil', 'Anak'])->map(function ($jenis) use ($dataRisiko, $buatGrafik) {
+            $baris = collect($dataRisiko)->where('jenis', $jenis)->groupBy('posyandu')->map(fn ($g, $nama) => (object) [
+                'nama_wilayah' => $nama,
+                'sedang' => $g->where('risiko', 'Sedang')->count(),
+                'tinggi' => $g->where('risiko', 'Tinggi')->count(),
+            ]);
+
+            return $buatGrafik('Grafik Data Risiko ' . $jenis, 'Risiko sedang dan tinggi, 3 Posyandu teratas.', $baris,
+                ['sedang' => 'Risiko sedang', 'tinggi' => 'Risiko tinggi'], ['sedang', 'tinggi']);
+        })->all();
+    } elseif (! $periode) {
+        $grupGrafik = [];
     }
 
     // Kelas tampilan (kalem, seragam di semua role)
@@ -167,7 +183,7 @@
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[14rem_minmax(0,1fr)_auto_auto] lg:items-end">
             <div>
                 <span class="mb-1.5 block text-xs font-bold text-[#542D3D]">Periode</span>
-                <x-periode-pink :value="$periode" />
+                <x-periode-pink :value="$periode" :clearable="true" />
             </div>
 
             <div>
@@ -233,6 +249,9 @@
         @endif
 
         {{-- GRAFIK (selalu di atas tabel) --}}
+        @if ($tabAktif === 'rekap-pemeriksaan' && ! $periode)
+            <p class="rounded-2xl border border-dashed border-[#E99AB7] bg-[#FFFBFC] px-4 py-3.5 text-sm text-slate-600">Pilih Periode lalu klik Tampilkan untuk melihat grafik satu bulan.</p>
+        @endif
         @if (count($grupGrafik))
             <div class="grid gap-5 xl:grid-cols-2">
                 @foreach ($grupGrafik as $grup)
@@ -249,74 +268,47 @@
 
         {{-- ====== 1. REKAP KESEHATAN ====== --}}
         @if ($tabAktif === 'rekap-kesehatan')
-
-            <section class="{{ $cardClass }}">
-                <header class="{{ $headClass }}">
-                    <h2 class="{{ $titleClass }}">Rekap Ibu Hamil</h2>
-                    <p class="{{ $descClass }}">Periode: {{ $periodeLabel }}</p>
-                </header>
-
-                <div class="overflow-x-auto">
-                    <table class="{{ $tableClass }}" style="min-width: 28rem">
-                        <thead>
-                            <tr>
-                                <th class="{{ $thClass }}">Puskesmas</th>
-                                <th class="{{ $thClass }} text-center">Ibu Hamil</th>
-                                <th class="{{ $thClass }} text-center">Risiko Rendah</th>
-                                <th class="{{ $thClass }} text-center">Risiko Sedang</th>
-                                <th class="{{ $thClass }} text-center">Risiko Tinggi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="font-semibold text-[#542D3D]">{{ $namaPuskesmas ?? ($namaDesa ?? '-') }}</td>
-                                <td class="text-center font-bold text-[#542D3D]">{{ $ringkasan['ibu_hamil'] ?? 0 }}</td>
-                                <td class="text-center">{{ $semuaRekap->sum('ibu_rendah') }}</td>
-                                <td class="text-center">{{ $semuaRekap->sum('ibu_sedang') }}</td>
-                                <td class="text-center">{{ $semuaRekap->sum('ibu_tinggi') }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-
-            <section class="{{ $cardClass }}">
-                <header class="{{ $headClass }}">
-                    <h2 class="{{ $titleClass }}">Rekap Anak</h2>
-                    <p class="{{ $descClass }}">Jumlah anak per Posyandu (RW).</p>
-                </header>
-
-                <div class="overflow-x-auto">
-                    <table class="{{ $tableClass }}" style="min-width: 30rem">
+            @foreach ([
+                'Tabel Rekap Risiko Ibu Hamil' => ['Rendah' => 'ibu_rendah', 'Sedang' => 'ibu_sedang', 'Tinggi' => 'ibu_tinggi'],
+                'Tabel Rekap Risiko Anak' => ['Rendah' => 'anak_rendah', 'Sedang' => 'anak_sedang', 'Tinggi' => 'anak_tinggi'],
+                'Tabel Rekap Status Stunting Anak' => ['Normal' => 'stunting_normal', 'Waspada' => 'stunting_waspada', 'Pendek' => 'stunting_pendek', 'Sangat Pendek' => 'stunting_sangat_pendek'],
+            ] as $judulTabel => $kolom)
+                <section class="{{ $cardClass }}">
+                    <header class="{{ $headClass }}">
+                        <h2 class="{{ $titleClass }}">{{ $judulTabel }}</h2>
+                        <p class="{{ $descClass }}">Periode: {{ $periodeLabel }}</p>
+                    </header>
+                    <div class="overflow-x-auto">
+                    <table class="{{ $tableClass }}">
                         <thead>
                             <tr>
                                 <th class="{{ $thClass }}">Posyandu</th>
-                                <th class="{{ $thClass }} text-center">Anak</th>
-                                <th class="{{ $thClass }} text-center">Risiko Rendah</th>
-                                <th class="{{ $thClass }} text-center">Risiko Sedang</th>
-                                <th class="{{ $thClass }} text-center">Risiko Tinggi</th>
-                                <th class="{{ $thClass }} text-center">Stunting</th>
+                                <th class="{{ $thClass }} text-center">Total</th>
+                                @foreach ($kolom as $namaKolom => $f)
+                                    <th class="{{ $thClass }} text-center">{{ $namaKolom }}</th>
+                                @endforeach
                             </tr>
                         </thead>
                         <tbody>
                             @forelse ($pgRekap as $item)
                                 <tr>
                                     <td class="font-semibold text-[#542D3D]">{{ $item->nama_wilayah }}</td>
-                                    <td class="text-center font-bold text-[#542D3D]">{{ $item->anak }}</td>
-                                    <td class="text-center">{{ $item->anak_rendah }}</td>
-                                    <td class="text-center">{{ $item->anak_sedang }}</td>
-                                    <td class="text-center">{{ $item->anak_tinggi }}</td>
-                                    <td class="text-center">{{ $item->stunting }}</td>
+                                    <td class="text-center font-bold">{{ collect($kolom)->sum(fn ($f) => $item->{$f}) }}</td>
+                                    @foreach ($kolom as $f)
+                                        <td class="text-center">{{ $item->{$f} }}</td>
+                                    @endforeach
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="{{ $kosongTd }}">Belum ada data.</td></tr>
+                                <tr><td colspan="{{ count($kolom) + 2 }}" class="{{ $kosongTd }}">Belum ada data.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
-                </div>
-
-                <div class="{{ $footClass }}"><x-pagination :paginator="$pgRekap" satuan="data" /></div>
-            </section>
+                    </div>
+                    @if ($loop->last)
+                        <div class="{{ $footClass }}"><x-pagination :paginator="$pgRekap" satuan="data" /></div>
+                    @endif
+                </section>
+            @endforeach
 
         {{-- ====== 2. DATA RISIKO ====== --}}
         @elseif ($tabAktif === 'data-risiko')

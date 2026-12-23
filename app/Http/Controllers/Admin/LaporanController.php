@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Anak;
 use App\Models\Ibu;
+use App\Models\JadwalPemeriksaan;
+use App\Enums\StatusKehamilanEnum;
+use App\Support\DampakRisiko;
 use App\Models\KegiatanPosyandu;
 use App\Models\PemeriksaanIbu;
 use App\Models\PemeriksaanPosyandu;
@@ -21,6 +24,12 @@ class LaporanController extends Controller
     private const PER_HALAMAN = 10;
 
     public function index(Request $request): View
+    {
+        return view('admin.laporan.index', $this->buildData($request))->with('base', 'admin');
+    }
+
+    /** Dipakai halaman laporan dan PDF, supaya angkanya selalu sama. */
+    public function buildData(Request $request): array
     {
         $request->validate([
             'periode' => ['nullable', 'date_format:Y-m'],
@@ -373,6 +382,7 @@ class LaporanController extends Controller
             ) {
                 // Seluruh Ibu dalam Kelurahan/Desa.
                 $ibuHamil = Ibu::query()
+                    ->where('status_kehamilan', StatusKehamilanEnum::Hamil->value)
                     ->whereIn(
                         'wilayah_kerja_id',
                         $wilayahItem->wilayah_ids
@@ -569,6 +579,7 @@ class LaporanController extends Controller
 
         foreach ($wilayah as $w) {
             $ibuTerdaftarPerWilayah[$w->id] = Ibu::query()
+                ->where('status_kehamilan', StatusKehamilanEnum::Hamil->value)
                 ->whereIn('wilayah_kerja_id', $w->wilayah_ids)
                 ->count();
 
@@ -677,19 +688,39 @@ class LaporanController extends Controller
             }
         );
 
-        $kegiatanIbu = $paginasi(
-            $kegiatanPosyanduSemua
-                ->where('untuk_ibu', true)
-                ->values(),
-            'page_ibu_kegiatan'
-        );
+        // Kegiatan Ibu Hamil diambil dari jadwal pemeriksaan (sama dengan Super Admin).
+        $kegiatanIbuSemua = JadwalPemeriksaan::query()
+            ->with('jadwal')
+            ->whereIn('id_wilayah_kerja', $wilayahIds)
+            ->whereHas('jadwal', fn ($q) => $q->whereBetween('tanggal', [$tanggalAwalString, $tanggalAkhirString]))
+            ->get()
+            ->map(function ($j) use ($wilayah, $wilayahIdPerId) {
+                $desa = $wilayah->firstWhere('id', $wilayahIdPerId[$j->id_wilayah_kerja] ?? null);
+                $terdaftar = Ibu::query()
+                    ->where('status_kehamilan', StatusKehamilanEnum::Hamil->value)
+                    ->where('wilayah_kerja_id', $j->id_wilayah_kerja)
+                    ->count();
+                $diperiksa = PemeriksaanIbu::query()
+                    ->where('id_jadwal_pemeriksaan', $j->id_jadwal_pemeriksaan)
+                    ->distinct()
+                    ->count('ibu_id');
 
-        $kegiatanPosyandu = $paginasi(
-            $kegiatanPosyanduSemua
-                ->where('untuk_ibu', false)
-                ->values(),
-            'page_posyandu'
-        );
+                return (object) [
+                    'tanggal' => $j->jadwal?->tanggal,
+                    'jenis_kegiatan' => $j->jadwal?->jenis_kegiatan ?? 'Pemeriksaan Ibu Hamil',
+                    'kelurahan' => $desa?->nama_wilayah ?? '-',
+                    'posyandu' => '-',
+                    'lokasi' => $j->jadwal?->lokasi ?? '-',
+                    'ibu_terdaftar' => $terdaftar,
+                    'ibu_diperiksa' => $diperiksa,
+                    'ibu_belum' => max(0, $terdaftar - $diperiksa),
+                ];
+            })
+            ->sortBy('tanggal')
+            ->values();
+
+        $kegiatanIbu = $paginasi($kegiatanIbuSemua, 'page_ibu_kegiatan');
+        $kegiatanPosyandu = $paginasi($kegiatanPosyanduSemua, 'page_posyandu');
 
         /*
         |--------------------------------------------------------------------------
@@ -730,6 +761,8 @@ class LaporanController extends Controller
                 },
 
                 'stunting' => null,
+                'alasan' => DampakRisiko::ibu($pemeriksaan->tingkat_risiko)['alasan'],
+                'dampak' => DampakRisiko::ibu($pemeriksaan->tingkat_risiko)['dampak'],
                 'tanggal' => $pemeriksaan->tgl_pemeriksaan,
             ]);
         }
@@ -756,7 +789,15 @@ class LaporanController extends Controller
             $namaIbu = $pemeriksaan->anak?->ibu?->user?->name;
             $namaAnak = $pemeriksaan->anak?->nama_anak ?? '-';
 
+            $statusDampak = in_array($pemeriksaan->status_stunting, [
+                PemeriksaanPosyandu::STUNTING_PENDEK,
+                PemeriksaanPosyandu::STUNTING_SANGAT_PENDEK,
+            ], true) ? $pemeriksaan->status_stunting : 'waspada';
+            $detail = DampakRisiko::anak($statusDampak);
+
             $dataRisikoSemua->push((object) [
+                'alasan' => $detail['alasan'],
+                'dampak' => $detail['dampak'],
                 'nama' => $namaIbu
                     ? "{$namaAnak} (anak {$namaIbu})"
                     : $namaAnak,
@@ -849,14 +890,22 @@ class LaporanController extends Controller
             })
             ->count();
 
-        $rekapPemeriksaan = collect([
-            (object) [
+        $rekapPemeriksaan = $daftarWilayah->map(function ($w) use ($labelPeriode, $tanggalAwalString, $tanggalAkhirString, $filterKegiatanPerWilayah) {
+            $filterIbu = fn ($q) => $q->whereIn('wilayah_kerja_id', $w->wilayah_ids);
+            $filterKegiatan = fn ($q) => $filterKegiatanPerWilayah($q, $w);
+
+            return (object) [
+                'nama_wilayah' => $w->nama_wilayah,
                 'bulan' => $labelPeriode,
-                'pemeriksaan_ibu' => $jumlahPemeriksaanIbu,
-                'pemeriksaan_anak' => $jumlahPemeriksaanAnak,
-                'kegiatan_posyandu' => $ringkasanKegiatan['jumlah_kegiatan'],
-            ],
-        ]);
+                'pemeriksaan_ibu' => PemeriksaanIbu::query()
+                    ->whereBetween('tgl_pemeriksaan', [$tanggalAwalString, $tanggalAkhirString])
+                    ->whereHas('ibu', $filterIbu)->count(),
+                'pemeriksaan_anak' => PemeriksaanPosyandu::query()
+                    ->whereHas('kegiatan', $filterKegiatan)
+                    ->whereHas('anak.ibu', $filterIbu)->count(),
+                'kegiatan_posyandu' => KegiatanPosyandu::query()->where($filterKegiatan)->count(),
+            ];
+        })->values();
 
         /*
         |--------------------------------------------------------------------------
@@ -1072,7 +1121,14 @@ class LaporanController extends Controller
         // Variabel ini digunakan oleh Blade bagian rekap kesehatan.
         $data = $rekapWilayahSemua;
 
-        return view('admin.laporan.index', compact(
+        $semuaKegiatanIbu = $kegiatanIbuSemua;
+        $semuaKegiatanAnak = $kegiatanPosyanduSemua;
+        $semuaRisiko = $dataRisikoSemua;
+
+        return compact(
+            'semuaKegiatanIbu',
+            'semuaKegiatanAnak',
+            'semuaRisiko',
             'judul',
             'tab',
             'data',
@@ -1097,6 +1153,6 @@ class LaporanController extends Controller
             'dataRisikoAnak',
             'grafikRekapIbu',
             'grafikRekapAnak'
-        ))->with('base', 'admin');
+        );
     }
 }

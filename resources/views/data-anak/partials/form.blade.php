@@ -1,6 +1,6 @@
 @php
     $fieldClass = 'mt-1.5 w-full rounded-xl border-[1.5px] border-[#D4739A] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
-    $cellClass = 'w-full rounded-xl border-[1.5px] border-[#D4739A] bg-white px-3.5 py-2 text-sm text-gray-900 outline-none placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40 disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-300 disabled:placeholder:text-slate-300';
+    $cellClass = 'w-full rounded-xl border-[1.5px] border-[#D4739A] bg-white px-3.5 py-2 text-sm text-gray-900 outline-none placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40 disabled:cursor-not-allowed disabled:bg-[#FFF7FA] disabled:text-[#8A6B78] disabled:placeholder:text-[#8A6B78]';
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
     $jk = old('jenis_kelamin', $anak->jenis_kelamin ?? '');
@@ -49,8 +49,6 @@
         ],
     ];
 
-    $grid = 'sm:grid-cols-[1.4fr_1fr_1.1fr_1.35fr]';
-
     // Hepatitis B (HB-0) hanya diberikan sampai 7 hari setelah lahir.
     $batasHariHepB = 7;
     $maksHariDari = function ($jadwal, string $namaKelompok) use ($batasHariHepB) {
@@ -63,6 +61,37 @@
             : null;
     };
 @endphp
+
+<style>
+    /* Kartu imunisasi dan vitamin. Pink = utama, hijau tosca = komplementer untuk "Sudah". */
+    .kia-kartu{margin-bottom:1.5rem;border:2px solid #C9517E;border-radius:1rem;background:#FFF7FA;box-shadow:0 6px 16px rgb(184 50 101 / .12)}
+    .kia-kepala{padding:.875rem 1rem;border-bottom:2px solid #C9517E;border-radius:.875rem .875rem 0 0;background:#FCE7F0}
+    .kia-kepala h3{margin:0;font-size:1.0625rem;font-weight:700;color:#542D3D}
+    .kia-kepala p{margin:.25rem 0 0;max-width:65ch;font-size:.875rem;line-height:1.55;color:#542D3D}
+    .kia-isi{display:grid;gap:.75rem;padding:.75rem}
+    .kia-baris,.kia-judul-kolom{display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem;align-items:center}
+    .kia-baris{padding:.875rem;border:1.5px solid #D4739A;border-radius:.75rem;background:#fff}
+    .kia-baris.hidden{display:none}
+    .kia-baris:has(input[value="sudah"]:checked){border-color:#187A68;background:#F1FAF7}
+    .kia-judul-kolom{display:none;padding:0 .875rem;font-size:.8125rem;font-weight:700;color:#8E2059}
+    .kia-label{display:block;margin-bottom:.25rem;font-size:.75rem;font-weight:600;color:#8E2059}
+    .kia-pilihan{display:inline-flex;width:fit-content;padding:2px;border:1.5px solid #D4739A;border-radius:999px;background:#fff}
+    .kia-pilihan span{display:block;padding:.5rem 1.1rem;border-radius:999px;font-size:.8125rem;font-weight:700;color:#542D3D}
+    .kia-pilihan input[value="sudah"]:checked + span{background:#187A68;color:#fff}
+    .kia-pilihan input[value="belum"]:checked + span{background:#B83265;color:#fff}
+    .kia-pilihan input:focus-visible + span{outline:3px solid #E99AB7;outline-offset:2px}
+    @media (min-width:640px){
+        .kia-kepala{padding:1rem 1.25rem}
+        .kia-baris{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media (min-width:900px){
+        .kia-baris,.kia-judul-kolom{grid-template-columns:minmax(0,1.2fr) auto minmax(0,1.1fr) minmax(0,1.3fr)}
+        .kia-judul-kolom{display:grid}
+        .kia-judul-kolom span:nth-child(2){width:9.5rem}
+        .kia-pilihan{width:9.5rem;justify-content:center}
+        .kia-label{display:none}
+    }
+</style>
 
 <input type="hidden" name="kembali_ke_ibu_id" value="{{ $selectedIbuId ?? '' }}">
 
@@ -109,7 +138,7 @@
 
     <div>
         <label for="tgl_lahir" class="{{ $labelClass }}">Tanggal Lahir <span class="text-[#C9517E]">*</span></label>
-        <input id="tgl_lahir" type="date" name="tgl_lahir" max="{{ now()->format('Y-m-d') }}"
+        <input id="tgl_lahir" type="date" data-pink-date name="tgl_lahir" max="{{ now()->format('Y-m-d') }}"
                value="{{ old('tgl_lahir', isset($anak) ? $anak->tgl_lahir?->format('Y-m-d') : '') }}"
                @if(isset($anak)) readonly @endif
                class="{{ isset($anak) ? str_replace('bg-white', 'cursor-not-allowed bg-slate-100 text-slate-700', $fieldClass) : $fieldClass }}">
@@ -141,31 +170,32 @@
 <div class="my-8 border-t border-[#F1D5E0]"></div>
 
 @foreach ($kelompok as $g)
-    <section class="mb-8" data-kelompok="{{ $g['nama'] }}">
-        <h3 class="text-base font-bold text-[#C9517E]">{{ $g['judul'] }}</h3>
+    <section class="kia-kartu" data-kelompok="{{ $g['nama'] }}">
+        <div class="kia-kepala">
+            <h3>{{ $g['judul'] }}</h3>
 
-        <p class="mt-1 text-sm text-slate-500">
-            @if ($g['nama'] === 'riwayat_vaksin')
-                Vaksin yang sudah diberikan sebelum anak terdaftar (mis. di RS atau bidan tempat bersalin).
-                Daftar menyesuaikan umur anak dari Tanggal Lahir<span data-teks-umur></span>.
-                Hepatitis B hanya tampil bila anak berusia maksimal {{ $batasHariHepB }} hari.
-            @else
-                Vitamin A mulai diberikan pada usia 6 bulan, jadi pilihan vitamin baru muncul
-                bila anak berusia 6 bulan atau lebih.
-            @endif
-        </p>
+            <p>
+                @if ($g['nama'] === 'riwayat_vaksin')
+                    Pilih <b>Sudah</b> untuk vaksin yang pernah diterima anak, misalnya di rumah sakit atau tempat bersalin.
+                    Daftarnya disesuaikan dengan umur anak<span data-teks-umur></span>.
+                    Hepatitis B hanya tampil untuk bayi berumur 0&ndash;{{ $batasHariHepB }} hari.
+                @else
+                    Vitamin A diberikan mulai usia 6 bulan. Pilih <b>Sudah</b> jika anak pernah menerimanya.
+                @endif
+            </p>
+        </div>
 
-        <p data-kosong class="mt-3 rounded-2xl border border-[#F1D5E0] bg-[#FFF7FA] px-6 py-6 text-sm text-slate-500"></p>
+        <p data-kosong class="px-4 py-6 text-sm text-slate-700 sm:px-6"></p>
 
-        <div data-tabel class="mt-3 hidden overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white">
-            <div class="hidden gap-6 border-b border-[#F1D5E0] px-6 py-3.5 text-xs font-bold uppercase text-[#542D3D] sm:grid {{ $grid }}">
-                <span>{{ $g['kolom'] }}</span>
-                <span>Status</span>
-                <span>Tanggal Pemberian</span>
-                <span>Tempat Pemberian</span>
-            </div>
+        <div data-tabel class="hidden">
+            <div class="kia-isi">
+                <div class="kia-judul-kolom" aria-hidden="true">
+                    <span>{{ $g['kolom'] }}</span>
+                    <span>Status</span>
+                    <span>Tanggal pemberian</span>
+                    <span>Tempat pemberian</span>
+                </div>
 
-            <div class="divide-y divide-[#F7E6ED] px-4">
                 @foreach ($g['jadwal'] as $jadwal)
                     @php
                         $idJadwal = $jadwal->{$g['kolomJadwal']};
@@ -180,34 +210,33 @@
                          data-min="{{ $jadwal->usia_min_bulan }}"
                          @if ($maksHari !== null) data-maks-hari="{{ $maksHari }}" @endif
                          data-tersimpan="{{ $sudah ? '1' : '0' }}"
-                         class="grid grid-cols-1 items-center gap-3 px-2 py-3 sm:gap-6 {{ $grid }}">
+                         class="kia-baris">
 
                         <input type="hidden" data-kirim name="{{ $awalan }}[{{ $g['kolomId'] }}]"
                                value="{{ $data[$g['kolomId']] ?? '' }}">
                         <input type="hidden" data-kirim name="{{ $awalan }}[{{ $g['kolomJadwal'] }}]"
                                value="{{ $idJadwal }}">
 
-                        <div class="text-sm font-medium text-[#542D3D]">
+                        <div class="text-sm font-bold text-[#542D3D]">
                             {{ $jadwal->{$g['kolomNama']} }}
-                            <span class="block text-xs font-normal text-slate-400">{{ $jadwal->dosis }}</span>
+                            <span class="block text-xs font-normal text-slate-500">{{ $jadwal->dosis }}</span>
                         </div>
 
-                        <div class="inline-flex w-fit rounded-full bg-[#FFF5F8] p-1">
+                        <div class="kia-pilihan">
                             @foreach (['sudah' => 'Sudah', 'belum' => 'Belum'] as $nilai => $teks)
                                 <label class="cursor-pointer">
                                     <input type="radio" class="peer sr-only"
                                            name="status_{{ $g['nama'] }}[{{ $idJadwal }}]"
                                            value="{{ $nilai }}"
                                            @checked($sudah === ($nilai === 'sudah'))>
-                                    <span class="block rounded-full px-5 py-1.5 text-xs font-semibold text-[#542D3D] peer-checked:bg-[#C9517E] peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-[#E99AB7]/50">
-                                        {{ $teks }}
-                                    </span>
+                                    <span>{{ $teks }}</span>
                                 </label>
                             @endforeach
                         </div>
 
                         <div>
-                            <input type="date" data-kirim data-tanggal
+                            <span class="kia-label">Tanggal pemberian</span>
+                            <input type="date" data-pink-date data-kirim data-tanggal
                                    name="{{ $awalan }}[tanggal_pemberian]"
                                    aria-label="Tanggal pemberian"
                                    max="{{ now()->format('Y-m-d') }}"
@@ -217,6 +246,7 @@
                         </div>
 
                         <div>
+                            <span class="kia-label">Tempat pemberian</span>
                             <input type="text" data-kirim data-tempat
                                    name="{{ $awalan }}[tempat_pemberian]"
                                    aria-label="Tempat pemberian" maxlength="150"
@@ -229,7 +259,7 @@
             </div>
         </div>
 
-        @error($g['nama']) <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
+        @error($g['nama']) <p class="px-4 pb-3 {{ $errorClass }}">{{ $message }}</p> @enderror
     </section>
 @endforeach
 
@@ -268,7 +298,7 @@
             const hari = hitungHari();
 
             document.querySelectorAll('[data-teks-umur]').forEach(function (el) {
-                el.textContent = umur === null ? '' : ' (saat ini ' + umur + ' bulan)';
+                el.textContent = umur === null ? '' : (umur === 0 ? ' (belum 1 bulan)' : ' (' + umur + ' bulan)');
             });
 
             document.querySelectorAll('[data-kelompok]').forEach(function (kelompok) {
@@ -312,9 +342,9 @@
                 kelompok.querySelector('[data-tabel]').classList.toggle('hidden', jumlah === 0);
 
                 if (umur === null) {
-                    kosong.textContent = 'Isi Tanggal Lahir terlebih dahulu.';
+                    kosong.textContent = 'Isi tanggal lahir terlebih dahulu, lalu daftarnya akan muncul.';
                 } else if (kelompok.dataset.kelompok === 'riwayat_vitamin' && umur < 6) {
-                    kosong.textContent = 'Belum tersedia untuk usia < 6 bulan.';
+                    kosong.textContent = 'Anak belum berumur 6 bulan, jadi vitamin belum perlu diisi.';
                 } else {
                     kosong.textContent = 'Belum ada jadwal untuk usia ini.';
                 }

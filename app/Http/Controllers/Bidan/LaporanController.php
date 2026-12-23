@@ -484,8 +484,8 @@ if ($periode) {
             ->where('risiko', $tingkat)
             ->count();
 
-        $ibuSedangData = $hitungRisiko('Ibu', 'Sedang');
-        $ibuTinggiData = $hitungRisiko('Ibu', 'Tinggi');
+        $ibuSedangData = $hitungRisiko('Ibu Hamil', 'Sedang');
+        $ibuTinggiData = $hitungRisiko('Ibu Hamil', 'Tinggi');
         $anakSedangData = $hitungRisiko('Anak', 'Sedang');
         $anakTinggiData = $hitungRisiko('Anak', 'Tinggi');
 

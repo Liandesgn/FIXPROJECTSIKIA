@@ -157,8 +157,8 @@
         .sk-dd{position:relative}
         .sk-dd-panel{position:absolute;top:100%;left:0;right:0;z-index:40;min-width:13rem}
         [data-drill-panel]{position:absolute;left:0;right:0;z-index:40}
-        main .overflow-hidden:has(.sk-dd,[data-drill],[data-pp],input[data-pink-date]){overflow:visible}
-        main .overflow-hidden:has(.sk-dd,[data-drill],[data-pp],input[data-pink-date])>:first-child{border-radius:.95rem .95rem 0 0}
+        main .overflow-hidden:has(.sk-dd,[data-drill],[data-pp],input[type="date"]){overflow:visible}
+        main .overflow-hidden:has(.sk-dd,[data-drill],[data-pp],input[type="date"])>:first-child{border-radius:.95rem .95rem 0 0}
         .sk-dd-panah{font-size:0;width:.5rem;height:.5rem;margin-right:.25rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
         .sk-dd.buka .sk-dd-panah{transform:rotate(225deg)}
         .sk-dd:not(.ganda) .sk-dd-cek{border-color:transparent}
@@ -1167,10 +1167,11 @@
     <x-periode-pink hanya-script />
 
     <style>
-    .sk-waktu{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;padding:.5rem}
+    .sk-dd-panel.sk-jam{right:auto;width:12rem;min-width:0}
+        .sk-waktu{display:grid;grid-template-columns:1fr 1fr;gap:.375rem;padding:.375rem}
         .sk-waktu p{margin:0;padding:.375rem 0;border-radius:.5rem;background:#FCE7F0;text-align:center;font-size:.75rem;font-weight:700;color:#8E2059}
-        .sk-waktu ul{height:12rem;overflow-y:auto;margin:.25rem 0 0;padding:0;list-style:none;scrollbar-width:thin;scrollbar-color:#E99AB7 transparent}
-        .sk-waktu button{display:block;width:100%;height:2.25rem;border-radius:.5rem;font-size:.9375rem;font-weight:600;color:#542D3D;cursor:pointer}
+        .sk-waktu ul{height:10rem;overflow-y:auto;margin:.25rem 0 0;padding:0;list-style:none;scrollbar-width:thin;scrollbar-color:#E99AB7 transparent}
+        .sk-waktu button{display:block;width:100%;height:2rem;border-radius:.5rem;font-size:.875rem;font-weight:600;color:#542D3D;cursor:pointer}
         .sk-waktu button:hover{background:#FCE7F0}
         .sk-waktu button.pilih{background:#B83265;color:#fff}
     </style>
@@ -1187,10 +1188,10 @@
                 wrap.className = 'sk-dd';
                 btn.type = 'button';
                 btn.className = 'sk-dd-btn';
-                panel.className = 'sk-dd-panel';
+                panel.className = 'sk-dd-panel sk-jam';
 
                 const ikon = document.createElement('span');
-                ikon.textContent = '🕘';
+                ikon.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9517E" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>';
                 btn.append(teks, ikon);
 
                 input.parentNode.insertBefore(wrap, input);
@@ -1247,7 +1248,7 @@
             function gulir() {
                 panel.querySelectorAll('ul').forEach(function (ul) {
                     const t = ul.querySelector('.pilih');
-                    if (t) ul.scrollTop = t.parentElement.offsetTop - ul.offsetTop - 72;
+                    if (t) ul.scrollTop = t.parentElement.offsetTop - ul.offsetTop - 64;
                 });
             }
 

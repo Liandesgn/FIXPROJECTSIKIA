@@ -76,11 +76,11 @@
     $periode = $periode ?? request('periode');
 
     // ---------- Data lengkap (sebelum dipaginasi) ----------
-    $semuaRekap   = $semua($rekapWilayah ?? []);
-    $semuaKegIbu  = $semua($kegiatanIbu ?? []);
-    $semuaKegAnak = $semua($kegiatanPosyandu ?? []);
-    $semuaRsIbu   = $semua($dataRisikoIbu ?? []);
-    $semuaRsAnak  = $semua($dataRisikoAnak ?? []);
+    $semuaRekap   = collect($data ?? []);
+    $semuaKegIbu  = collect($semuaKegiatanIbu ?? []);
+    $semuaKegAnak = collect($semuaKegiatanAnak ?? []);
+    $semuaRsIbu   = collect($semuaRisiko ?? [])->where('jenis', 'Ibu hamil')->values();
+    $semuaRsAnak  = collect($semuaRisiko ?? [])->where('jenis', 'Anak')->values();
 
     $kolomRekap = [
         'ibu_rendah', 'ibu_sedang', 'ibu_tinggi',
@@ -636,6 +636,8 @@
                     <p class="{{ $descClass }}">Rekap jumlah pemeriksaan dan kegiatan Posyandu per Kelurahan/Desa.</p>
                 </header>
 
+                <div class="overflow-x-auto">
+
                 <table class="{{ $tableClass }}">
                     <thead>
                         <tr>
@@ -664,6 +666,8 @@
                         @endforelse
                     </tbody>
                 </table>
+
+                </div>
             </section>
 
         @endif

@@ -509,7 +509,7 @@ Route::prefix('edukasi')
             Route::get('laporan', [BidanLaporanController::class, 'index'])
                 ->name('laporan.index');
 
-            Route::get('laporan/pdf', [LaporanPdfController::class, 'download'])
+            Route::get('laporan/pdf', [BidanLaporanPdfController::class, 'download'])
                 ->name('laporan.pdf');
 
             Route::get('data-ibu', [DataIbuController::class, 'index'])

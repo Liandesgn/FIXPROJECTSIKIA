@@ -249,6 +249,8 @@
                     <p class="{{ $descClass }}">Periode: {{ $periodeLabel }}</p>
                 </header>
 
+                <div class="overflow-x-auto">
+
                 <table class="{{ $tableClass }}">
                     <thead>
                         <tr>
@@ -277,6 +279,8 @@
                         @endforelse
                     </tbody>
                 </table>
+
+                </div>
 
                 @if ($loop->last)
                     <div class="{{ $footClass }}"><x-pagination :paginator="$pgRekap" satuan="data" /></div>
@@ -314,8 +318,8 @@
                 deskripsi="Jumlah kegiatan dan ibu hamil diperiksa per Puskesmas (3 teratas)."
                 :labels="$grafikIbu->pluck('nama')->all()"
                 :series="[
-                    ['nama' => 'Jumlah kegiatan', 'warna' => '#DB7FA4', 'values' => $grafikIbu->pluck('kegiatan')->all()],
-                    ['nama' => 'Ibu diperiksa', 'warna' => '#A56C8B', 'values' => $grafikIbu->pluck('diperiksa')->all()],
+                    ['nama' => 'Jumlah kegiatan', 'values' => $grafikIbu->pluck('kegiatan')->all()],
+                    ['nama' => 'Ibu diperiksa', 'values' => $grafikIbu->pluck('diperiksa')->all()],
                 ]"
             />
             <x-grafik-batang
@@ -323,8 +327,8 @@
                 deskripsi="Jumlah kegiatan dan anak diperiksa per Puskesmas (3 teratas)."
                 :labels="$grafikAnak->pluck('nama')->all()"
                 :series="[
-                    ['nama' => 'Jumlah kegiatan', 'warna' => '#DB7FA4', 'values' => $grafikAnak->pluck('kegiatan')->all()],
-                    ['nama' => 'Anak diperiksa', 'warna' => '#A56C8B', 'values' => $grafikAnak->pluck('diperiksa')->all()],
+                    ['nama' => 'Jumlah kegiatan', 'values' => $grafikAnak->pluck('kegiatan')->all()],
+                    ['nama' => 'Anak diperiksa', 'values' => $grafikAnak->pluck('diperiksa')->all()],
                 ]"
             />
         </div>
@@ -566,9 +570,9 @@
                 :deskripsi="'Jumlah pemeriksaan Ibu Hamil, pemeriksaan Anak, dan kegiatan Posyandu pada ' . $periodeLabel . '.'"
                 :labels="$daftarKegiatan->pluck('nama_puskesmas')->all()"
                 :series="[
-                    ['nama' => 'Pemeriksaan Ibu Hamil', 'warna' => '#DB7FA4', 'values' => $daftarKegiatan->pluck('pemeriksaan_ibu')->all()],
-                    ['nama' => 'Pemeriksaan Anak', 'warna' => '#F0B8CE', 'values' => $daftarKegiatan->pluck('pemeriksaan_anak')->all()],
-                    ['nama' => 'Kegiatan Posyandu', 'warna' => '#A56C8B', 'values' => $daftarKegiatan->pluck('kegiatan_posyandu')->all()],
+                    ['nama' => 'Pemeriksaan Ibu Hamil', 'values' => $daftarKegiatan->pluck('pemeriksaan_ibu')->all()],
+                    ['nama' => 'Pemeriksaan Anak', 'values' => $daftarKegiatan->pluck('pemeriksaan_anak')->all()],
+                    ['nama' => 'Kegiatan Posyandu', 'values' => $daftarKegiatan->pluck('kegiatan_posyandu')->all()],
                 ]"
             />
         @else
@@ -585,6 +589,8 @@
                 <h2 class="{{ $titleClass }}">Tabel Rekap Kegiatan</h2>
                 <p class="{{ $descClass }}">Rekap jumlah pemeriksaan dan kegiatan Posyandu per Puskesmas.</p>
             </header>
+
+            <div class="overflow-x-auto">
 
             <table class="{{ $tableClass }}">
                 <thead>
@@ -613,6 +619,8 @@
                     @endforelse
                 </tbody>
             </table>
+
+            </div>
 
             <div class="{{ $footClass }}"><x-pagination :paginator="$pgKegiatanRekap" satuan="data" /></div>
         </section>

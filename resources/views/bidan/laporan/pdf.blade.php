@@ -1,250 +1,100 @@
 @php
-    $fmtTanggal = fn ($t) => $t ? \Carbon\Carbon::parse($t)->format('d/m/Y') : '-';
+    $tgl = fn ($t) => $t ? \Carbon\Carbon::parse($t)->format('d/m/Y') : '-';
+    $bagian = [];
+    $rapi = fn ($t) => is_string($t)
+        ? preg_replace('/\b(Puskesmas|Kecamatan|Kelurahan|Desa|Posyandu|RW)(?:\s+\1\b)+/iu', '$1', $t)
+        : $t;
 
-    $ibuR      = collect($ibuRisiko ?? []);
-    $anakR     = collect($anakRisiko ?? []);
-    $bulan     = collect($rekapPemeriksaan ?? []);
-    $rekapData = collect($rekapWilayah ?? []);
+    if ($tab === 'rekap-kesehatan') {
+        $rekap = collect($rekapWilayah);
+        $angka = fn ($r, $f) => (int) ($r->{$f} ?? 0);
+        foreach ([
+            'Tabel Rekap Risiko Ibu Hamil' => ['Rendah' => 'ibu_rendah', 'Sedang' => 'ibu_sedang', 'Tinggi' => 'ibu_tinggi'],
+            'Tabel Rekap Risiko Anak' => ['Rendah' => 'anak_rendah', 'Sedang' => 'anak_sedang', 'Tinggi' => 'anak_tinggi'],
+            'Tabel Rekap Status Stunting Anak' => ['Normal' => 'stunting_normal', 'Waspada' => 'stunting_waspada', 'Pendek' => 'stunting_pendek', 'Sangat Pendek' => 'stunting_sangat_pendek'],
+        ] as $nama => $kolom) {
+            $bagian[] = [$nama, array_merge(['Posyandu', 'Total diperiksa'], array_keys($kolom)), $rekap->map(function ($r) use ($kolom, $angka) {
+                $isi = array_map(fn ($f) => $angka($r, $f), array_values($kolom));
 
-    $judulPdf = $judul;
-    $metaPdf  = [
-        ['Wilayah', $namaDesa],
-        ['Posyandu', $namaPosyandu],
-        ['Periode', $periodeLabel],
-        ['Tanggal cetak', now()->translatedFormat('d F Y')],
-    ];
+                return array_merge([$r->nama_wilayah, array_sum($isi)], $isi);
+            })];
+        }
+    } elseif ($tab === 'data-risiko') {
+        foreach (['Ibu Hamil' => $ibuRisiko, 'Anak' => $anakRisiko] as $nama => $daftar) {
+            $bagian[] = ['Tabel Data Risiko ' . $nama, ['Tanggal', 'Nama', 'Kelurahan/Desa', 'Posyandu', 'Risiko', 'Stunting', 'Indikator'],
+                collect($daftar)->map(fn ($r) => [$tgl($r->tanggal), $r->nama, $r->wilayah, $r->posyandu, $r->risiko, $r->stunting, $r->indikator])];
+        }
+    } elseif ($tab === 'kegiatan-posyandu') {
+        $bagian[] = ['Tabel Kegiatan Posyandu', ['Tanggal', 'Jenis', 'Posyandu', 'Lokasi', 'Anak diperiksa', 'Belum'],
+            collect($kegiatanPosyandu)->map(fn ($r) => [$tgl($r->tanggal), $r->jenis_kegiatan, $r->posyandu, $r->lokasi, $r->anak_diperiksa, $r->anak_belum_diperiksa])];
+    } else {
+        $bulan = collect($rekapPemeriksaan);
+        $kolom = ['pemeriksaan_ibu', 'pemeriksaan_anak', 'kegiatan_posyandu', 'total_pemeriksaan'];
+        $baris = $bulan->map(fn ($r) => array_merge([$r->bulan], array_map(fn ($f) => $r->{$f}, $kolom)));
+        $baris->push(array_merge(['Total'], array_map(fn ($f) => $bulan->sum($f), $kolom)));
+        $bagian[] = ['Tabel Rekap Kegiatan', ['Bulan', 'Pemeriksaan Ibu Hamil', 'Pemeriksaan Anak', 'Kegiatan Posyandu', 'Total Pemeriksaan'], $baris];
+    }
+
+    $meta = ['Periode' => $periodeLabel, 'Desa' => $namaDesa, 'Posyandu' => $namaPosyandu];
 @endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>{{ $judulPdf }}</title>
-
+    <title>Laporan {{ $judul }}</title>
     <style>
-        @page { size: A4 landscape; margin: 26px 28px 42px 28px; }
-
-        body { font-family: DejaVu Sans, sans-serif; font-size: 9px; color: #444; }
-
-        .kop { border-bottom: 2px solid #E99AB7; padding-bottom: 8px; margin-bottom: 4px; }
-        .brand { font-size: 8px; font-weight: bold; color: #C9517E; letter-spacing: 1px; }
-        h1 { margin: 3px 0 7px; font-size: 18px; color: #542D3D; }
-        table.meta { width: auto; border-collapse: collapse; margin: 0; }
-        table.meta td { border: 0; padding: 0 22px 0 0; background: none; vertical-align: top; color: #542D3D; }
-        table.meta .k { font-size: 8px; color: #9A8190; }
-        table.meta .v { font-size: 10px; font-weight: bold; }
-
-        h2.bar { margin: 16px 0 6px; padding: 5px 9px; background: #FCE7F0; border-left: 4px solid #C9517E; color: #542D3D; font-size: 10.5px; }
-        p.note { margin: 3px 0 0; font-size: 8px; color: #9A8190; }
-
-        table { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
-        th, td { border: 1px solid #F1D5E0; padding: 5px 6px; vertical-align: middle; }
-        th { background: #FFF7FA; color: #542D3D; text-align: center; font-weight: bold; }
+        @page { size: A4 landscape; margin: 34px 40px 48px 40px; }
+        body { font-family: DejaVu Sans, sans-serif; font-size: 9px; line-height: 1.4; color: #2E262B; }
+        .kop { text-align: center; padding-bottom: 9px; border-bottom: 2px solid #8E2059; }
+        .brand { font-size: 9px; color: #8E2059; }
+        h1 { margin: 3px 0 0; font-size: 16px; color: #2E262B; }
+        table.meta { margin-top: 10px; border-collapse: collapse; }
+        table.meta td { padding: 1px 0; font-size: 9.5px; vertical-align: top; }
+        table.meta td.label { width: 70px; color: #6B5A63; }
+        table.meta td.titik { width: 10px; color: #6B5A63; }
+        h2 { margin: 18px 0 6px; font-size: 10.5px; color: #8E2059; page-break-after: avoid; }
+        table.data { width: 100%; border-collapse: collapse; }
+        .data th, .data td { border: 0.6px solid #B9A7B0; padding: 5px 7px; word-wrap: break-word; }
+        .data th { background: #F9E3EC; color: #2E262B; font-weight: bold; text-align: center; vertical-align: middle; }
+        .data td { text-align: left; vertical-align: top; }
+        .data td.angka, .data td.no { text-align: center; }
+        .data th.no { width: 24px; }
         thead { display: table-header-group; }
         tr { page-break-inside: avoid; }
-        tbody tr:nth-child(even) td { background: #FFFBFC; }
-        td.center, td.num { text-align: center; }
-        td.bold { font-weight: bold; color: #542D3D; }
-        td.empty { text-align: center; padding: 12px; color: #9A8190; }
-        tr.total td { background: #FCE7F0; font-weight: bold; color: #542D3D; }
-
-        .footer { position: fixed; bottom: -26px; left: 0; right: 0; text-align: right; font-size: 8px; color: #9A8190; }
+        .footer { position: fixed; bottom: -30px; left: 0; right: 0; padding-top: 4px; border-top: 0.6px solid #B9A7B0; text-align: right; font-size: 8px; color: #6B5A63; }
     </style>
 </head>
-
 <body>
     <div class="kop">
-        <div class="brand">SI-KIA | Sistem Informasi Kesehatan Ibu dan Anak</div>
-        <h1>{{ $judulPdf }}</h1>
-
-        <table class="meta">
-            <tr>
-                @foreach ($metaPdf as [$k, $v])
-                    <td>
-                        <div class="k">{{ $k }}</div>
-                        <div class="v">{{ $v }}</div>
-                    </td>
-                @endforeach
-            </tr>
-        </table>
+        <div class="brand">SI-KIA | Sistem Monitoring Kesehatan Ibu &amp; Anak</div>
+        <h1>Laporan {{ $judul }}</h1>
     </div>
 
-    {{-- ===== 1. REKAP KESEHATAN ===== --}}
-    @if ($tab === 'rekap-kesehatan')
-
-        <h2 class="bar">Ringkasan</h2>
-        <table>
-            <tbody>
-                <tr>
-                    <td class="bold">Total Ibu Hamil</td>
-                    <td class="center">{{ $ringkasan['ibu_hamil'] }}</td>
-                    <td class="bold">Total Anak</td>
-                    <td class="center">{{ $ringkasan['anak'] }}</td>
-                </tr>
-                <tr>
-                    <td class="bold">Ibu Perlu Perhatian</td>
-                    <td class="center">{{ $ringkasan['ibu_perhatian'] }}</td>
-                    <td class="bold">Anak Stunting</td>
-                    <td class="center">{{ $ringkasan['anak_stunting'] }}</td>
-                </tr>
-            </tbody>
-        </table>
-
-        <h2 class="bar">Rekap Ibu Hamil</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>Kelurahan/Desa</th>
-                    <th>Posyandu</th>
-                    <th>Jumlah Terdaftar</th>
-                    <th>Sudah Diperiksa</th>
-                    <th>Belum Diperiksa</th>
-                    <th>Perlu Perhatian</th>
-                    <th>Risiko Rendah</th>
-                    <th>Risiko Sedang</th>
-                    <th>Risiko Tinggi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($rekapData as $item)
-                    <tr>
-                        <td>{{ $item->kelurahan }}</td>
-                        <td class="bold">{{ $item->posyandu }}</td>
-                        <td class="num">{{ $item->ibu_hamil }}</td>
-                        <td class="num">{{ $item->ibu_diperiksa }}</td>
-                        <td class="num">{{ $item->ibu_belum }}</td>
-                        <td class="num">{{ $item->ibu_perhatian }}</td>
-                        <td class="num">{{ $item->ibu_rendah }}</td>
-                        <td class="num">{{ $item->ibu_sedang }}</td>
-                        <td class="num">{{ $item->ibu_tinggi }}</td>
-                    </tr>
-                @empty
-                    <tr><td colspan="9" class="empty">Belum ada data rekap.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-        <p class="note">Perlu perhatian = jumlah status risiko sedang dan tinggi.</p>
-
-        <h2 class="bar">Rekap Anak</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>Kelurahan/Desa</th>
-                    <th>Posyandu</th>
-                    <th>Jumlah Terdaftar</th>
-                    <th>Sudah Diperiksa</th>
-                    <th>Belum Diperiksa</th>
-                    <th>Perlu Perhatian</th>
-                    <th>Risiko Rendah</th>
-                    <th>Risiko Sedang</th>
-                    <th>Risiko Tinggi</th>
-                    <th>Stunting Normal</th>
-                    <th>Normal Waspada</th>
-                    <th>Pendek</th>
-                    <th>Sangat Pendek</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($rekapData as $item)
-                    <tr>
-                        <td>{{ $item->kelurahan }}</td>
-                        <td class="bold">{{ $item->posyandu }}</td>
-                        <td class="num">{{ $item->anak }}</td>
-                        <td class="num">{{ $item->anak_diperiksa }}</td>
-                        <td class="num">{{ $item->anak_belum }}</td>
-                        <td class="num">{{ $item->anak_perhatian }}</td>
-                        <td class="num">{{ $item->anak_rendah }}</td>
-                        <td class="num">{{ $item->anak_sedang }}</td>
-                        <td class="num">{{ $item->anak_tinggi }}</td>
-                        <td class="num">{{ $item->stunting_normal }}</td>
-                        <td class="num">{{ $item->stunting_waspada }}</td>
-                        <td class="num">{{ $item->stunting_pendek }}</td>
-                        <td class="num">{{ $item->stunting_sangat_pendek }}</td>
-                    </tr>
-                @empty
-                    <tr><td colspan="13" class="empty">Belum ada data rekap.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-        <p class="note">
-            Perlu perhatian = jumlah status risiko sedang dan tinggi.
-            Normal waspada = status stunting normal tetapi risiko sedang atau tinggi.
-        </p>
-
-    {{-- ===== 2. DATA RISIKO ===== --}}
-    @elseif ($tab === 'data-risiko')
-
-        @foreach ([
-            'Data Risiko Ibu Hamil' => [$ibuR, 'Tidak ada data risiko Ibu hamil.'],
-            'Data Risiko Anak'      => [$anakR, 'Tidak ada data risiko Anak.'],
-        ] as $judulTabel => [$daftar, $pesanKosong])
-
-            <h2 class="bar">{{ $judulTabel }}</h2>
-
-            <table>
-                <thead>
-                    <tr>
-                        <th>Nama</th>
-                        <th>Wilayah</th>
-                        <th>Tanggal Pemeriksaan</th>
-                        <th>Indikator</th>
-                        <th>Penanda Risiko</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($daftar as $item)
-                        <tr>
-                            <td class="bold">{{ $item->nama }}</td>
-                            <td>{{ $item->wilayah }} - {{ $item->posyandu }}</td>
-                            <td class="center">{{ $fmtTanggal($item->tanggal) }}</td>
-                            <td>{{ $item->indikator }}</td>
-                            <td>{{ $item->penanda ?: '-' }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="5" class="empty">{{ $pesanKosong }}</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-
+    <table class="meta">
+        @foreach ($meta as $k => $v)
+            <tr>
+                <td class="label">{{ $k }}</td>
+                <td class="titik">:</td>
+                <td><strong>{{ preg_replace('/^(?:' . preg_quote($k, '/') . '\s+)+/iu', '', $rapi((string) $v)) }}</strong></td>
+            </tr>
         @endforeach
+    </table>
 
-    {{-- ===== 3. REKAP KEGIATAN ===== --}}
-    @elseif ($tab === 'rekap-pemeriksaan')
-
-        <h2 class="bar">Rekap Kegiatan dan Pemeriksaan Periode {{ $tanggalMulai->translatedFormat('F Y') }}</h2>
-
-        <table>
-            <thead>
-                <tr>
-                    <th>Bulan</th>
-                    <th>Pemeriksaan Ibu Hamil</th>
-                    <th>Pemeriksaan Anak</th>
-                    <th>Kegiatan Posyandu</th>
-                    <th>Total Pemeriksaan</th>
-                </tr>
-            </thead>
+    @foreach ($bagian as [$judulTabel, $kepala, $baris])
+        <h2 class="{{ str_contains($judulTabel, 'Anak') && ! str_contains($judulTabel, 'Ibu') ? 'anak' : '' }}">{{ $judulTabel }}</h2>
+        @php $anak = str_contains($judulTabel, 'Anak') && ! str_contains($judulTabel, 'Ibu'); @endphp
+        <table class="data {{ $anak ? 'anak' : '' }}">
+            <thead><tr>@foreach ($kepala as $h)<th>{{ $h }}</th>@endforeach</tr></thead>
             <tbody>
-                @foreach ($bulan as $item)
-                    <tr>
-                        <td class="bold">{{ $item->bulan }}</td>
-                        <td class="num">{{ $item->pemeriksaan_ibu }}</td>
-                        <td class="num">{{ $item->pemeriksaan_anak }}</td>
-                        <td class="num">{{ $item->kegiatan_posyandu }}</td>
-                        <td class="num">{{ $item->total_pemeriksaan }}</td>
-                    </tr>
-                @endforeach
-
-                <tr class="total">
-                    <td>Total</td>
-                    <td class="num">{{ $bulan->sum('pemeriksaan_ibu') }}</td>
-                    <td class="num">{{ $bulan->sum('pemeriksaan_anak') }}</td>
-                    <td class="num">{{ $bulan->sum('kegiatan_posyandu') }}</td>
-                    <td class="num">{{ $bulan->sum('total_pemeriksaan') }}</td>
-                </tr>
+                @forelse ($baris as $kolom)
+                    <tr>@foreach ($kolom as $isi)<td class="{{ is_numeric($isi) ? 'angka' : '' }}">{{ $rapi($isi ?? '-') }}</td>@endforeach</tr>
+                @empty
+                    <tr><td colspan="{{ count($kepala) }}">Belum ada data.</td></tr>
+                @endforelse
             </tbody>
         </table>
+    @endforeach
 
-    @endif
-
-    <div class="footer">SI-KIA | Sistem Informasi Kesehatan Ibu dan Anak</div>
+    <div class="footer">SI-KIA | Dicetak {{ now()->translatedFormat('d F Y') }}</div>
 </body>
 </html>

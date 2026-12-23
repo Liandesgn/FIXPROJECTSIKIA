@@ -1,3 +1,4 @@
+{{-- MILIK: SemuaRole | salin ke: resources/views/components/grafik-batang.blade.php --}}
 @props([
     'judul',
     'deskripsi' => null,
@@ -7,22 +8,25 @@
 ])
 
 @php
-    $palet = ['#DB7FA4', '#A56C8B', '#F0B8CE', '#F2B79B'];
+    $j = strtolower($judul);
+    $kelompok = str_contains($j, 'perbandingan') ? null : (str_contains($j, 'anak') ? 'anak' : (str_contains($j, 'ibu') ? 'ibu' : null));
+    $aksen = ['ibu' => '#C9517E', 'anak' => '#2F8C87'][$kelompok] ?? '#7C6A9E';
 
-    // Warna lembut tapi tetap bermakna: hijau aman, kuning waspada, merah tinggi, oranye pendek.
-    $pilihWarna = function (string $nama, int $i) use ($palet) {
+    $pilihWarna = function (string $nama, int $i) use ($aksen) {
         $n = strtolower($nama);
 
         return match (true) {
             str_contains($n, 'sangat')   => '#7F2222',
             str_contains($n, 'tinggi')   => '#B23A36',
-            str_contains($n, 'pendek')   => '#B4541A',
+            str_contains($n, 'pendek')   => '#D9772E',
             str_contains($n, 'waspada'),
             str_contains($n, 'sedang')   => '#F2BC4B',
             str_contains($n, 'rendah'),
-            str_contains($n, 'normal')   => '#2F7049',
-            str_contains($n, 'stunting') => '#A56C8B',
-            default                      => $palet[$i % count($palet)],
+            str_contains($n, 'normal')   => '#3E8E5E',
+            str_contains($n, 'kegiatan') => '#7C6A9E',
+            str_contains($n, 'ibu')      => '#C9517E',
+            str_contains($n, 'anak')     => '#2F8C87',
+            default                      => $aksen,
         };
     };
 
@@ -45,10 +49,15 @@
 @endphp
 
 <section {{ $attributes->class('h-full min-w-0 overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm') }}>
-    <header class="border-b border-[#F7E6ED] px-4 py-3.5 sm:px-5">
-        <h2 class="border-l-4 border-[#E99AB7] pl-3 text-sm font-bold text-[#542D3D] sm:text-base">{{ $judul }}</h2>
+    <header class="border-b border-[#F7E6ED] px-4 py-3.5 sm:px-5" style="border-top: 4px solid {{ $aksen }}">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-[#542D3D] sm:text-base">{{ $judul }}</h2>
+            @if ($kelompok)
+                <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold text-white" style="background: {{ $aksen }}">{{ $kelompok === 'ibu' ? 'Ibu hamil' : 'Anak' }}</span>
+            @endif
+        </div>
         @if ($deskripsi)
-            <p class="mt-0.5 pl-4 text-xs text-slate-500">{{ $deskripsi }}</p>
+            <p class="mt-0.5 text-xs text-slate-500">{{ $deskripsi }}</p>
         @endif
     </header>
 

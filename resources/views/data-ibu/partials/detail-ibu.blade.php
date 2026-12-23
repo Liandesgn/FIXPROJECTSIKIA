@@ -349,17 +349,32 @@
     </div>
 
 
-    {{-- Data Anak: ditampilkan jika ibu sudah memiliki anak --}}
+    {{-- Data Anak: Admin selalu melihat kartu ini, role lain hanya jika sudah ada anak --}}
     @php
         $daftarAnak = $ibu->anak ?? collect();
         $ruteAnak = ($base ?? 'admin') . '.data-anak.show';
+
+        // Tambah anak hanya untuk Admin yang punya izin, dan ibu berstatus Melahirkan
+        // (sama dengan daftar ibu di DataAnakController::ibus).
+        $bisaTambahAnak = $base === 'admin'
+            && $ibu->status_kehamilan === \App\Enums\StatusKehamilanEnum::Melahirkan
+            && auth()->user()?->can('anak.create')
+            && \Illuminate\Support\Facades\Route::has('admin.data-anak.create');
     @endphp
 
-    @if ($daftarAnak->isNotEmpty())
+    @if ($daftarAnak->isNotEmpty() || $bisaTambahAnak)
         <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
             <div class="flex items-center justify-between gap-3 border-b border-[#F1D5E0] bg-[#FCE7F0] px-4 py-3 sm:px-5">
                 <h2 class="text-base font-bold text-[#542D3D]">Data Anak</h2>
-                <span class="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#8E2059]">{{ $daftarAnak->count() }} Anak</span>
+                <div class="flex items-center gap-2">
+                    <span class="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#8E2059]">{{ $daftarAnak->count() }} Anak</span>
+
+                    @if ($bisaTambahAnak)
+                        <a href="{{ route('admin.data-anak.create', ['ibu_id' => $ibu->id]) }}" class="sk-btn sk-btn-sm sk-btn-primary">
+                            Tambah Anak
+                        </a>
+                    @endif
+                </div>
             </div>
 
             <ul class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5">
@@ -385,6 +400,10 @@
                     </li>
                 @endforeach
             </ul>
+
+            @if ($daftarAnak->isEmpty())
+                <p class="px-4 pb-4 text-sm text-slate-600 sm:px-5">Belum ada data anak untuk ibu ini.</p>
+            @endif
         </div>
     @endif
 

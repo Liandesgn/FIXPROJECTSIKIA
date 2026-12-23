@@ -166,12 +166,17 @@ $stuntingSangatPendek = null;
 $stuntingBelumDihitung = null;
 
 if ($stuntingColumn === 'status_stunting') {
+    // Normal + risiko sedang/tinggi = Waspada (aturan sama dengan Admin & Bidan).
     $stuntingNormal = (clone $anakQuery)
         ->where('status_stunting', 'normal')
+        ->where(fn ($q) => $q->whereNull('tingkat_risiko')
+            ->orWhereNotIn('tingkat_risiko', ['sedang', 'tinggi']))
         ->count();
 
     $stuntingWaspada = (clone $anakQuery)
-        ->where('status_stunting', 'waspada')
+        ->where(fn ($q) => $q->where('status_stunting', 'waspada')
+            ->orWhere(fn ($n) => $n->where('status_stunting', 'normal')
+                ->whereIn('tingkat_risiko', ['sedang', 'tinggi'])))
         ->count();
 
     $stuntingPendek = (clone $anakQuery)

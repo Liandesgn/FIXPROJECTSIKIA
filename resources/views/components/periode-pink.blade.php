@@ -1,21 +1,21 @@
 @props(['name' => 'periode', 'value' => null, 'clearable' => false, 'hanyaScript' => false])
 
 @if ($hanyaScript)
-    {{-- Kalender untuk <input type="date" data-pink-date>, dipanggil dari layouts/app --}}
+    {{-- Kalender untuk semua <input type="date"> (kecuali yang diberi data-native), dipanggil dari layouts/app --}}
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
             const asli = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
             const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
-        document.querySelectorAll('input[type="date"][data-pink-date]').forEach(function (input) {
+        document.querySelectorAll('input[type="date"]:not([data-native])').forEach(function (input) {
             const wrap = document.createElement('div');
             wrap.className = 'relative' + (input.classList.contains('mt-1.5') ? ' mt-1.5' : '');
             input.parentNode.insertBefore(wrap, input);
 
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border-2 border-[#C9517E]/60 bg-white px-3.5 text-left text-sm font-semibold text-[#542D3D] outline-none transition hover:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+            btn.className = 'flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border-2 border-[#C9517E]/60 bg-white px-3.5 text-left text-sm font-semibold text-[#542D3D] outline-none transition hover:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40 disabled:cursor-not-allowed disabled:bg-[#FFF7FA] disabled:text-[#8A6B78] disabled:hover:border-[#C9517E]/60';
 
             const panel = document.createElement('div');
             panel.className = 'absolute left-0 top-full z-40 mt-2 hidden w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-[#E99AB7] bg-white p-3 shadow-xl shadow-[#C9517E]/15';
@@ -25,10 +25,14 @@
             input.tabIndex = -1;
 
             let lihat = new Date();
+            let modeTahun = false;
+
+            // Tanggal lahir tidak boleh melewati hari ini
+            if (input.name === 'tgl_lahir' && !input.max) input.max = iso(new Date());
 
             function label() {
                 const v = input.value;
-                btn.innerHTML = '<span>' + (v ? v.split('-').reverse().join('/') : 'Pilih tanggal') + '</span><span aria-hidden="true">📅</span>';
+                btn.innerHTML = (v ? '<span>' + v.split('-').reverse().join('/') + '</span>' : '<span class="text-slate-400">dd/mm/yyyy</span>') + '<svg class="h-4 w-4 shrink-0 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path stroke-linecap="round" d="M8 3v4m8-4v4M3 10h18"/></svg>';
             }
 
             function tombol(teks, kelas, aksi) {
@@ -55,13 +59,37 @@
                 kepala.className = 'flex items-center justify-between rounded-lg bg-[#FCE7F0] p-1';
                 const panah = 'h-8 w-8 rounded-md text-lg font-bold text-[#B83265] hover:bg-white';
                 const judul = document.createElement('span');
-                judul.className = 'text-sm font-bold text-[#542D3D]';
-                judul.textContent = BULAN[bl] + ' ' + th;
+                judul.className = 'flex items-center gap-1 text-sm font-bold text-[#542D3D]';
+                judul.textContent = BULAN[bl];
+                // Klik tahun untuk membuka daftar tahun di dalam kalender
+                const bukaTahun = tombol(th + (modeTahun ? ' ▴' : ' ▾'), 'whitespace-nowrap rounded-md px-2 py-1 text-sm font-bold text-[#8E2059] hover:bg-white', () => { modeTahun = !modeTahun; gambar(); });
+                bukaTahun.setAttribute('aria-label', 'Pilih tahun');
+                judul.appendChild(bukaTahun);
+                // ‹ › ganti bulan, tahun dipilih dari daftar
+                const geser = (teks, nama, t, b) => {
+                    const el = tombol(teks, panah, () => { lihat = new Date(t, b, 1); gambar(); });
+                    el.setAttribute('aria-label', nama);
+                    return el;
+                };
                 kepala.append(
-                    tombol('‹', panah, () => { lihat = new Date(th, bl - 1, 1); gambar(); }),
+                    geser('‹', 'Bulan sebelumnya', th, bl - 1),
                     judul,
-                    tombol('›', panah, () => { lihat = new Date(th, bl + 1, 1); gambar(); })
+                    geser('›', 'Bulan berikutnya', th, bl + 1)
                 );
+
+                if (modeTahun) {
+                    const daftar = document.createElement('div');
+                    daftar.className = 'mt-2 grid max-h-56 grid-cols-4 gap-1 overflow-y-auto';
+                    const sekarang = new Date().getFullYear();
+                    const awal = input.min ? Number(input.min.slice(0, 4)) : sekarang - 80;
+                    const akhir = input.max ? Number(input.max.slice(0, 4)) : sekarang + 5;
+                    for (let t = akhir; t >= awal; t--) {
+                        daftar.appendChild(tombol(t, 'h-9 rounded-lg text-sm font-semibold ' + (t === th ? 'bg-[#B83265] text-white' : 'text-[#542D3D] hover:bg-[#FCE7F0]'),
+                            () => { lihat = new Date(t, bl, 1); modeTahun = false; gambar(); }));
+                    }
+                    panel.append(kepala, daftar);
+                    return;
+                }
 
                 const grid = document.createElement('div');
                 grid.className = 'mt-2 grid grid-cols-7 gap-1 text-center';
@@ -95,8 +123,10 @@
             btn.addEventListener('click', function () {
                 if (!panel.classList.contains('hidden')) return panel.classList.add('hidden');
                 lihat = input.value ? new Date(input.value + 'T00:00') : new Date();
+                modeTahun = false;
                 gambar();
                 panel.classList.remove('hidden');
+                panel.scrollIntoView({ block: 'nearest' });
             });
 
             input.labels.forEach(l => l.addEventListener('click', e => { e.preventDefault(); btn.click(); }));
@@ -111,6 +141,14 @@
                 set(v) { asli.set.call(this, v); label(); }
             });
 
+            // Tombol ikut nonaktif kalau input-nya nonaktif atau hanya baca
+            function kunci() {
+                btn.disabled = input.disabled || input.readOnly;
+                if (btn.disabled) panel.classList.add('hidden');
+            }
+            new MutationObserver(kunci).observe(input, { attributes: true, attributeFilter: ['disabled', 'readonly'] });
+
+            kunci();
             label();
         });
     });

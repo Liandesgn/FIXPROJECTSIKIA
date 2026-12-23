@@ -34,9 +34,9 @@ class LaporanPdfController extends Controller
         $data['tab'] = $tab;
         $data['judul'] = $judulTab[$tab];
 
-        $data['periodeLabel'] = \Carbon\Carbon::parse(
-            $data['tanggalMulai']
-        )->translatedFormat('F Y');
+        $data['periodeLabel'] = $data['periode']
+            ? $data['tanggalMulai']->translatedFormat('F Y')
+            : 'Tahun ' . $data['tahun'];
 
         $data['ibuRisiko'] = $data['dataRisiko']
             ->where('jenis', 'Ibu Hamil')
@@ -50,7 +50,7 @@ class LaporanPdfController extends Controller
             ->setPaper('a4', 'landscape');
 
         return $pdf->download(
-            'laporan-' . $tab . '-' . $data['periode'] . '.pdf'
+            'laporan-' . $tab . '-' . ($data['periode'] ?? $data['tahun']) . '.pdf'
         );
     }
 }
