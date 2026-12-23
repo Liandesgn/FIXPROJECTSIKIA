@@ -17,37 +17,9 @@
     $hasFlash = session()->has('success') || session()->has('status') || session()->has('message') || session()->has('error');
 
     // Lebar kolom form pencarian: ada filter wilayah hanya untuk Super Admin
-    $colSearch = $readOnly ? 'md:col-span-5' : 'md:col-span-6';
+    $colSearch = $readOnly ? 'md:col-span-4' : 'md:col-span-6';
     $colStatus = $readOnly ? 'md:col-span-3' : 'md:col-span-4';
-    $colBtn    = $readOnly ? 'md:col-span-1' : 'md:col-span-2';
-
-    // Nama desa/kelurahan tanpa awalan ganda
-    $formatNamaWilayah = function ($kelurahanDesa) {
-        if (! $kelurahanDesa) {
-            return null;
-        }
-
-        $jenis = ucfirst(strtolower($kelurahanDesa->jenis ?? 'Desa'));
-        $nama  = preg_replace('/^(?:(?:Desa|Kelurahan)\s*)+/i', '', trim($kelurahanDesa->nama_kelurahan_desa ?? ''));
-
-        return trim($jenis . ' ' . $nama);
-    };
-
-    // Nama Puskesmas tanpa awalan ganda
-    $formatNamaPuskesmas = function ($nama) {
-        $nama = preg_replace('/^(?:Puskesmas\s*)+/i', '', trim($nama ?? ''));
-
-        return $nama === '' ? null : 'Puskesmas ' . $nama;
-    };
-
-    // Ambil RW dari wilayah kerja (aman bila relasi belum dimuat)
-    $ambilRw = function ($wilayah) {
-        $rw = $wilayah->relationLoaded('rw')
-            ? $wilayah->getRelation('rw')
-            : (method_exists($wilayah, 'rw') ? $wilayah->rw()->first() : null);
-
-        return $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : null;
-    };
+    $colBtn    = 'md:col-span-2';
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -74,8 +46,7 @@
 
         @if (!$readOnly)
             @can('user.create')
-                <a href="{{ route('admin.ibu.create') }}"
-                   class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:w-auto">
+                <a href="{{ route('admin.ibu.create') }}" class="sk-btn sk-btn-primary sk-btn-add">
                     <span class="text-lg leading-none">+</span> Registrasi Ibu
                 </a>
             @endcan
@@ -83,10 +54,10 @@
     </div>
 
     {{-- Daftar --}}
-    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    <div class="rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
         {{-- Pencarian + filter status (+ filter wilayah khusus Super Admin) --}}
-        <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
+        <div class="rounded-t-2xl border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
 
             <form method="GET" action="{{ url()->current() }}" class="grid grid-cols-1 gap-3 md:grid-cols-12">
                 <div class="relative {{ $colSearch }}">
@@ -99,41 +70,24 @@
 
                 @if ($readOnly)
                     <div class="md:col-span-3">
-                        <label for="filterWilayah" class="sr-only">Filter wilayah</label>
-                        <select id="filterWilayah" name="wilayah_kerja_id" onchange="this.form.submit()"
-                                class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
-                            <option value="">Semua wilayah</option>
-                            @foreach ($listWilayah as $wilayah)
-                                @php
-                                    // Desa — RW — Puskesmas, supaya tiap pilihan berbeda
-                                    $labelOpsi = collect([
-                                        $formatNamaWilayah($wilayah->kelurahanDesa) ?? 'Wilayah #' . $wilayah->id,
-                                        $ambilRw($wilayah),
-                                        $formatNamaPuskesmas($wilayah->puskesmas?->nama_puskesmas),
-                                    ])->filter()->implode(' — ');
-                                @endphp
-                                <option value="{{ $wilayah->id }}" @selected((string) request('wilayah_kerja_id') === (string) $wilayah->id)>
-                                    {{ $labelOpsi }}
-                                </option>
-                            @endforeach
-                        </select>
+                        @include('partials.filter-wilayah', ['listWilayah' => $listWilayah, 'placeholder' => 'Semua wilayah'])
                     </div>
                 @endif
 
                 <div class="{{ $colStatus }}">
-                    <label for="filterStatus" class="sr-only">Filter status akun</label>
-                    <select id="filterStatus" name="status" onchange="this.form.submit()"
-                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
-                        <option value="">Semua status akun</option>
-                        @foreach ($statuses as $status)
-                            <option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ $status->label() }}</option>
-                        @endforeach
-                    </select>
+                    <x-filter-pink
+                        name="status"
+                        label="Filter status akun"
+                        placeholder="Semua status akun"
+                        :options="collect($statuses)->map(fn ($st) => ['value' => $st->value, 'label' => $st->label()])->all()"
+                        :selected="request('status')"
+                        :search="false"
+                        submit
+                    />
                 </div>
 
                 <div class="{{ $colBtn }}">
-                    <button type="submit"
-                            class="w-full rounded-xl bg-[#C9517E] px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
+                    <button type="submit" class="sk-btn sk-btn-primary">
                         Cari
                     </button>
                 </div>
@@ -213,13 +167,11 @@
                                                 @method('PATCH')
 
                                                 @if ($isActive)
-                                                    <button type="submit"
-                                                            class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-amber-500 px-3 text-xs font-bold text-amber-950 shadow-sm transition hover:bg-amber-600 focus:outline-none focus:ring-4 focus:ring-amber-200 active:scale-[0.97]">
+                                                    <button type="submit" class="sk-btn sk-btn-sm sk-btn-off">
                                                         Nonaktifkan
                                                     </button>
                                                 @else
-                                                    <button type="submit"
-                                                            class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200 active:scale-[0.97]">
+                                                    <button type="submit" class="sk-btn sk-btn-sm sk-btn-on">
                                                         Aktifkan
                                                     </button>
                                                 @endif
@@ -231,7 +183,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-12 text-center">
+                            <td colspan="{{ $readOnly ? 5 : 6 }}" class="px-5 py-12 text-center">
                                 <p class="font-bold text-[#542D3D]">{{ request('search') ? 'Data tidak ditemukan.' : 'Belum ada data ibu.' }}</p>
                             </td>
                         </tr>
@@ -241,9 +193,8 @@
         </div>
 
         {{-- Pagination --}}
-        <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+        <div class="rounded-b-2xl border-t border-[#F1D5E0] bg-white px-4 py-3">
             @if ($pg)
-
                 <x-pagination :paginator="$pg" satuan="data" />
             @else
                 <p class="text-xs font-medium text-slate-600">Total {{ $total }} data</p>

@@ -1,4 +1,3 @@
-
 <div class="space-y-5">
     <div>
         <h2 class="text-base font-bold text-[#C9517E]">
@@ -11,8 +10,8 @@
         </p>
     </div>
 
-    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0]">
-        <div class="grid grid-cols-12 gap-3 border-b border-[#F1D5E0] bg-[#FCE7F0]/40 px-4 py-3 text-xs font-bold uppercase text-[#542D3D]">
+    <div class="overflow-hidden rounded-2xl border-[1.5px] border-[#E99AB7]">
+        <div class="grid grid-cols-12 gap-3 max-sm:hidden border-b border-[#F1D5E0] bg-[#FCE7F0]/40 px-4 py-3 text-xs font-bold uppercase text-[#542D3D]">
             <div class="col-span-3">Jenis Vitamin</div>
             <div class="col-span-2">Dosis</div>
             <div class="col-span-2">Status</div>
@@ -20,7 +19,7 @@
         </div>
 
         @forelse (($jadwalVitamin ?? []) as $vitamin)
-            <div class="grid grid-cols-12 items-start gap-3 border-b border-[#F1D5E0]/70 px-4 py-3 last:border-b-0">
+            <div class="grid grid-cols-12 max-sm:flex max-sm:flex-col items-start gap-3 border-b border-[#F1D5E0]/70 px-4 py-3 last:border-b-0">
                 <div class="col-span-3 text-sm font-semibold text-[#542D3D]">
                     {{ $vitamin->jenis_vitamin }}
                 </div>
@@ -87,14 +86,14 @@
 <div class="space-y-2">
     @if (($jadwalVitamin ?? collect())->contains(fn ($vitamin) => $vitamin->dapat_diberikan))
 
-        <label class="grid cursor-pointer grid-cols-2 items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-3 transition hover:border-[#E99AB7] hover:bg-[#FCE7F0]/40">
+        <label class="grid cursor-pointer grid-cols-2 items-center gap-3 rounded-xl border-[1.5px] border-[#D4739A] bg-white px-4 py-3 transition hover:border-[#B83265] has-[:checked]:border-[#B83265] has-[:checked]:bg-[#FCE7F0] hover:bg-[#FCE7F0]/40">
             <span class="flex items-center gap-2.5">
                 <input
                     type="radio"
                     name="id_jadwal_vitamin"
                     value=""
                     @checked($vitaminDipilih === null || $vitaminDipilih === '')
-                    class="h-4 w-4 border-[#E99AB7] text-[#C9517E] focus:ring-[#C9517E]"
+                    class="h-4 w-4 border-[#E99AB7] accent-[#B83265] text-[#B83265] focus:ring-[#C9517E]"
                 >
                 <span class="text-sm font-semibold text-[#542D3D]">
                     Tidak diberikan
@@ -105,14 +104,14 @@
 
         @foreach (($jadwalVitamin ?? []) as $vitamin)
             @if ($vitamin->dapat_diberikan)
-                <label class="grid cursor-pointer grid-cols-2 items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-3 transition hover:border-[#E99AB7] hover:bg-[#FCE7F0]/40">
+                <label class="grid cursor-pointer grid-cols-2 items-center gap-3 rounded-xl border-[1.5px] border-[#D4739A] bg-white px-4 py-3 transition hover:border-[#B83265] has-[:checked]:border-[#B83265] has-[:checked]:bg-[#FCE7F0] hover:bg-[#FCE7F0]/40">
                     <span class="flex items-center gap-2.5">
                         <input
                             type="radio"
                             name="id_jadwal_vitamin"
                             value="{{ $vitamin->id_jadwal_vitamin }}"
                             @checked((string) $vitaminDipilih === (string) $vitamin->id_jadwal_vitamin)
-                            class="h-4 w-4 border-[#E99AB7] text-[#C9517E] focus:ring-[#C9517E]"
+                            class="h-4 w-4 border-[#E99AB7] accent-[#B83265] text-[#B83265] focus:ring-[#C9517E]"
                         >
                         <span class="text-sm font-semibold text-[#542D3D]">
                             {{ $vitamin->jenis_vitamin }}

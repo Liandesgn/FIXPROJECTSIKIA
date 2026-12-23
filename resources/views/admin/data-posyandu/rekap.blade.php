@@ -55,7 +55,7 @@
         @endif
 
         <button type="submit"
-                class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                class="sk-btn sk-btn-primary">
             Tampilkan
         </button>
     </form>

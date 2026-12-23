@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Profil Saya')
@@ -63,7 +62,31 @@
         . e(filled($value) ? $value : '-') . '</dd>'
         . '</div>';
 
-    $adaWilayah = $wk || $kecamatan || $puskesmas;
+    // Judul bagian & nama kolom: ibu = Alamat, admin/bidan/kader = Wilayah Kerja
+    $labelWilayah = $isIbu ? 'Alamat' : 'Wilayah Kerja';
+
+    $isiWilayah = $wk?->label();
+
+    // Bidan & kader: cukup sampai desa, tanpa RW
+    if (in_array($roleKey, ['bidan', 'kader'])) {
+        $namaDesa = $wk?->masterDesa?->nama_desa;
+
+        $isiWilayah = $namaDesa
+            ? 'Desa ' . $namaDesa
+            : trim(preg_replace('/\bR[TW]\b\.?\s*\d+\s*[,\/\-]?\s*/i', '', $wk?->label() ?? ''), ' ,/-');
+    }
+
+    // Ibu: alamat lengkap sampai RT
+    if ($isIbu) {
+        $nomorRt = $user->ibu?->rt?->nomor_rt;
+
+        $isiWilayah = collect([
+            rtrim($wk?->label() ?? '', ' /'),
+            $nomorRt ? 'RT ' . $nomorRt : null,
+        ])->filter()->implode(' / ');
+    }
+
+    $adaWilayah = filled($isiWilayah) || $kecamatan || $puskesmas;
 @endphp
 
 <div class="mx-auto w-full max-w-4xl space-y-5">
@@ -102,7 +125,7 @@
             </div>
 
             {{-- Panel kanan --}}
-            <div class="min-w-0 flex-1 p-6">
+            <div class="min-w-0 flex-1 p-4 sm:p-6">
 
                 <h3 class="mb-4 flex items-center gap-2 text-sm font-bold text-[#542D3D]">
                     <span class="h-4 w-1 rounded-full bg-[#C9517E]"></span>
@@ -119,13 +142,13 @@
                 @if ($adaWilayah)
                     <h3 class="mb-4 mt-8 flex items-center gap-2 text-sm font-bold text-[#542D3D]">
                         <span class="h-4 w-1 rounded-full bg-[#C9517E]"></span>
-                        Wilayah Tugas
+                        {{ $isIbu ? 'Wilayah' : $labelWilayah }}
                     </h3>
 
                     <dl class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
-                        @if ($wk)
-                            {!! $field('Wilayah Kerja', $wk->label(), 'pin', true) !!}
+                        @if (filled($isiWilayah))
+                            {!! $field($labelWilayah, $isiWilayah, 'pin', true) !!}
                         @endif
 
                         @if ($kecamatan)
@@ -156,7 +179,7 @@
                 </p>
             </div>
 
-            <dl class="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2">
+            <dl class="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2 sm:p-6">
 
                 {!! $field('NIK', $user->ibu?->nik, 'idcard') !!}
 

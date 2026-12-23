@@ -9,7 +9,7 @@
     }
 
     $nomorAwal     = $ibu->firstItem() ?? 1;
-    $sedangMencari = request()->hasAny(['search', 'risiko', 'periode']);
+    $sedangMencari = request()->hasAny(['search', 'risiko', 'tanggal']);
 
     $kontrol = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
 
@@ -32,89 +32,59 @@
         <div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800">{{ session('success') }}</div>
     @endif
 
+    <div class="grid gap-3 {{ $jadwalAktif ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : '' }}">
     {{-- Kegiatan yang sedang berlangsung --}}
-    <div class="space-y-3">
+    <div class="flex flex-col gap-3">
         @forelse ($jadwalHariIni as $j)
-            @php
-                $dipilih = $jadwalAktif?->id_jadwal_pemeriksaan === $j->id_jadwal_pemeriksaan;
-            @endphp
+            @php $dipilih = $jadwalAktif?->id_jadwal_pemeriksaan === $j->id_jadwal_pemeriksaan; @endphp
 
             <a href="{{ route('bidan.pemeriksaan-ibu.index', ['jadwal_pemeriksaan' => $j->id_jadwal_pemeriksaan]) }}"
                @if ($dipilih) aria-current="true" @endif
-               class="block overflow-hidden rounded-2xl border bg-white shadow-sm transition hover:shadow-md {{ $dipilih ? 'border-[#C9517E] ring-2 ring-[#E99AB7]/40' : 'border-[#F1D5E0]' }}">
-
-                <div class="flex items-center gap-2 border-b border-[#F1D5E0] bg-[#FCE7F0] px-4 py-2">
-                    <span class="relative flex h-2.5 w-2.5">
-                        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none"></span>
-                        <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-600"></span>
-                    </span>
-                    <span class="text-xs font-bold uppercase tracking-wide text-emerald-800">Sedang Berlangsung</span>
-                </div>
-
-                <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+               class="block flex-1 rounded-2xl border bg-white px-5 py-4 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md {{ $dipilih ? 'border-[#C9517E] ring-2 ring-[#E99AB7]/40' : 'border-[#F1D5E0]' }}">
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0">
-                        <p class="text-xs font-semibold text-slate-500">Nama Kegiatan</p>
-                        <p class="mt-0.5 break-words text-xl font-bold text-[#542D3D]">{{ $j->jadwal->jenis_kegiatan }}</p>
+                        <h2 class="break-words text-base font-bold text-[#542D3D]">{{ $j->jadwal->jenis_kegiatan }}</h2>
+                        <p class="mt-1 text-sm font-medium text-slate-700">Kegiatan {{ now()->format('d/m/Y') }} - {{ $j->jadwal->lokasi ?? '-' }}</p>
+                        <p class="mt-0.5 text-xs font-medium text-slate-600">Pukul {{ \Illuminate\Support\Carbon::parse($j->jadwal->waktu)->format('H:i') }}</p>
                     </div>
-
-                    <div class="flex flex-wrap gap-2 text-sm font-semibold text-[#542D3D]">
-                        <span class="rounded-lg bg-[#FCE7F0] px-3 py-1.5">Pukul {{ \Illuminate\Support\Carbon::parse($j->jadwal->waktu)->format('H:i') }} WIB</span>
-                        <span class="rounded-lg bg-[#FCE7F0] px-3 py-1.5">{{ $j->jadwal->lokasi }}</span>
-                    </div>
+                    <span class="inline-flex w-fit items-center gap-1.5 rounded-full border border-green-300 bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
+                        <span class="h-2 w-2 rounded-full bg-green-500" aria-hidden="true"></span>
+                        Berlangsung
+                    </span>
                 </div>
             </a>
         @empty
-            <div class="rounded-2xl border border-dashed border-[#E99AB7] bg-white p-4 text-sm font-medium text-slate-600">
-                Tidak ada jadwal pemeriksaan ibu hamil hari ini.
+            <div class="flex flex-col gap-2 rounded-2xl border border-[#F1D5E0] bg-white px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-[#542D3D]">Informasi Pemeriksaan Ibu Hamil Hari Ini</h2>
+                    <p class="mt-1 text-sm font-medium text-slate-700">Tidak ada jadwal pemeriksaan ibu hamil hari ini.</p>
+                </div>
+                <span class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">Tidak Ada Kegiatan</span>
             </div>
         @endforelse
     </div>
 
-        {{-- Ringkasan kedatangan pemeriksaan --}}
     @if ($jadwalAktif)
-        <div class="space-y-3">
-
-            {{-- Jumlah kedatangan dan belum diperiksa --}}
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-
-                <div class="rounded-2xl border border-green-200 bg-white p-4 shadow-sm">
-                    <p class="text-sm font-semibold text-slate-600">
-                        Jumlah Kedatangan
-                    </p>
-
-                    <p class="mt-1 text-3xl font-bold text-green-700">
-                        {{ $jumlahKedatangan }}
-                    </p>
-
-                    <p class="mt-1 text-xs text-slate-500">
-                        Ibu sudah diperiksa
-                    </p>
-                </div>
-
-                <div class="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
-                    <p class="text-sm font-semibold text-slate-600">
-                        Belum Diperiksa
-                    </p>
-
-                    <p class="mt-1 text-3xl font-bold text-amber-600">
-                        {{ $jumlahBelumDiperiksa }}
-                    </p>
-
-                    <p class="mt-1 text-xs text-slate-500">
-                        Ibu belum diperiksa
-                    </p>
-                </div>
-
+        <div class="grid grid-cols-2 gap-3">
+            <div class="flex flex-col justify-center rounded-2xl border border-green-200 bg-white px-4 py-3 shadow-sm">
+                <p class="text-2xl font-bold leading-none text-green-700">{{ $jumlahKedatangan }}</p>
+                <p class="mt-2 text-sm font-bold text-[#542D3D]">Sudah diperiksa</p>
+                <p class="text-xs font-medium text-slate-500">Ibu hadir</p>
             </div>
-
+            <div class="flex flex-col justify-center rounded-2xl border border-amber-200 bg-white px-4 py-3 shadow-sm">
+                <p class="text-2xl font-bold leading-none text-amber-600">{{ $jumlahBelumDiperiksa }}</p>
+                <p class="mt-2 text-sm font-bold text-[#542D3D]">Belum diperiksa</p>
+                <p class="text-xs font-medium text-slate-500">Ibu belum diperiksa</p>
+            </div>
         </div>
     @endif
+    </div>
 
     {{-- Daftar --}}
-    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    <div class="rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
         {{-- Pencarian + Filter --}}
-        <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
+        <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4 rounded-t-2xl">
             <form method="GET" action="{{ route('bidan.pemeriksaan-ibu.index') }}" class="flex flex-col gap-3 lg:flex-row lg:items-center">
                 @if ($jadwalAktif)
                     <input type="hidden" name="jadwal_pemeriksaan" value="{{ $jadwalAktif->id_jadwal_pemeriksaan }}">
@@ -129,27 +99,21 @@
 
                 <div class="lg:w-44">
                     <label for="filterRisiko" class="sr-only">Filter risiko</label>
-                    <select id="filterRisiko" name="risiko" class="{{ $kontrol }}">
-                        <option value="">Semua Risiko</option>
-                        @foreach (['tinggi', 'sedang', 'rendah'] as $r)
-                            <option value="{{ $r }}" @selected(request('risiko') === $r)>Risiko {{ ucfirst($r) }}</option>
-                        @endforeach
-                    </select>
+                    <x-filter-pink
+    :name="'risiko'"
+    placeholder="Semua Risiko"
+    :options="collect(['tinggi', 'sedang', 'rendah'])->map(fn ($r) => ['value' => $r, 'label' => 'Risiko ' . ucfirst($r)])->all()"
+    :selected="request('risiko')"
+    submit
+/>
                 </div>
 
-                <div class="lg:w-48">
-                    <label for="filterPeriode" class="sr-only">Filter periode</label>
-                    <select id="filterPeriode" name="periode" class="{{ $kontrol }}">
-                        <option value="">Semua Periode</option>
-                        @foreach (($periodes ?? []) as $p)
-                            <option value="{{ $p }}" @selected(request('periode') === $p)>
-                                {{ \Illuminate\Support\Carbon::createFromFormat('!Y-m', $p)->translatedFormat('F Y') }}
-                            </option>
-                        @endforeach
-                    </select>
+                <div class="lg:w-52">
+                    <input type="date" name="tanggal" value="{{ request('tanggal') }}" data-pink-date data-melayang
+                           aria-label="Filter tanggal" onchange="this.form.submit()">
                 </div>
 
-                <button type="submit" class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                <button type="submit" class="sk-btn sk-btn-primary">
                     Cari
                 </button>
 
@@ -218,20 +182,20 @@
                             <td class="whitespace-nowrap px-3 py-3.5 sm:px-4">
                                 <div class="flex items-center justify-center gap-2">
                                     <a href="{{ route('bidan.pemeriksaan-ibu.show', $item->id) }}"
-                                       class="{{ $btnAksi }} bg-[#C9517E] text-white hover:bg-[#B7436D]">
+                                       class="sk-btn sk-btn-sm sk-btn-secondary">
                                         Detail
                                     </a>
 
                                     @if ($pemeriksaanHariIni)
                                         {{-- Edit: sama dengan tombol Edit lain --}}
                                         <a href="{{ route('bidan.pemeriksaan-ibu.edit', [$item->id, $pemeriksaanHariIni->id]) }}"
-                                           class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
+                                           class="sk-btn sk-btn-sm sk-btn-edit">
                                             Edit
                                         </a>
                                     @elseif ($jadwalAktif)
                                         {{-- Input: putih bergaris pink, terang dan senada --}}
                                         <a href="{{ route('bidan.pemeriksaan-ibu.create', ['ibu' => $item->id, 'jadwal_pemeriksaan' => $jadwalAktif->id_jadwal_pemeriksaan]) }}"
-                                           class="{{ $btnAksi }} border border-[#C9517E] bg-white text-[#C9517E] hover:bg-[#FCE7F0]">
+                                           class="sk-btn sk-btn-sm sk-btn-input">
                                             Input
                                         </a>
                                     @else
@@ -254,7 +218,7 @@
         </div>
 
         {{-- Pagination --}}
-        <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+        <div class="rounded-b-2xl border-t border-[#F1D5E0] bg-white px-4 py-3">
             @php
                 $pg     = $ibu;
             @endphp

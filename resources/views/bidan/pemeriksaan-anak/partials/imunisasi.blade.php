@@ -1,4 +1,3 @@
-
 <div class="space-y-5">
     <div>
         <h2 class="text-base font-bold text-[#C9517E]">
@@ -10,8 +9,8 @@
         </p>
     </div>
 
-    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0]">
-        <div class="grid grid-cols-12 gap-3 border-b border-[#F1D5E0] bg-[#FCE7F0]/40 px-4 py-3 text-xs font-bold uppercase text-[#542D3D]">
+    <div class="overflow-hidden rounded-2xl border-[1.5px] border-[#E99AB7]">
+        <div class="grid grid-cols-12 gap-3 max-sm:hidden border-b border-[#F1D5E0] bg-[#FCE7F0]/40 px-4 py-3 text-xs font-bold uppercase text-[#542D3D]">
             <div class="col-span-2">Usia</div>
             <div class="col-span-3">Jenis imunisasi</div>
             <div class="col-span-2">Dosis &amp; cara pemberian</div>
@@ -20,7 +19,7 @@
         </div>
 
         @forelse (($jadwalImunisasi ?? []) as $jadwal)
-            <div class="grid grid-cols-12 items-start gap-3 border-b border-[#F1D5E0]/70 px-4 py-3 last:border-b-0">
+            <div class="grid grid-cols-12 max-sm:flex max-sm:flex-col items-start gap-3 border-b border-[#F1D5E0]/70 px-4 py-3 last:border-b-0">
                 <div class="col-span-2 text-xs font-semibold text-[#542D3D]">
                     {{ $jadwal->usia_tampil ?? '-' }}
                 </div>
@@ -99,14 +98,14 @@
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 @foreach ($pilihanVaksin as $jadwal)
-                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-3 transition hover:border-[#E99AB7] hover:bg-[#FCE7F0]/30">
+                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] border-[#D4739A] bg-white px-4 py-3 transition hover:border-[#B83265] has-[:checked]:border-[#B83265] has-[:checked]:bg-[#FCE7F0] hover:bg-[#FCE7F0]/30">
                         <input
                             type="checkbox"
                             name="id_jadwal_imunisasi[]"
                             value="{{ $jadwal->id_jadwal_imunisasi }}"
                             data-jenis="{{ $jadwal->jenis_vaksin }}"
                             @checked(in_array((string) $jadwal->id_jadwal_imunisasi, $vaksinTerpilihLama, true))
-                            class="mt-0.5 h-4 w-4 rounded border-[#E99AB7] text-[#C9517E] focus:ring-[#E99AB7]/40"
+                            class="mt-0.5 h-4 w-4 rounded border-[#E99AB7] accent-[#B83265] text-[#B83265] focus:ring-[#E99AB7]/40"
                         >
 
                         <span class="min-w-0">
@@ -138,7 +137,7 @@
                         type="text"
                         value="{{ \Carbon\Carbon::parse($pemeriksaan->tgl_pemeriksaan)->format('d/m/Y') }}"
                         readonly
-                        class="mt-1.5 w-full rounded-xl border border-[#F1D5E0] bg-slate-50 px-3.5 py-3 text-sm text-slate-600"
+                        class="mt-1.5 w-full rounded-xl border-[1.5px] border-[#D4739A] bg-[#FFF7FA] px-3.5 py-2.5 text-sm text-slate-600"
                     >
                 </div>
 
@@ -150,7 +149,7 @@
                         type="text"
                         value="Posyandu (otomatis)"
                         readonly
-                        class="mt-1.5 w-full rounded-xl border border-[#F1D5E0] bg-slate-50 px-3.5 py-3 text-sm text-slate-600"
+                        class="mt-1.5 w-full rounded-xl border-[1.5px] border-[#D4739A] bg-[#FFF7FA] px-3.5 py-2.5 text-sm text-slate-600"
                     >
                 </div>
             </div>

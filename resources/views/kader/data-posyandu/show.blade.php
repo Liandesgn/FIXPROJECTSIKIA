@@ -112,7 +112,7 @@
 
                         @foreach ($periodeOptions as $periode)
                             <option value="{{ $periode }}">
-                                {{ Carbon::createFromFormat('Y-m', $periode)->translatedFormat('F Y') }}
+                                {{ Carbon::createFromFormat('!Y-m', $periode)->translatedFormat('F Y') }}
                             </option>
                         @endforeach
                     </select>
@@ -183,7 +183,7 @@
                             </td>
 
                             <td class="whitespace-nowrap px-3 py-3.5 text-sm text-slate-800 sm:px-4">
-                                @if ($dBulan !== null)
+                                @if ($usiaBulan !== null)
                                     @if (intdiv($usiaBulan, 12) > 0)
                                         {{ intdiv($usiaBulan, 12) }} th
                                     @endif
@@ -205,7 +205,7 @@
 
                                     {{-- Detail --}}
                                     <a href="{{ route($routePrefix . '.data-anak.show', $anak->anak_id) }}"
-                                       class="{{ $btnAksi }} bg-[#C9517E] text-white hover:bg-[#B7436D]">
+                                       class="sk-btn sk-btn-sm sk-btn-secondary">
                                         Detail
                                     </a>
 
@@ -217,7 +217,7 @@
                                                 'anak' => $anak->anak_id,
                                                 'pemeriksaan' => $anak->pemeriksaan_id,
                                             ]) }}"
-                                           class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
+                                           class="sk-btn sk-btn-sm sk-btn-edit">
                                             Edit
                                         </a>
 
@@ -228,7 +228,7 @@
                                                 'kegiatan' => $kegiatan->id,
                                                 'anak' => $anak->anak_id,
                                             ]) }}"
-                                           class="{{ $btnAksi }} bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]">
+                                           class="sk-btn sk-btn-sm sk-btn-input">
                                             Input
                                         </a>
 

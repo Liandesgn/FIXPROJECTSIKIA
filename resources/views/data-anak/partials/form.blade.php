@@ -1,6 +1,6 @@
 @php
-    $fieldClass = 'mt-1.5 w-full rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
-    $cellClass = 'w-full rounded-xl border border-[#F1D5E0] bg-white px-3.5 py-2 text-sm text-gray-900 outline-none placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40 disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-300 disabled:placeholder:text-slate-300';
+    $fieldClass = 'mt-1.5 w-full rounded-xl border-[1.5px] border-[#D4739A] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+    $cellClass = 'w-full rounded-xl border-[1.5px] border-[#D4739A] bg-white px-3.5 py-2 text-sm text-gray-900 outline-none placeholder:text-slate-400 focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40 disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-300 disabled:placeholder:text-slate-300';
     $labelClass = 'text-sm font-semibold text-[#542D3D]';
     $errorClass = 'mt-1 text-xs font-medium text-red-600';
     $jk = old('jenis_kelamin', $anak->jenis_kelamin ?? '');
@@ -66,11 +66,13 @@
 
 <input type="hidden" name="kembali_ke_ibu_id" value="{{ $selectedIbuId ?? '' }}">
 
-<div class="grid grid-cols-1 gap-x-7 gap-y-5 sm:grid-cols-2">
+<h3 class="border-b border-[#F1D5E0] pb-2 text-sm font-bold uppercase tracking-wide text-[#C9517E]">Data Anak</h3>
+
+<div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
     <div class="sm:col-span-2">
         <label for="ibu_id" class="{{ $labelClass }}">Ibu <span class="text-[#C9517E]">*</span></label>
-        <select id="ibu_id" name="ibu_id" class="{{ $fieldClass }}">
+        <select id="ibu_id" data-pink data-pink-orang name="ibu_id" class="{{ $fieldClass }}">
             <option value="">Pilih Ibu</option>
             @foreach ($ibus as $i)
                 <option value="{{ $i->id }}"
@@ -231,19 +233,7 @@
     </section>
 @endforeach
 
-<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-    <a href="{{ !empty($selectedIbuId)
-            ? route('admin.data-ibu.show', $selectedIbuId)
-            : route('admin.data-anak.index') }}"
-       class="inline-flex w-full justify-center rounded-xl border border-[#E99AB7] bg-white px-10 py-3 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] sm:w-auto">
-        Batal
-    </a>
-
-    <button type="submit"
-            class="inline-flex w-full justify-center rounded-xl bg-[#C9517E] px-10 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
-        Simpan
-    </button>
-</div>
+<x-form-actions :cancel="!empty($selectedIbuId) ? route('admin.data-ibu.show', $selectedIbuId) : route('admin.data-anak.index')" />
 
 <script>
 (function () {

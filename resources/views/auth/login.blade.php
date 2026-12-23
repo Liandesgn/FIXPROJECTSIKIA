@@ -105,7 +105,7 @@
                                 <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus
                                        autocomplete="email" inputmode="email" enterkeyhint="next"
                                        placeholder="nama@gmail.com"
-                                       class="w-full rounded-xl border border-[#E2C3D0] bg-white py-3.5 pl-12 pr-4 text-base text-gray-800 shadow-sm outline-none transition placeholder:text-gray-400 hover:border-[#E99AB7] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/20 sm:text-sm">
+                                       class="w-full rounded-xl border-[1.5px] border-[#D4739A] bg-white py-3.5 pl-12 pr-4 text-base text-gray-800 shadow-sm outline-none transition placeholder:text-gray-400 hover:border-[#B83265] focus:border-[#B83265] focus:ring-4 focus:ring-[#E99AB7]/20 sm:text-sm">
                             </div>
                         </div>
 
@@ -121,7 +121,7 @@
                                 <input id="password" type="password" name="password" required
                                        autocomplete="current-password" enterkeyhint="go"
                                        placeholder="Masukkan password"
-                                       class="w-full rounded-xl border border-[#E2C3D0] bg-white py-3.5 pl-12 pr-12 text-base text-gray-800 shadow-sm outline-none transition placeholder:text-gray-400 hover:border-[#E99AB7] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/20 sm:text-sm">
+                                       class="w-full rounded-xl border-[1.5px] border-[#D4739A] bg-white py-3.5 pl-12 pr-12 text-base text-gray-800 shadow-sm outline-none transition placeholder:text-gray-400 hover:border-[#B83265] focus:border-[#B83265] focus:ring-4 focus:ring-[#E99AB7]/20 sm:text-sm">
 
                                 {{-- Tombol tampil/sembunyikan password --}}
                                 <button type="button" id="togglePassword" aria-label="Tampilkan password" aria-pressed="false"

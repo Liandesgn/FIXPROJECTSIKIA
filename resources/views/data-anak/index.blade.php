@@ -105,7 +105,7 @@
 
     $labelFilter = function ($w) use ($base, $namaDesa) {
         if (in_array($base, ['bidan', 'kader'], true)) {
-            return 'Posyandu RW ' . str_pad(
+            return 'RW ' . str_pad(
                 (string) ($w->nomor_rw ?? ''),
                 3,
                 '0',
@@ -117,10 +117,20 @@
     };
 
     $placeholderFilter = in_array($base, ['bidan', 'kader'], true)
-        ? 'Pilih Posyandu'
+        ? 'Pilih RW'
         : 'Desa/Kelurahan';
 
     $inputClass = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-500 hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
+@endphp
+
+@php
+    // Bidan/Kader: daftar RW. Admin: desa/kelurahan dikelompokkan per Puskesmas.
+    $perRw = in_array($base, ['bidan', 'kader'], true);
+    $opsiWilayah = $daftarWilayah->map(fn ($w) => [
+        'value' => $w->id,
+        'label' => $labelFilter($w),
+        'group' => $perRw ? null : 'Puskesmas ' . (preg_replace('/^(?:Puskesmas\s*)+/i', '', trim($w->puskesmas?->nama_puskesmas ?? '')) ?: '-'),
+    ])->sortBy(fn ($o) => $o['group'] . '|' . $o['label'], SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -180,31 +190,20 @@
                             {{ $placeholderFilter }}
                         </label>
 
-                        <select
-                            id="filterWilayah"
-                            name="{{ $namaFilter }}"
-                            onchange="this.form.submit()"
-                            class="{{ $inputClass }}"
-                        >
-                            <option value="">
-                                {{ $placeholderFilter }}
-                            </option>
-
-                            @foreach ($daftarWilayah as $w)
-                                <option
-                                    value="{{ $w->id }}"
-                                    @selected((string) request($namaFilter) === (string) $w->id)
-                                >
-                                    {{ $labelFilter($w) }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <x-filter-pink
+                            :name="$namaFilter"
+                            placeholder="{{ $placeholderFilter }}"
+                            :options="$opsiWilayah"
+                            :selected="request($namaFilter)"
+                            panel-class="sm:min-w-[18rem]"
+                            submit
+                        />
                     </div>
                 @endif
 
                 <button
                     type="submit"
-                    class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40"
+                    class="sk-btn sk-btn-primary"
                 >
                     Cari
                 </button>
@@ -218,9 +217,9 @@
                     <tr>
                         <th class="whitespace-nowrap px-3 py-3 sm:px-4">No</th>
                         <th class="whitespace-nowrap px-3 py-3 sm:px-4">Nama Anak</th>
-                        <th class="whitespace-nowrap px-4 py-3">Tempat, Tgl Lahir</th>
-                        <th class="whitespace-nowrap px-4 py-3">Jenis Kelamin</th>
-                        <th class="whitespace-nowrap px-4 py-3">Usia</th>
+                        <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Tempat, Tgl Lahir</th>
+                        <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Jenis Kelamin</th>
+                        <th class="hidden whitespace-nowrap px-4 py-3 lg:table-cell">Usia</th>
                         <th class="whitespace-nowrap px-4 py-3">Status Perhatian</th>
                         <th class="whitespace-nowrap px-3 py-3 text-center sm:px-4">Aksi</th>
                     </tr>
@@ -241,6 +240,9 @@
 
                                 <p class="text-xs text-slate-700">
                                     NIK {{ $a->nik_anak ?? '-' }}
+                                </p>
+                                <p class="mt-1 text-xs text-slate-700 lg:hidden">
+                                    {{ $a->jenis_kelamin ?? '-' }} &middot; {{ $formatUsia($a->tgl_lahir) }}
                                 </p>
                             </td>
 
@@ -280,7 +282,7 @@
                                 <div class="flex items-center justify-center gap-2">
                                     <a
                                         href="{{ route($base . '.data-anak.show', $a) }}"
-                                        class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-[#C9517E] px-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:h-8"
+                                        class="sk-btn sk-btn-sm sk-btn-secondary"
                                     >
                                         Detail
                                     </a>
@@ -289,7 +291,7 @@
                                         @can('anak.update')
                                             <a
                                                 href="{{ route('admin.data-anak.edit', $a) }}"
-                                                class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:h-8"
+                                                class="sk-btn sk-btn-sm sk-btn-edit"
                                             >
                                                 Edit
                                             </a>

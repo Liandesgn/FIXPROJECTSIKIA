@@ -3,6 +3,7 @@
 @section('title', 'Riwayat Konsultasi')
 
 @section('content')
+<x-tema-konsultasi />
 <div class="min-h-screen bg-white px-5 py-5 sm:px-7">
 
     <div class="mb-5">
@@ -28,7 +29,7 @@
             </a>
         </div>
 
-        <div class="divide-y divide-gray-100">
+        <div class="h-[calc(clamp(18rem,60dvh,36rem)_+_4.5rem)] overflow-y-auto divide-y divide-gray-100">
 
            @forelse ($riwayat as $sesi)
     @php

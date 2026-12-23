@@ -3,6 +3,7 @@
 @section('title', 'Konsultasi')
 
 @section('content')
+<x-tema-konsultasi />
 <div class="min-h-screen bg-white px-5 py-5 sm:px-7">
 
     {{-- Judul halaman --}}
@@ -139,12 +140,16 @@
             </p>
 
             <!-- Status online Ibu -->
-                    @php
-                        $terakhirAktif = $konsultasi->ibu->user?->last_activity_at;
+                @php
+                    $terakhirAktif = $konsultasi->ibu->user?->last_activity_at;
 
-                        $ibuOnline = $terakhirAktif &&
-                            $terakhirAktif->greaterThan(now()->subMinute());
-                    @endphp
+                    $terakhirAktif = $terakhirAktif
+                        ? \Carbon\Carbon::parse($terakhirAktif)
+                        : null;
+
+                    $ibuOnline = $terakhirAktif &&
+                        $terakhirAktif->greaterThan(now()->subMinute());
+                @endphp
 
                     <div id="status-ibu" class="mt-1 flex items-center gap-1.5">
                         <span
@@ -733,4 +738,3 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endsection
-

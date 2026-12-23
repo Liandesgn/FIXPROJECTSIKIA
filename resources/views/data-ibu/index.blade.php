@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Data Ibu')
@@ -130,7 +129,7 @@
    // Label dropdown sesuai role.
 $labelFilter = function ($w) use ($base, $namaDesa) {
     if (in_array($base, ['bidan', 'kader'], true)) {
-        return 'Posyandu RW ' . str_pad(
+        return 'RW ' . str_pad(
             (string) ($w->nomor_rw ?? ''),
             3,
             '0',
@@ -142,7 +141,7 @@ $labelFilter = function ($w) use ($base, $namaDesa) {
 };
 
 $placeholderFilter = in_array($base, ['bidan', 'kader'], true)
-    ? 'Pilih Posyandu'
+    ? 'Pilih RW'
     : 'Desa/Kelurahan';
 
 
@@ -152,6 +151,16 @@ $placeholderFilter = in_array($base, ['bidan', 'kader'], true)
     };
 @endphp
 
+
+@php
+    // Bidan/Kader: daftar RW. Admin: desa/kelurahan dikelompokkan per Puskesmas.
+    $perRw = in_array($base, ['bidan', 'kader'], true);
+    $opsiWilayah = $daftarWilayah->map(fn ($w) => [
+        'value' => $w->id,
+        'label' => $labelFilter($w),
+        'group' => $perRw ? null : 'Puskesmas ' . (preg_replace('/^(?:Puskesmas\s*)+/i', '', trim($w->puskesmas?->nama_puskesmas ?? '')) ?: '-'),
+    ])->sortBy(fn ($o) => $o['group'] . '|' . $o['label'], SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
+@endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
 
@@ -200,27 +209,14 @@ $placeholderFilter = in_array($base, ['bidan', 'kader'], true)
                             {{ $placeholderFilter }}
                         </label>
 
-                        <select
-                            id="filterWilayah"
-                            name="{{ $namaFilterWilayah }}"
-                            onchange="this.form.submit()"
-                            class="{{ $inputClass }}"
-                        >
-                            <option value="">{{ $placeholderFilter }}</option>
-
-                            @foreach ($daftarWilayah as $w)
-                                @php
-                                    $nilaiW = $nilaiFilterWilayah($w);
-                                @endphp
-
-                                <option
-                                    value="{{ $nilaiW }}"
-                                    @selected((string) request($namaFilterWilayah) === (string) $nilaiW)
-                                >
-                                    {{ $labelFilter($w) }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <x-filter-pink
+                            :name="$namaFilterWilayah"
+                            placeholder="{{ $placeholderFilter }}"
+                            :options="$opsiWilayah"
+                            :selected="request($namaFilterWilayah)"
+                            panel-class="sm:min-w-[18rem]"
+                            submit
+                        />
                     </div>
                 @endif
 
@@ -229,26 +225,16 @@ $placeholderFilter = in_array($base, ['bidan', 'kader'], true)
                         Filter status kehamilan
                     </label>
 
-                    <select
-                        id="filterStatus"
+                    <x-filter-pink
                         name="status_kehamilan"
-                        onchange="this.form.submit()"
-                        class="{{ $inputClass }}"
-                    >
-                        <option value="">Semua status kehamilan</option>
-
-                        @foreach ($statuses as $s)
-                            <option
-                                value="{{ $s->value }}"
-                                @selected(request('status_kehamilan') === $s->value)
-                            >
-                                {{ $s->label() }}
-                            </option>
-                        @endforeach
-                    </select>
+                        placeholder="Semua status kehamilan"
+                        :options="collect($statuses)->map(fn ($s) => ['value' => $s->value, 'label' => $s->label()])->all()"
+                        :selected="request('status_kehamilan')"
+                        submit
+                    />
                 </div>
 
-                <button type="submit" class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                <button type="submit" class="sk-btn sk-btn-primary">
                     Cari
                 </button>
             </form>
@@ -319,14 +305,14 @@ $placeholderFilter = in_array($base, ['bidan', 'kader'], true)
                             <td class="whitespace-nowrap px-4 py-3.5">
                                 <div class="flex items-center justify-center gap-2">
                                     @if ($detail)
-                                        <a href="{{ $detail }}" class="inline-flex h-8 items-center justify-center rounded-lg bg-[#C9517E] px-3 text-xs font-bold text-white shadow-sm hover:bg-[#B7436D]">
+                                        <a href="{{ $detail }}" class="sk-btn sk-btn-sm sk-btn-secondary">
                                             Detail
                                         </a>
                                     @endif
 
                                     @if ($isAdmin)
                                         @can('ibu.update')
-                                            <a href="{{ route('admin.data-ibu.edit', $ibu) }}" class="inline-flex h-8 items-center justify-center rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm hover:bg-[#DD87A8]">
+                                            <a href="{{ route('admin.data-ibu.edit', $ibu) }}" class="sk-btn sk-btn-sm sk-btn-edit">
                                                 Edit
                                             </a>
                                         @endcan
@@ -336,7 +322,7 @@ $placeholderFilter = in_array($base, ['bidan', 'kader'], true)
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="px-5 py-12 text-center">
+                            <td colspan="7" class="px-5 py-12 text-center">
                                 <p class="font-bold text-[#542D3D]">
                                     {{ $sedangMencari ? 'Data tidak ditemukan.' : 'Belum ada data ibu.' }}
                                 </p>
@@ -432,14 +418,14 @@ $placeholderFilter = in_array($base, ['bidan', 'kader'], true)
 
                     <div class="flex justify-end gap-2">
                         @if ($detail)
-                            <a href="{{ $detail }}" class="inline-flex h-9 items-center justify-center rounded-lg bg-[#C9517E] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#B7436D]">
+                            <a href="{{ $detail }}" class="sk-btn sk-btn-sm sk-btn-secondary">
                                 Detail
                             </a>
                         @endif
 
                         @if ($isAdmin)
                             @can('ibu.update')
-                                <a href="{{ route('admin.data-ibu.edit', $ibu) }}" class="inline-flex h-9 items-center justify-center rounded-lg bg-[#E99AB7] px-4 text-xs font-bold text-[#542D3D] shadow-sm hover:bg-[#DD87A8]">
+                                <a href="{{ route('admin.data-ibu.edit', $ibu) }}" class="sk-btn sk-btn-sm sk-btn-edit">
                                     Edit
                                 </a>
                             @endcan

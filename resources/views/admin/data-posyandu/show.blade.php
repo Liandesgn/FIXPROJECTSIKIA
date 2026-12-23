@@ -71,7 +71,7 @@
         </div>
 
         <a href="{{ route($base . '.data-posyandu.index') }}"
-           class="inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30 active:scale-[0.98]">
+           class="sk-btn sk-btn-secondary sk-btn-kecil">
             Kembali
         </a>
     </div>
@@ -218,16 +218,16 @@
                                                 'kegiatan' => $kegiatan->id,
                                                 'anak' => $p->anak_id,
                                                 'pemeriksaan' => $p->pemeriksaan_id,
-                                            ])
-                                           class="{{ $btnAksi }}">
+                                            ]) }}"
+                                           class="sk-btn sk-btn-sm sk-btn-edit">
                                             Edit
                                         </a>
                                     @else
                                         <a href="{{ route($base . '.data-posyandu.pemeriksaan.create', [
                                                 'kegiatan' => $kegiatan->id,
                                                 'anak' => $p->anak_id,
-                                            ])
-                                           class="{{ $btnAksi }}">
+                                            ]) }}"
+                                           class="sk-btn sk-btn-sm sk-btn-input">
                                             Input
                                         </a>
                                     @endif

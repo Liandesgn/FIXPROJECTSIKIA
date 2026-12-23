@@ -39,7 +39,6 @@
     );
 @endphp
 
-
 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
     {{-- Nama --}}
@@ -48,16 +47,8 @@
             Nama Lengkap <span class="text-[#C9517E]">*</span>
         </label>
 
-        <input
-            id="name"
-            type="text"
-            name="name"
-            value="{{ old('name', $user?->name) }}"
-            placeholder="Nama lengkap"
-            required
-            maxlength="255"
-            class="{{ $fieldClass }}"
-        >
+        <input id="name" type="text" name="name" value="{{ old('name', $user?->name) }}"
+               placeholder="Nama lengkap" required maxlength="255" class="{{ $fieldClass }}">
 
         @error('name')
             <p class="{{ $errorClass }}">{{ $message }}</p>
@@ -70,16 +61,8 @@
             Email <span class="text-[#C9517E]">*</span>
         </label>
 
-        <input
-            id="email"
-            type="email"
-            name="email"
-            value="{{ old('email', $user?->email) }}"
-            placeholder="nama@gmail.com"
-            required
-            maxlength="255"
-            class="{{ $fieldClass }}"
-        >
+        <input id="email" type="email" name="email" value="{{ old('email', $user?->email) }}"
+               placeholder="nama@gmail.com" required maxlength="255" class="{{ $fieldClass }}">
 
         @error('email')
             <p class="{{ $errorClass }}">{{ $message }}</p>
@@ -102,17 +85,9 @@
             @endif
         </label>
 
-        <input
-            id="password"
-            type="password"
-            name="password"
-            placeholder="Masukkan tepat 8 karakter"
-            {{ $user ? '' : 'required' }}
-            minlength="8"
-            maxlength="8"
-            autocomplete="new-password"
-            class="{{ $fieldClass }}"
-        >
+        <input id="password" type="password" name="password" placeholder="Masukkan tepat 8 karakter"
+               {{ $user ? '' : 'required' }} minlength="8" maxlength="8" autocomplete="new-password"
+               class="{{ $fieldClass }}">
 
         <p class="mt-1 text-xs font-medium text-slate-600">
             Password harus tepat 8 karakter.
@@ -129,21 +104,11 @@
             Nomor HP <span class="text-[#C9517E]">*</span>
         </label>
 
-        <input
-            id="phone"
-            type="tel"
-            name="phone"
-            value="{{ old('phone', $user?->phone) }}"
-            required
-            minlength="10"
-            maxlength="13"
-            inputmode="numeric"
-            pattern="[0-9]{10,13}"
-            title="Nomor HP wajib berupa angka sebanyak 10 sampai 13 digit"
-            oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 13)"
-            placeholder="08xxxxxxxxxx"
-            class="{{ $fieldClass }}"
-        >
+        <input id="phone" type="tel" name="phone" value="{{ old('phone', $user?->phone) }}"
+               required minlength="10" maxlength="13" inputmode="numeric" pattern="[0-9]{10,13}"
+               title="Nomor HP wajib berupa angka sebanyak 10 sampai 13 digit"
+               oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 13)"
+               placeholder="08xxxxxxxxxx" class="{{ $fieldClass }}">
 
         <p class="mt-1 text-xs font-medium text-slate-600">
             Wajib diisi, hanya angka, 10–13 digit.
@@ -154,34 +119,35 @@
         @enderror
     </div>
 
-  {{-- Wilayah Kerja: pilih Desa/Kelurahan --}}
-<div class="sm:col-span-2">
-    @include('partials.dropdown-bertingkat', [
-        'ddId' => 'wilayah_kerja',
-        'ddLabel' => 'Wilayah Kerja',
-        'ddPlaceholder' => 'Pilih Desa/Kelurahan',
-        'ddHint' => '',
-        'ddLevels' => [
-            [
-                'title' => 'Pilih Desa / Kelurahan',
-                'items' => $itemsDesa,
+    {{-- Wilayah Kerja: pilih Desa/Kelurahan --}}
+    <div class="sm:col-span-2">
+        @include('partials.dropdown-bertingkat', [
+            'ddId' => 'wilayah_kerja',
+            'ddLabel' => 'Wilayah Kerja',
+            'ddPlaceholder' => 'Pilih Desa/Kelurahan',
+            'ddHint' => '',
+            'ddLevels' => [
+                [
+                    'title' => 'Pilih Desa / Kelurahan',
+                    'items' => $itemsDesa,
+                ],
             ],
-        ],
-        'ddHidden' => [
-            [
-                'name' => 'kelurahan_desa_id',
-                'level' => 0,
-                'value' => $desaTerpilih,
+            'ddHidden' => [
+                [
+                    'name' => 'kelurahan_desa_id',
+                    'level' => 0,
+                    'value' => $desaTerpilih,
+                ],
             ],
-        ],
-        'ddSelected' => [
-            $desaTerpilih,
-        ],
-    ])
+            'ddSelected' => [
+                $desaTerpilih,
+            ],
+        ])
 
-    @error('kelurahan_desa_id')
-        <p class="{{ $errorClass }}">{{ $message }}</p>
-    @enderror
+        @error('kelurahan_desa_id')
+            <p class="{{ $errorClass }}">{{ $message }}</p>
+        @enderror
+    </div>
 </div>
 
 @once
@@ -209,9 +175,7 @@
 
                     const btn = document.createElement('button');
                     btn.type = 'button';
-
                     btn.className = 'absolute inset-y-0 right-0 flex items-center px-3.5 text-gray-500 transition hover:text-[#C9517E] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C9517E]';
-
                     btn.setAttribute('aria-label', 'Tampilkan password');
                     btn.setAttribute('aria-pressed', 'false');
                     btn.innerHTML = eye;
@@ -223,10 +187,7 @@
                         btn.innerHTML = hidden ? eyeOff : eye;
 
                         btn.setAttribute('aria-pressed', String(hidden));
-                        btn.setAttribute(
-                            'aria-label',
-                            hidden ? 'Sembunyikan password' : 'Tampilkan password'
-                        );
+                        btn.setAttribute('aria-label', hidden ? 'Sembunyikan password' : 'Tampilkan password');
                     });
 
                     wrap.appendChild(btn);

@@ -47,19 +47,6 @@
 
         return 'Puskesmas ' . $nama;
     };
-
-    // Ambil RW dari wilayah kerja (aman bila relasi belum dimuat)
-    $ambilRw = function ($wilayah) {
-        if (! $wilayah) {
-            return null;
-        }
-
-        $rw = $wilayah->relationLoaded('rw')
-            ? $wilayah->getRelation('rw')
-            : (method_exists($wilayah, 'rw') ? $wilayah->rw()->first() : null);
-
-        return $rw?->nomor_rw ? 'RW ' . $rw->nomor_rw : null;
-    };
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
@@ -87,7 +74,7 @@
         @if (!$readOnly)
             @can('user.create')
                 <a href="{{ route('admin.kader.create') }}"
-                   class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:w-auto">
+                   class="sk-btn sk-btn-primary sk-btn-add">
                     <span class="text-lg leading-none">+</span> Tambah Kader
                 </a>
             @endcan
@@ -95,10 +82,10 @@
     </div>
 
     {{-- Daftar --}}
-    <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    <div class="rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
         {{-- Pencarian (+ filter wilayah khusus Super Admin) --}}
-        <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
+        <div class="rounded-t-2xl border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
             <form method="GET" action="{{ url()->current() }}" class="flex flex-col gap-3 sm:flex-row">
                 <div class="relative flex-1">
                     <label for="searchInput" class="sr-only">Cari kader</label>
@@ -113,31 +100,12 @@
 
                 @if ($readOnly)
                     <div class="sm:w-72">
-                        <label for="wilayahFilter" class="sr-only">Filter wilayah kerja</label>
-                        <select id="wilayahFilter" name="wilayah_kerja_id" onchange="this.form.submit()"
-                                class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
-                            <option value="">Semua wilayah kerja</option>
-
-                            @foreach ($listWilayah as $wilayah)
-                                @php
-                                    // Desa — RW — Puskesmas, supaya tiap pilihan berbeda
-                                    $labelOpsi = collect([
-                                        $formatNamaWilayah($wilayah->kelurahanDesa),
-                                        $ambilRw($wilayah),
-                                        $formatNamaPuskesmas($wilayah->puskesmas?->nama_puskesmas),
-                                    ])->filter()->implode(' — ');
-                                @endphp
-
-                                <option value="{{ $wilayah->id }}" @selected((string) request('wilayah_kerja_id') === (string) $wilayah->id)>
-                                    {{ $labelOpsi }}
-                                </option>
-                            @endforeach
-                        </select>
+                        @include('partials.filter-wilayah', ['listWilayah' => $listWilayah, 'tanpaRw' => true])
                     </div>
                 @endif
 
                 <button type="submit"
-                        class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98]">
+                        class="sk-btn sk-btn-primary">
                     Cari
                 </button>
             </form>
@@ -208,7 +176,7 @@
                                     <div class="flex items-center justify-center gap-2">
                                         @can('user.update')
                                             <a href="{{ route('admin.kader.edit', $kader->id) }}"
-                                               class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.97]">
+                                               class="sk-btn sk-btn-sm sk-btn-edit">
                                                 Edit
                                             </a>
                                         @endcan
@@ -219,7 +187,7 @@
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit"
-                                                        class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-200 active:scale-[0.97]">
+                                                        class="sk-btn sk-btn-sm sk-btn-delete">
                                                     Hapus
                                                 </button>
                                             </form>
@@ -242,7 +210,7 @@
         </div>
 
         {{-- Pagination --}}
-        <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+        <div class="rounded-b-2xl border-t border-[#F1D5E0] bg-white px-4 py-3">
             @if ($pg)
 
                 <x-pagination :paginator="$pg" satuan="data" />

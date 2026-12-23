@@ -14,7 +14,7 @@
     $kartu = [
         ['Jumlah Kegiatan', $jumlahKegiatan ?? 0, 'M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z'],
         ['Anak Diperiksa', $jumlahAnakDiperiksa ?? 0, 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4 14v-6l-2-4h12l-2 4v6'],
-        ['Posyandu Aktif', $posyanduAktif ?? 0, 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6h'],
+        ['Posyandu Aktif', $posyanduAktif ?? 0, 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6'],
     ];
 
     $sedangMencari = request()->hasAny(['search', 'periode']);
@@ -59,19 +59,17 @@
 
                 <div class="sm:w-56">
                     <label for="filterPeriode" class="sr-only">Filter periode</label>
-                    <select id="filterPeriode" name="periode" onchange="this.form.submit()"
-                            class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
-                        <option value="">Semua Periode</option>
-                        @foreach ($periodes as $p)
-                            <option value="{{ $p }}" @selected(request('periode') === $p)>
-                                {{ \Illuminate\Support\Carbon::createFromFormat('!Y-m', $p)->translatedFormat('F Y') }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <x-filter-pink
+    :name="'periode'"
+    placeholder="Semua Periode"
+    :options="collect($periodes ?? [])->map(fn ($p) => ['value' => $p, 'label' => \Illuminate\Support\Carbon::createFromFormat('!Y-m', $p)->translatedFormat('F Y')])->all()"
+    :selected="request('periode')"
+    submit
+/>
                 </div>
 
                 <button type="submit"
-                        class="rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                        class="sk-btn sk-btn-primary">
                     Cari
                 </button>
 
@@ -112,7 +110,7 @@
 
                             <td class="whitespace-nowrap px-3 py-3.5 text-center sm:px-4">
                                 <a href="{{ route($base . '.data-posyandu.show', $k) }}"
-                                   class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#C9517E] px-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
+                                   class="sk-btn sk-btn-sm sk-btn-secondary">
                                     Detail
                                 </a>
                             </td>

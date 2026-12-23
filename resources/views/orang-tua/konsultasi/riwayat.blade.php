@@ -1,105 +1,42 @@
-
 @extends('layouts.app')
 
-@section('title', 'Konsultasi Bidan')
+@section('title', 'Riwayat Konsultasi')
 
 @section('content')
-<div class="min-h-screen bg-white px-6 py-5 sm:px-7">
-
-    {{-- Judul halaman --}}
+<x-tema-konsultasi />
+<div class="min-h-screen bg-white px-5 py-5 sm:px-7">
     <div class="mb-5">
-        <h1 class="text-[22px] font-bold text-gray-900">
-            Konsultasi Bidan
-        </h1>
-        <p class="mt-1 text-xs text-gray-600">
-            Konsultasi Bidan / Riwayat
-        </p>
+        <h1 class="text-[22px] font-bold text-gray-900">Riwayat Konsultasi - {{ $bidan->user->name ?? 'Bidan' }}</h1>
+        <p class="mt-1 text-xs text-gray-600">Konsultasi / Riwayat</p>
     </div>
 
-    {{-- Panel Riwayat --}}
-    <div class="w-full max-w-[560px] overflow-hidden rounded-xl border border-gray-200 bg-white">
-
-        {{-- Header panel --}}
+    <div class="w-full overflow-hidden rounded-xl border border-gray-200 bg-white">
         <div class="flex min-h-[53px] items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
-
-            <a href="{{ route('ibu.konsultasi.index') }}"
-               class="inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-300 px-3 py-1.5 text-[10px] font-medium text-gray-700 hover:bg-gray-100">
-                <span class="text-sm">←</span>
-                Kembali ke chat
-            </a>
-
-            <h2 class="text-xs font-semibold text-gray-800">
-                Riwayat Konsultasi
-            </h2>
-
-            <span class="shrink-0 text-[9px] text-gray-500">
-                Sesi yang sudah selesai
-            </span>
+            <h2 class="text-xs font-semibold text-gray-800">Sesi Konsultasi Selesai</h2>
+            <a href="{{ route('ibu.konsultasi.index') }}" class="rounded-md border border-gray-300 px-3 py-1.5 text-[10px] font-medium">Kembali ke Chat</a>
         </div>
 
-        {{-- Daftar sesi --}}
-        <div class="min-h-[385px] space-y-2 bg-white px-4 py-4">
-
-            @forelse ($riwayat as $item)
-                @php
-                    $pesanTerakhir = $item->pesan->first();
-                @endphp
-
-                <div class="flex min-h-[66px] items-center justify-between gap-3 rounded-lg border border-gray-300 bg-white px-4 py-2.5">
-
-                    <div class="min-w-0 flex-1">
-                        <p class="text-[11px] font-semibold text-gray-800">
-                            {{ $item->tanggal_sesi?->translatedFormat('l, d/m/Y') ?? 'Tanggal tidak tersedia' }}
-                        </p>
-
-                        <p class="mt-0.5 text-[9px] text-gray-500">
-                            {{ $bidan->user->name ?? 'Bidan' }}
-                        </p>
-
-                        <p class="mt-2 truncate text-[9px] text-gray-500">
-                            {{ $pesanTerakhir?->isi ?? 'Belum ada pesan.' }}
-                        </p>
+        <div class="h-[calc(clamp(18rem,60dvh,36rem)_+_4.5rem)] overflow-y-auto divide-y divide-gray-100">
+            @forelse ($riwayat as $sesi)
+                <a href="{{ route('ibu.konsultasi.riwayat.show', ['konsultasi' => $konsultasi->id, 'sesi' => $sesi->id]) }}"
+                   class="flex items-center gap-3 px-4 py-3 transition hover:bg-[#FFF7FA]">
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FCE7F0] text-xs font-bold text-[#C9517E]">
+                        {{ strtoupper(substr($bidan->user->name ?? 'B', 0, 1)) }}
                     </div>
-
-                    <a href="{{ route('ibu.konsultasi.riwayat.show', [
-                        'konsultasi' => $konsultasi->id,
-                        'sesi' => $item->id,
-                    ]) }}"
-                       class="flex h-7 w-[65px] shrink-0 items-center justify-center rounded-md bg-gray-300 text-[10px] font-semibold text-gray-800 transition hover:bg-gray-400">
-                        Buka
-                    </a>
-
-                </div>
-
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="truncate text-xs font-semibold text-gray-800">{{ $bidan->user->name ?? 'Bidan' }}</p>
+                            <span class="text-[10px] text-gray-500">{{ ($sesi->tanggal_sesi ?? $sesi->selesai_at)?->locale('id')->translatedFormat('d F Y') ?? '-' }}</span>
+                        </div>
+                        <p class="mt-1 truncate text-[10px] text-gray-500">{{ $sesi->pesan->first()?->isi ?? 'Tidak ada pesan dalam sesi ini.' }}</p>
+                        <span class="mt-1 inline-block rounded-full bg-[#FCE7F0] px-2 py-0.5 text-[9px] font-semibold text-[#C9517E]">Selesai</span>
+                    </div>
+                    <span class="shrink-0 text-gray-400">&rsaquo;</span>
+                </a>
             @empty
-                <div class="flex min-h-[340px] flex-col items-center justify-center text-center">
-                    <p class="text-sm font-semibold text-gray-700">
-                        Belum ada riwayat konsultasi
-                    </p>
-                    <p class="mt-1 text-xs text-gray-500">
-                        Sesi konsultasi yang sudah selesai akan muncul di sini.
-                    </p>
-                </div>
+                <p class="px-4 py-14 text-center text-xs text-gray-500">Belum ada riwayat konsultasi.</p>
             @endforelse
-
         </div>
-
-        {{-- Footer seperti wireframe, tetapi nonaktif --}}
-        <div class="border-t border-gray-200 px-3 py-3">
-            <div class="flex items-center gap-2">
-                <input type="text"
-                       disabled
-                       placeholder="Tulis pesan untuk Bidan..."
-                       class="h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-[11px] text-gray-400 placeholder:text-gray-400">
-
-                <button type="button"
-                        disabled
-                        class="h-9 w-[78px] shrink-0 rounded-lg bg-gray-300 text-xs font-semibold text-gray-600">
-                    Kirim
-                </button>
-            </div>
-        </div>
-
     </div>
 </div>
 @endsection

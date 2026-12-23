@@ -9,48 +9,61 @@
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-    <script>
+        <script>
         // Tema SweetAlert2 SI-KIA
+        const sikiaKelasPopup = {
+            popup: 'rounded-3xl p-6 sm:p-8 shadow-2xl',
+            title: 'text-lg font-bold leading-snug text-[#542D3D]',
+            htmlContainer: 'text-sm leading-6 text-gray-500',
+            actions: 'mt-5 gap-3',
+            confirmButton: 'sk-btn sk-btn-primary',
+            cancelButton: 'sk-btn sk-btn-secondary'
+        };
+
+        // Hilangkan kata ganda, misalnya "Kecamatan Kecamatan Cerme"
+        function sikiaRapikan(popup) {
+            const ganda = /\b(kecamatan|puskesmas|kelurahan|desa|posyandu|wilayah|akun|admin|bidan|kader|jadwal|rw|rt)(?:\s+\1\b)+/gi;
+
+            popup.querySelectorAll('.swal2-title, .swal2-html-container').forEach(function (el) {
+                const jalan = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                let teks;
+                while ((teks = jalan.nextNode())) {
+                    teks.nodeValue = teks.nodeValue.replace(ganda, '$1');
+                }
+            });
+        }
+
         window.SikiaSwal = Swal.mixin({
             buttonsStyling: false,
             reverseButtons: true,
             backdrop: 'rgba(84,45,61,0.5)',
             confirmButtonText: 'Kembali',
             cancelButtonText: 'Batal',
-            customClass: {
-                popup: 'rounded-3xl p-6 sm:p-8 shadow-2xl',
-                title: 'text-lg font-bold leading-snug text-[#542D3D]',
-                htmlContainer: 'text-sm leading-6 text-gray-500',
-                actions: 'mt-5 gap-3',
-                confirmButton: 'inline-flex h-10 min-w-[9.5rem] items-center justify-center whitespace-nowrap rounded-xl bg-[#C9517E] px-4 text-sm font-semibold text-white shadow-lg shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40',
-                cancelButton: 'inline-flex h-10 min-w-[9.5rem] items-center justify-center whitespace-nowrap rounded-xl border-2 border-[#E99AB7] bg-white px-4 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30'
-            }
+            customClass: sikiaKelasPopup,
+            didOpen: sikiaRapikan
         });
 
         window.SikiaConfirm = function (opts, onConfirm) {
             const danger = !!opts.danger;
+            const teks = opts.confirmText || '';
 
-            const params = {
+            // Warna tombol "Ya" mengikuti jenis aksinya
+            const warna = danger ? 'sk-btn-delete'
+                : /nonaktif/i.test(teks) ? 'sk-btn-off'
+                : /aktif/i.test(teks) ? 'sk-btn-on'
+                : 'sk-btn-primary';
+
+            SikiaSwal.fire({
                 icon: danger ? 'warning' : 'question',
-                iconColor: '#C9517E',
+                iconColor: '#B83265',
                 title: opts.title,
                 text: opts.text,
                 showCancelButton: true,
-                confirmButtonText: opts.confirmText
-            };
-
-            if (danger) {
-                params.customClass = {
-                    popup: 'rounded-3xl p-6 sm:p-8 shadow-2xl',
-                    title: 'text-lg font-bold leading-snug text-[#542D3D]',
-                    htmlContainer: 'text-sm leading-6 text-gray-500',
-                    actions: 'mt-5 gap-3',
-                    confirmButton: 'inline-flex h-10 min-w-[9.5rem] items-center justify-center whitespace-nowrap rounded-xl bg-red-600 px-4 text-sm font-semibold text-white shadow-lg shadow-red-600/25 transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-200',
-                    cancelButton: 'inline-flex h-10 min-w-[9.5rem] items-center justify-center whitespace-nowrap rounded-xl border-2 border-[#E99AB7] bg-white px-4 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30'
-                };
-            }
-
-            SikiaSwal.fire(params).then(function (r) {
+                confirmButtonText: opts.confirmText,
+                customClass: Object.assign({}, sikiaKelasPopup, {
+                    confirmButton: 'sk-btn ' + warna
+                })
+            }).then(function (r) {
                 if (r.isConfirmed && typeof onConfirm === 'function') {
                     onConfirm();
                 }
@@ -60,28 +73,97 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-<style>
-    /* Matikan translate bawaan Tailwind agar tidak bergeser dua kali */
-    #sidebar {
-        translate: none !important;
-        transform: translateX(-100%) !important;
-        transition: transform 200ms ease-in-out;
-    }
-
-    /* Sidebar terbuka di mobile */
-    #sidebar.is-open {
-        translate: none !important;
-        transform: translateX(0) !important;
-    }
-
-    /* Sidebar selalu terlihat di desktop */
-    @media (min-width: 768px) {
+    <style>
+        /* Matikan translate bawaan Tailwind agar tidak bergeser dua kali */
         #sidebar {
             translate: none !important;
-            transform: translateX(0) !important;
+            transform: translateX(-100%) !important;
+            transition: transform 200ms ease-in-out;
         }
-    }
-</style>
+
+        /* Sidebar selalu terlihat di desktop */
+        @media (min-width: 768px) {
+            #sidebar {
+                translate: none !important;
+                transform: translateX(0) !important;
+            }
+        }
+    </style>
+
+    <style>
+        /* ===== Tombol SI-KIA: satu sumber warna untuk semua halaman ===== */
+        .sk-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;box-sizing:border-box;
+            height:2.75rem;min-width:8rem;padding:0 1.25rem;border:2px solid transparent;border-radius:.75rem;
+            font-size:.875rem;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;
+            transition:filter .15s,transform .1s}
+        .sk-btn:hover{filter:brightness(.92)}
+        .sk-btn:focus-visible{outline:3px solid #542D3D;outline-offset:2px}
+        .sk-btn:active{transform:scale(.97)}
+        .sk-btn-sm{height:2.25rem;min-width:5.25rem;padding:0 .75rem;border-radius:.625rem;font-size:.75rem}
+        .sk-btn.sk-btn-kecil{height:2.25rem;min-width:6.5rem;padding:0 .875rem;gap:.375rem;font-size:.8125rem;border-radius:.625rem}
+
+        .sk-btn-primary{background:#B83265;border-color:#8C1F49;color:#fff}
+        .sk-btn-secondary{background:#fff;border-color:#A8285C;color:#8E2059}
+        .sk-btn-sm.sk-btn-secondary{background:#F4DCE7;border-color:#A8285C;color:#8E2059}
+        .sk-btn-edit{background:#6C63B6;border-color:#433B8A;color:#fff}
+        .sk-btn-delete{background:#B4232C;border-color:#851920;color:#fff}
+        .sk-btn-on{background:#187A68;border-color:#0F5546;color:#fff}
+        .sk-btn-off{background:#FFE5D2;border-color:#C9672F;color:#8A3A16}
+        .sk-btn-input{background:#8E5BBE;border-color:#65398F;color:#fff}
+
+        @media (max-width:639px){.sk-btn-add{width:100%}}
+        @media (prefers-reduced-motion:reduce){.sk-btn{transition:none}.sk-btn:active{transform:none}}
+        
+        /* ===== Dropdown SI-KIA ===== */
+        .sk-dd{margin-top:.375rem}
+        .sk-dd-btn{display:flex;width:100%;min-height:2.75rem;align-items:center;justify-content:space-between;gap:.75rem;
+            padding:.5rem .875rem;border:1.5px solid #E99AB7;border-radius:.75rem;background:#fff;
+            font-size:.875rem;font-weight:600;color:#542D3D;text-align:left;cursor:pointer}
+        .sk-dd-btn:hover,.sk-dd.buka .sk-dd-btn{border-color:#B83265}
+        .sk-dd-btn:focus-visible{outline:3px solid #E99AB7;outline-offset:1px}
+        .sk-dd-teks{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .sk-dd-teks.kosong{color:#8A6B78;font-weight:500}
+        .sk-dd-panah{color:#B83265;transition:transform .15s}
+        .sk-dd.buka .sk-dd-panah{transform:rotate(180deg)}
+        .sk-dd-panel{display:none;margin-top:.5rem;border:1.5px solid #E99AB7;border-radius:.75rem;background:#fff;
+            box-shadow:0 6px 16px rgba(184,50,101,.12);overflow:hidden}
+        .sk-dd.buka .sk-dd-panel{display:block}
+        .sk-dd-list{max-height:15rem;overflow-y:auto;padding:.375rem;margin:0;list-style:none}
+        .sk-dd-item{display:flex;width:100%;align-items:center;gap:.75rem;padding:.5rem .625rem;border-radius:.5rem;
+            font-size:.875rem;font-weight:500;color:#542D3D;text-align:left;cursor:pointer}
+        .sk-dd-item:hover{background:#FCE7F0}
+        .sk-dd-item.pilih{background:#F4DCE7;font-weight:700}
+        .sk-dd-avatar{display:flex;flex:none;width:2rem;height:2rem;align-items:center;justify-content:center;
+            border-radius:999px;background:#FCE7F0;color:#8E2059;font-size:.75rem;font-weight:700}
+        .sk-dd-nama{flex:1;min-width:0}
+        .sk-dd-cek{display:flex;flex:none;width:1.25rem;height:1.25rem;align-items:center;justify-content:center;
+            border:2px solid #E99AB7;border-radius:999px;font-size:.75rem;color:transparent}
+        .sk-dd-item.pilih .sk-dd-cek{background:#B83265;border-color:#B83265;color:#fff}
+        .sk-dd-info{padding:.75rem .625rem;font-size:.8125rem;color:#8A6B78}
+        .sk-dd-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+    </style>
+    <style>
+        /* ===== Garis kolom form tambah dan edit ===== */
+        form[method="post" i] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not(.opacity-0):not(.sk-dd-native):not(.border-red-400),
+        form[method="post" i] select:not(.sk-dd-native):not(.border-red-400),
+        form[method="post" i] textarea:not(.border-red-400),
+        form[method="post" i] .sk-dd-btn,
+        form[method="post" i] [data-drill-btn]{border-width:1.5px;border-style:solid;border-color:#D4739A}
+        form[method="post" i] :is(input,select,textarea):not(.border-red-400):focus,
+        form[method="post" i] :is(.sk-dd-btn,[data-drill-btn]):focus-visible{border-color:#B83265}
+    </style>
+    <style>
+        /* ===== Dropdown melayang: tidak mendorong kolom di bawahnya ===== */
+        .sk-dd{position:relative}
+        .sk-dd-panel{position:absolute;top:100%;left:0;right:0;z-index:40;min-width:13rem}
+        [data-drill-panel]{position:absolute;left:0;right:0;z-index:40}
+        main .overflow-hidden:has(.sk-dd,[data-drill],[data-pp],input[data-pink-date]){overflow:visible}
+        main .overflow-hidden:has(.sk-dd,[data-drill],[data-pp],input[data-pink-date])>:first-child{border-radius:.95rem .95rem 0 0}
+        .sk-dd-panah{font-size:0;width:.5rem;height:.5rem;margin-right:.25rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+        .sk-dd.buka .sk-dd-panah{transform:rotate(225deg)}
+        .sk-dd:not(.ganda) .sk-dd-cek{border-color:transparent}
+        .sk-dd-cari{display:block;width:calc(100% - .75rem);margin:.375rem;padding:.5rem .75rem;border:1.5px solid #D4739A;border-radius:.5rem;font-size:.875rem;outline:none}
+    </style>
 </head>
 
 @php
@@ -101,7 +183,7 @@
         'users'    => 'M16 11a3 3 0 1 0 0-6m-8 6a3 3 0 1 0 0-6m-6 13a6 6 0 0 1 12 0m2-5a6 6 0 0 1 6 5',
         'user'     => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0',
         'child'    => 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-4 14v-6l-2-4h12l-2 4v6',
-        'building' => 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6h',
+        'building' => 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6',
         'pin'      => 'M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
         'calendar' => 'M7 3v4m10-4v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
         'report'   => 'M8 3h8l4 4v14H4V3h4Zm0 9h8m-8 4h8',
@@ -313,13 +395,11 @@
 
         <div class="flex items-center gap-2 sm:gap-3">
 
-           {{-- Notifikasi: hanya untuk Bidan, Kader, dan Ibu --}}
-          @if (!in_array($roleKey, ['superadmin', 'admin'], true))
-                <a
-                    href="{{ route('notifikasi.index') }}"
-                    aria-label="Notifikasi"
-                    class="relative rounded-full p-2 text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C9517E]"
-                >
+                    {{-- Notifikasi: hanya untuk Bidan, Kader, dan Ibu --}}
+            @if (!in_array($roleKey, ['superadmin', 'admin'], true))
+                <a href="{{ route('notifikasi.index') }}"
+                aria-label="Notifikasi"
+                class="relative rounded-full p-2 text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C9517E]">
                     <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $icons['bell'] }}"/>
                     </svg>
@@ -335,7 +415,6 @@
                     @endif
                 </a>
             @endif
-            </a>
 
             {{-- Dropdown profil --}}
             <div class="relative" id="profileMenu">
@@ -404,9 +483,9 @@
     ></div>
 
     {{-- SIDEBAR --}}
-<aside
+    <aside
     id="sidebar"
-    class="fixed bottom-0 left-0 top-16 z-50 w-64 -translate-x-full overflow-y-auto border-r border-[#F1D5E0] bg-[#FCE7F0] p-4 shadow-xl transition-transform duration-200 ease-in-out md:translate-x-0 md:shadow-none"
+    class="fixed bottom-0 left-0 top-16 z-50 w-64 overflow-y-auto border-r border-[#F1D5E0] bg-[#FCE7F0] p-4 shadow-xl md:shadow-none"
 >
         <nav class="space-y-1" aria-label="Menu utama">
             @foreach ($menu as $entry)
@@ -578,7 +657,7 @@
                 <button
                     type="button"
                     data-close-logout
-                    class="inline-flex h-10 w-32 items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0]"
+                    class="sk-btn sk-btn-secondary"
                 >
                     Batal
                 </button>
@@ -588,7 +667,7 @@
 
                     <button
                         type="submit"
-                        class="inline-flex h-10 w-full items-center justify-center rounded-xl bg-[#C9517E] text-sm font-semibold text-white transition hover:bg-[#B7436D]"
+                        class="sk-btn sk-btn-primary"
                     >
                         Keluar
                     </button>
@@ -654,8 +733,6 @@
             });
         });
 
-      
-     
         // ==========================================
         // SIDEBAR MOBILE DAN DESKTOP
         // ==========================================
@@ -745,7 +822,7 @@
     });
 </script>
 
-  
+
     {{-- DROPDOWN GRUP MENU SIDEBAR --}}
     <script>
         document.querySelectorAll('[data-menu-toggle]').forEach(function (btn) {
@@ -926,90 +1003,272 @@
 
     });
 </script>
+
     {{-- DROPDOWN PINK: hanya tampilan, <select> asli tetap dipakai form --}}
+        
     <script>
     (function () {
-        function pasang(sel) {
-            const wrap = document.createElement('div');
-            wrap.className = 'relative mt-1.5';
-            sel.parentNode.insertBefore(wrap, sel);
+        function buat(tag, kelas, isi) {
+            const el = document.createElement(tag);
+            el.className = kelas;
+            if (isi !== undefined) el.textContent = isi;
+            return el;
+        }
 
-            const btn = document.createElement('button');
+        function pasang(sel) {
+            const orang = sel.hasAttribute('data-pink-orang');
+            const wrap = buat('div', 'sk-dd');
+            const btn = buat('button', 'sk-dd-btn');
+            const teks = buat('span', 'sk-dd-teks');
+            const panel = buat('div', 'sk-dd-panel');
+            const list = buat('ul', 'sk-dd-list');
+
             btn.type = 'button';
             btn.setAttribute('aria-haspopup', 'listbox');
-            btn.className = 'flex w-full items-center justify-between gap-3 rounded-xl border border-[#E99AB7] bg-white px-3.5 py-2.5 text-left text-sm font-medium outline-none transition focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40 disabled:cursor-not-allowed disabled:bg-slate-100';
-            btn.innerHTML = '<span class="min-w-0 flex-1 truncate"></span><svg class="h-4 w-4 shrink-0 text-[#C9517E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>';
+            btn.append(teks, buat('span', 'sk-dd-panah', '▾'));
+            list.setAttribute('role', 'listbox');
+            panel.appendChild(list);
+            if (sel.multiple) wrap.classList.add('ganda');
 
-            const panel = document.createElement('div');
-            panel.className = 'mt-2 hidden overflow-hidden rounded-xl border border-[#E99AB7] bg-white shadow-md';
-            panel.innerHTML = '<p class="border-b border-[#F1D5E0] bg-[#FCE7F0] px-3 py-2 text-sm font-bold text-[#542D3D]"></p><ul role="listbox" class="max-h-64 overflow-y-auto p-1.5"></ul>';
+            // Kolom cari untuk daftar panjang (mis. Pilih Ibu)
+            if (sel.options.length > 9) {
+                const cari = buat('input', 'sk-dd-cari');
+                cari.type = 'search';
+                cari.placeholder = 'Ketik untuk mencari';
+                cari.setAttribute('aria-label', 'Cari pilihan');
+                cari.addEventListener('input', function (e) {
+                    e.stopPropagation();
+                    const kata = cari.value.trim().toLowerCase();
+                    Array.from(list.children).forEach(li => li.hidden = !li.textContent.toLowerCase().includes(kata));
+                });
+                cari.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+                panel.prepend(cari);
+            }
 
+            sel.parentNode.insertBefore(wrap, sel);
             wrap.append(btn, panel, sel);
-            sel.className = 'pointer-events-none absolute bottom-0 left-0 h-px w-full opacity-0';
+            sel.className = 'sk-dd-native';
             sel.tabIndex = -1;
 
-            const teks = btn.firstElementChild, judul = panel.firstElementChild, list = panel.lastElementChild;
-            if (sel.hasAttribute('data-pink-grid')) list.classList.add('grid', 'gap-1', 'sm:grid-cols-2');
-
-            function tutup() { panel.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); }
+            function atur(buka) {
+                wrap.classList.toggle('buka', buka);
+                btn.setAttribute('aria-expanded', String(buka));
+            }
 
             function gambar() {
                 const semua = Array.from(sel.options);
                 const dipilih = semua.filter(o => o.selected && o.value !== '');
                 const kosong = semua.find(o => o.value === '');
-                const awal = kosong ? kosong.text.trim() : 'Pilih';
 
-                teks.textContent = dipilih.length ? dipilih.map(o => o.text.trim()).join(', ') : awal;
-                teks.className = 'min-w-0 flex-1 truncate ' + (dipilih.length ? 'text-[#542D3D]' : 'text-slate-400');
+                teks.textContent = dipilih.length
+                    ? dipilih.map(o => o.text.trim()).join(', ')
+                    : (kosong ? kosong.text.trim() : 'Pilih');
+                teks.classList.toggle('kosong', !dipilih.length);
                 btn.disabled = sel.disabled;
-                judul.textContent = sel.multiple ? 'Pilih beberapa' : awal.replace(/-/g, '').trim();
                 list.innerHTML = '';
 
-                semua.filter(o => o.value !== '' && !o.hidden).forEach(function (o) {
-                    const li = document.createElement('li');
-                    const b = document.createElement('button');
+                const tampil = semua.filter(o => o.value !== '' && !o.hidden);
+
+                if (!tampil.length) {
+                    list.appendChild(buat('li', 'sk-dd-info', sel.dataset.kosong || 'Belum ada pilihan.'));
+                }
+
+                tampil.forEach(function (o) {
+                    const li = buat('li', '');
+                    const b = buat('button', 'sk-dd-item' + (o.selected ? ' pilih' : ''));
+                    const nama = o.text.trim();
+
                     b.type = 'button';
                     b.disabled = o.disabled;
                     b.setAttribute('role', 'option');
                     b.setAttribute('aria-selected', String(o.selected));
-                    b.className = 'flex h-full w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-[#542D3D] transition hover:bg-[#FCE7F0] focus-visible:ring-2 focus-visible:ring-[#C9517E] ' + (o.selected ? 'bg-[#FCE7F0] font-bold' : 'font-medium');
-                    b.textContent = o.text.trim();
-                    if (o.selected) b.insertAdjacentHTML('beforeend', '<span class="text-[#C9517E]">✓</span>');
+
+                    if (orang) b.appendChild(buat('span', 'sk-dd-avatar', nama.charAt(0).toUpperCase()));
+                    b.appendChild(buat('span', 'sk-dd-nama', nama));
+                    b.appendChild(buat('span', 'sk-dd-cek', '✓'));
+
                     b.addEventListener('click', function () {
+                        const maks = Number(sel.dataset.maks || 0);
+
+                        if (sel.multiple && !o.selected && maks && sel.selectedOptions.length >= maks) {
+                            SikiaSwal.fire({ icon: 'info', iconColor: '#B83265', title: 'Maksimal ' + maks + ' Kader.' });
+                            return;
+                        }
+
                         if (sel.multiple) o.selected = !o.selected; else sel.value = o.value;
+
                         const bertahap = o.value.startsWith('kelurahan:') || o.value === 'ganti_kelurahan';
                         sel.dispatchEvent(new Event('change', { bubbles: true }));
                         gambar();
-                        if (!sel.multiple && !bertahap) tutup();
+                        if (!sel.multiple && !bertahap) atur(false);
                     });
+
                     li.appendChild(b);
                     list.appendChild(li);
                 });
             }
 
             btn.addEventListener('click', function () {
-                if (!panel.classList.contains('hidden')) return tutup();
-                gambar();
-                panel.classList.remove('hidden');
-                btn.setAttribute('aria-expanded', 'true');
+                const buka = !wrap.classList.contains('buka');
+                if (buka) gambar();
+                atur(buka);
             });
+
             sel.labels.forEach(l => l.addEventListener('click', e => { e.preventDefault(); btn.click(); }));
-            document.addEventListener('click', e => {
+
+            document.addEventListener('click', function (e) {
                 const jalur = e.composedPath();
-                if (!jalur.includes(wrap) && !Array.from(sel.labels).some(l => jalur.includes(l))) tutup();
+                if (!jalur.includes(wrap) && !Array.from(sel.labels).some(l => jalur.includes(l))) atur(false);
             });
-            wrap.addEventListener('keydown', e => { if (e.key === 'Escape') { tutup(); btn.focus(); } });
+
+            wrap.addEventListener('keydown', e => { if (e.key === 'Escape') { atur(false); btn.focus(); } });
             sel.addEventListener('change', gambar);
             new MutationObserver(gambar).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'selected'] });
             gambar();
         }
 
+        // Jadwal: Bidan dan Kader disaring sesuai kelurahan/desa
+        function saringPetugas() {
+            const sumber = document.getElementById('rw_id') || document.getElementById('id_wilayah_kerja');
+            const petugas = ['id_kader', 'id_bidan'].map(id => document.getElementById(id)).filter(Boolean);
+
+            if (!sumber || !petugas.length) return;
+
+            function saring() {
+                const kel = sumber.dataset.kelurahan || sumber.selectedOptions[0]?.dataset.kelurahan || '';
+
+                petugas.forEach(function (sel) {
+                    sel.dataset.kosong = kel ? 'Belum ada petugas di desa ini.' : 'Pilih kelurahan/desa terlebih dahulu.';
+
+                    Array.from(sel.options).forEach(function (o) {
+                        if (o.value === '') return;
+                        const sesuai = !!kel && o.dataset.kelurahan === kel;
+                        if (!sesuai) o.selected = false;
+                        o.hidden = !sesuai;
+                        o.disabled = !sesuai;
+                    });
+
+                    sel.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+            }
+
+            sumber.addEventListener('change', saring);
+            saring();
+        }
+
         document.addEventListener('DOMContentLoaded', function () {
             document.querySelectorAll('select[data-pink]').forEach(pasang);
+            saringPetugas();
         });
     })();
     </script>
 
+    {{-- Kalender tanggal: kodenya ada di components/periode-pink --}}
+    <x-periode-pink hanya-script />
+
+    <style>
+    .sk-waktu{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;padding:.5rem}
+        .sk-waktu p{margin:0;padding:.375rem 0;border-radius:.5rem;background:#FCE7F0;text-align:center;font-size:.75rem;font-weight:700;color:#8E2059}
+        .sk-waktu ul{height:12rem;overflow-y:auto;margin:.25rem 0 0;padding:0;list-style:none;scrollbar-width:thin;scrollbar-color:#E99AB7 transparent}
+        .sk-waktu button{display:block;width:100%;height:2.25rem;border-radius:.5rem;font-size:.9375rem;font-weight:600;color:#542D3D;cursor:pointer}
+        .sk-waktu button:hover{background:#FCE7F0}
+        .sk-waktu button.pilih{background:#B83265;color:#fff}
+    </style>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const dua = n => String(n).padStart(2, '0');
+
+            document.querySelectorAll('input[type="time"][data-pink-time]').forEach(function (input) {
+                const wrap = document.createElement('div');
+                const btn = document.createElement('button');
+                const teks = document.createElement('span');
+                const panel = document.createElement('div');
+
+                wrap.className = 'sk-dd';
+                btn.type = 'button';
+                btn.className = 'sk-dd-btn';
+                panel.className = 'sk-dd-panel';
+
+                const ikon = document.createElement('span');
+                ikon.textContent = '🕘';
+                btn.append(teks, ikon);
+
+                input.parentNode.insertBefore(wrap, input);
+                wrap.append(btn, panel, input);
+                input.className = 'sk-dd-native';
+                input.tabIndex = -1;
+
+                function label() {
+                    teks.textContent = input.value ? input.value.replace(':', '.') : 'Pilih waktu';
+                    teks.className = 'sk-dd-teks' + (input.value ? '' : ' kosong');
+                }
+
+                function atur(jam, menit, tutup) {
+                    input.value = jam + ':' + menit;
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                    label();
+                    if (tutup) wrap.classList.remove('buka'); else gambar();
+                }
+
+                function kolom(judul, daftar, aktif, klik) {
+                const bungkus = document.createElement('div');
+                const p = document.createElement('p');
+                const ul = document.createElement('ul');
+                p.textContent = judul;
+                daftar.forEach(function (nilai) {
+                    const li = document.createElement('li');
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = nilai;
+                    b.className = nilai === aktif ? 'pilih' : '';
+                    b.addEventListener('click', e => { e.stopPropagation(); klik(nilai); });
+                    li.appendChild(b);
+                    ul.appendChild(li);
+                });
+                bungkus.append(p, ul);
+                return bungkus;
+            }
+
+            function gambar() {
+                const [jam, menit] = input.value ? input.value.split(':') : ['', ''];
+                const daftarJam = Array.from({ length: 24 }, (_, i) => dua(i));
+                const daftarMenit = Array.from({ length: 60 }, (_, i) => dua(i));
+                const isi = document.createElement('div');
+                isi.className = 'sk-waktu';
+                isi.append(
+                    kolom('Jam', daftarJam, jam, v => atur(v, menit || '00', false)),
+                    kolom('Menit', daftarMenit, menit, v => atur(jam || '09', v, true))
+                );
+                panel.replaceChildren(isi);
+                gulir();
+            }
+
+            // Geser tiap kolom ke angka yang dipilih
+            function gulir() {
+                panel.querySelectorAll('ul').forEach(function (ul) {
+                    const t = ul.querySelector('.pilih');
+                    if (t) ul.scrollTop = t.parentElement.offsetTop - ul.offsetTop - 72;
+                });
+            }
+
+            btn.addEventListener('click', function () {
+                    const buka = !wrap.classList.contains('buka');
+                    if (buka) gambar();
+                    wrap.classList.toggle('buka', buka);
+                if (buka) gulir();
+                });
+
+                input.labels.forEach(l => l.addEventListener('click', e => { e.preventDefault(); btn.click(); }));
+
+                document.addEventListener('click', function (e) {
+                    const jalur = e.composedPath();
+                    if (!jalur.includes(wrap) && !Array.from(input.labels).some(l => jalur.includes(l))) wrap.classList.remove('buka');
+                });
+
+                label();
+            });
+        });
+    </script>
     @stack('scripts')
 
 </body>

@@ -21,20 +21,25 @@
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
 
-    {{-- Judul --}}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
             <h1 class="break-words text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">{{ $namaPuskesmas }}</h1>
-            <p class="mt-1 text-sm font-medium text-slate-700">Kelola Wilayah / Detail Wilayah</p>
+            <p class="mt-1 text-sm font-medium text-slate-700">Data Master / Kelola Wilayah / Detail Wilayah</p>
         </div>
 
-        <a href="{{ route('superadmin.wilayah-kerja.index') }}"
-           class="inline-flex w-full shrink-0 items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-6 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
-            Kembali
-        </a>
+        <div class="flex shrink-0 justify-end gap-2.5">
+            <a href="{{ route('superadmin.wilayah-kerja.index') }}" class="sk-btn sk-btn-secondary sk-btn-kecil">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m15 6-6 6 6 6"/></svg>
+                Kembali
+            </a>
+
+            <a href="{{ route('superadmin.wilayah-kerja.edit', $puskesmas) }}" class="sk-btn sk-btn-edit sk-btn-kecil">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4Zm9.5-13.5 4 4"/></svg>
+                Edit
+            </a>
+        </div>
     </div>
 
-    {{-- Daftar Desa/Kelurahan --}}
     <div class="space-y-3">
         @forelse ($daftarWilayah as $daftarRw)
             <details class="group/desa overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm open:border-[#E99AB7]" @if ($loop->first) open @endif>

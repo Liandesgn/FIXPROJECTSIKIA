@@ -555,11 +555,11 @@ $jumlahKolom = $isAdmin ? 6 : 7;
 
             @unless ($isIbu)
                 <div class="flex gap-2">
-                    <a href="{{ $urlKembali }}" class="{{ $btnKembali }}">Kembali</a>
+                    <a href="{{ $urlKembali }}" class="sk-btn sk-btn-secondary sk-btn-kecil">Kembali</a>
 
                     @if ($isAdmin)
                         @can('anak.update')
-                            <a href="{{ route('admin.data-anak.edit', $anak) }}" class="{{ $btnEdit }}">Edit</a>
+                            <a href="{{ route('admin.data-anak.edit', $anak) }}" class="sk-btn sk-btn-sm sk-btn-edit">Edit</a>
                         @endcan
                     @endif
                 </div>
@@ -642,7 +642,7 @@ $jumlahKolom = $isAdmin ? 6 : 7;
                 </dl>
 
                 <a href="{{ $urlDetailStatus }}"
-                   class="mt-auto inline-flex w-full items-center justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-4 py-2 text-xs font-bold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
+                   class="sk-btn sk-btn-sm sk-btn-secondary mt-auto w-full">
                     Lihat Detail Status
                 </a>
 
@@ -678,7 +678,8 @@ $jumlahKolom = $isAdmin ? 6 : 7;
                 Grafik Pertumbuhan
             </h2>
 
-            <select
+            <div class="w-full [&>div]:mt-0 sm:w-auto sm:min-w-[14rem]">
+<select data-pink="filter"
                 data-pilihan-grafik
                 aria-label="Pilih indikator grafik"
                 class="{{ $selectClass }}"
@@ -687,6 +688,7 @@ $jumlahKolom = $isAdmin ? 6 : 7;
                 <option value="tinggi_badan">Tinggi Badan (cm)</option>
                 <option value="lingkar_kepala">Lingkar Kepala (cm)</option>
             </select>
+</div>
         </div>
 
         <div class="p-5">
@@ -843,7 +845,8 @@ $jumlahKolom = $isAdmin ? 6 : 7;
                 </div>
 
                 @if ($filterPeriode && $daftarPeriode->isNotEmpty())
-                    <select
+                    <div class="w-full [&>div]:mt-0 sm:w-auto sm:min-w-[14rem]">
+<select data-pink="filter"
                         data-periode-filter
                         aria-label="Filter periode"
                         class="{{ $selectClass }}"
@@ -856,6 +859,7 @@ $jumlahKolom = $isAdmin ? 6 : 7;
                             </option>
                         @endforeach
                     </select>
+</div>
                 @endif
             </div>
 
@@ -930,18 +934,19 @@ $jumlahKolom = $isAdmin ? 6 : 7;
                     $jumlahKolom = 7;
                 @endphp
 
-                <div class="overflow-x-auto px-5 pb-4">
+                <div class="px-5 py-5">
+<div class="overflow-x-auto rounded-xl border border-[#F1D5E0]">
                     <table class="w-full min-w-[850px] text-left text-sm">
 
-                        <thead>
-                            <tr class="border-b border-gray-200 text-xs font-semibold uppercase text-gray-600">
-                                <th class="px-3 py-3">Tanggal</th>
-                                <th class="px-3 py-3 text-center">BB</th>
-                                <th class="px-3 py-3 text-center">TB</th>
-                                <th class="px-3 py-3 text-center">Lingkar Kepala</th>
-                                <th class="px-3 py-3 text-center">LILA</th>
-                                <th class="px-3 py-3 text-center">Status Stunting</th>
-                                <th class="px-3 py-3 text-center">Detail</th>
+                        <thead class="bg-[#FCE7F0] text-xs font-bold uppercase tracking-wide text-[#542D3D]">
+                    <tr>
+                                <th class="px-5 py-4">Tanggal</th>
+                                <th class="px-5 py-4 text-center">BB</th>
+                                <th class="px-5 py-4 text-center">TB</th>
+                                <th class="px-5 py-4 text-center">Lingkar Kepala</th>
+                                <th class="px-5 py-4 text-center">LILA</th>
+                                <th class="px-5 py-4 text-center">Status Stunting</th>
+                                <th class="px-5 py-4 text-center">Detail</th>
                             </tr>
                         </thead>
 
@@ -1013,40 +1018,40 @@ $jumlahKolom = $isAdmin ? 6 : 7;
                                 <tr
                                     data-row
                                     data-periode="{{ $tglRow ? \Carbon\Carbon::parse($tglRow)->format('Y-m') : '' }}"
-                                    class="border-b border-gray-100 text-slate-700 transition-colors hover:bg-[#FCE7F0]/40"
+                                    class="border-t border-[#F7E6ED] bg-white text-slate-700 transition-colors hover:bg-[#FFF7FA]"
                                 >
-                                    <td class="whitespace-nowrap px-3 py-3">
+                                    <td class="whitespace-nowrap px-5 py-4">
                                         {{ $formatTanggal($tglRow) }}
                                     </td>
 
-                                    <td class="whitespace-nowrap px-3 py-3 text-center">
+                                    <td class="whitespace-nowrap px-5 py-4 text-center">
                                         {{ $item->berat_badan !== null ? $item->berat_badan . ' kg' : '-' }}
                                     </td>
 
-                                    <td class="whitespace-nowrap px-3 py-3 text-center">
+                                    <td class="whitespace-nowrap px-5 py-4 text-center">
                                         {{ $item->tinggi_badan !== null ? $item->tinggi_badan . ' cm' : '-' }}
                                     </td>
 
-                                    <td class="whitespace-nowrap px-3 py-3 text-center">
+                                    <td class="whitespace-nowrap px-5 py-4 text-center">
                                         {{ $lk !== null ? $lk . ' cm' : '-' }}
                                     </td>
 
-                                    <td class="whitespace-nowrap px-3 py-3 text-center">
+                                    <td class="whitespace-nowrap px-5 py-4 text-center">
                                         {{ $lila !== null ? $lila . ' cm' : '-' }}
                                     </td>
 
-                                    <td class="whitespace-nowrap px-3 py-3 text-center">
+                                    <td class="whitespace-nowrap px-5 py-4 text-center">
                                         <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {{ $statusWarnaRow }}">
                                             {{ $statusLabelRow }}
                                         </span>
                                     </td>
 
-                                    <td class="whitespace-nowrap px-3 py-3 text-center">
+                                    <td class="whitespace-nowrap px-5 py-4 text-center">
                                         <button
                                             type="button"
                                             data-detail-toggle="{{ $detailId }}"
                                             aria-expanded="{{ $loop->first ? 'true' : 'false' }}"
-                                            class="inline-flex items-center gap-1 rounded-lg border border-[#E99AB7] px-3 py-1.5 text-xs font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0]"
+                                            class="sk-btn sk-btn-sm sk-btn-secondary"
                                         >
                                             Detail
 
@@ -1074,7 +1079,7 @@ $jumlahKolom = $isAdmin ? 6 : 7;
                                     data-detail-row
                                     class="{{ $loop->first ? '' : 'hidden' }} bg-[#FFFBFC]"
                                 >
-                                    <td colspan="{{ $jumlahKolom }}" class="px-3 py-4">
+                                    <td colspan="{{ $jumlahKolom }}" class="px-5 py-4">
                                         <div class="rounded-xl border border-[#F1D5E0] bg-white p-4">
 
                                             <h3 class="mb-3 font-bold text-[#542D3D]">
@@ -1151,10 +1156,11 @@ $jumlahKolom = $isAdmin ? 6 : 7;
 
                         </tbody>
                     </table>
-                </div>
+</div>
+</div>
 
                 {{-- Pagination --}}
-                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-5 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#F1D5E0] px-5 py-3">
 
                     <p
                         data-pager-info

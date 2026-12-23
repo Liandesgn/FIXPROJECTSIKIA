@@ -8,7 +8,9 @@
     $headClass = 'mb-3 border-b border-[#F1D5E0] pb-2 text-sm font-bold uppercase tracking-wide text-[#C9517E]';
     $star = '<span class="text-[#C9517E]">*</span>';
 
-    $hplAwal = old('hpl', $ibu?->hpl?->format('Y-m-d'));
+    // HPL yang sudah tersimpan tidak boleh berubah hanya karena form dibuka
+    $hplTersimpan = $profil?->hpl ?? $ibu?->hpl;
+    $hplAwal = old('hpl', $hplTersimpan ? \Carbon\Carbon::parse($hplTersimpan)->format('Y-m-d') : null);
 
     $selectedStatus = old('status_kehamilan', $profil?->status_kehamilan?->value);
     $isHamilNow = $selectedStatus === \App\Enums\StatusKehamilanEnum::Hamil->value;
@@ -161,7 +163,7 @@
                    value="{{ $hplAwal ? \Carbon\Carbon::parse($hplAwal)->format('d-m-Y') : '' }}"
                    placeholder="HPL dihitung otomatis" readonly class="{{ $lockedClass }}">
             <input type="hidden" id="hpl" name="hpl" value="{{ $hplAwal }}">
-            <p class="mt-1 text-xs text-slate-500">HPL otomatis dihitung berdasarkan usia kehamilan.</p>
+            <p class="mt-1 text-xs text-slate-500">HPL hanya dihitung ulang jika usia kehamilan diubah.</p>
             @error('hpl') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
         </div>
 
@@ -226,14 +228,29 @@
                 const hplTampil = document.getElementById('hpl_display');
                 const TARGET_KEHAMILAN = 40;
 
+                // Nilai saat form pertama dibuka
+                const usiaSemula = usiaKehamilan ? usiaKehamilan.value : '';
+                const hplSemula = hpl ? hpl.value : '';
+
+                // iso berformat yyyy-mm-dd
+                function isiHPL(iso) {
+                    if (hpl) hpl.value = iso;
+                    if (hplTampil) hplTampil.value = iso ? iso.split('-').reverse().join('-') : '';
+                }
+
                 function hitungHPL() {
                     if (!usiaKehamilan || !hpl) return;
 
+                    // Usia tidak diubah: pakai HPL yang sudah tersimpan
+                    if (hplSemula && usiaKehamilan.value === usiaSemula) {
+                        isiHPL(hplSemula);
+                        return;
+                    }
+
                     const usia = Number(usiaKehamilan.value);
 
-                   if (!Number.isInteger(usia) || usia < 1 || usia > 43) {
-                        hpl.value = '';
-                        if (hplTampil) hplTampil.value = '';
+                    if (!Number.isInteger(usia) || usia < 1 || usia > 43) {
+                        isiHPL('');
                         return;
                     }
 
@@ -246,11 +263,7 @@
                     const bulan = String(tanggal.getMonth() + 1).padStart(2, '0');
                     const hari = String(tanggal.getDate()).padStart(2, '0');
 
-                    // Format untuk database
-                    hpl.value = `${tahun}-${bulan}-${hari}`;
-
-                    // Format untuk tampilan
-                    if (hplTampil) hplTampil.value = `${hari}-${bulan}-${tahun}`;
+                    isiHPL(`${tahun}-${bulan}-${hari}`);
                 }
 
                 function toggleHamilFields() {
@@ -261,11 +274,12 @@
                     });
 
                     if (usiaKehamilan) usiaKehamilan.required = isHamil;
-                    if (!isHamil && hpl) {
-                        hpl.value = '';
-                        if (hplTampil) hplTampil.value = '';
+
+                    if (isHamil) {
+                        hitungHPL();
+                    } else {
+                        isiHPL('');
                     }
-                    if (isHamil) hitungHPL();
                 }
 
                 statusKehamilan?.addEventListener('change', toggleHamilFields);

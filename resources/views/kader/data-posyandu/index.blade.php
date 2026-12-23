@@ -82,6 +82,9 @@
         @endif
     @endforeach
 
+    {{-- Kegiatan hari ini (kiri) dan ringkasan (kanan) --}}
+    @if (in_array($routePrefix, ['bidan', 'kader'], true))
+    <div class="grid gap-3 {{ $selectedKegiatanId ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : '' }}">
     {{-- Informasi kegiatan Posyandu hari ini --}}
 @if (in_array($routePrefix, ['bidan', 'kader'], true))
     <div class="rounded-2xl border border-[#F1D5E0] bg-white px-5 py-4 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
@@ -151,139 +154,54 @@
     </div>
 @endif
 
-{{-- Ringkasan kedatangan Posyandu --}}
-@if (in_array($routePrefix, ['bidan', 'kader'], true) && $selectedKegiatanId)
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-
-        {{-- Jumlah Kedatangan --}}
-        <div class="rounded-2xl border border-green-200 bg-white p-4 shadow-sm">
-            <p class="text-3xl font-bold text-green-700">
-                {{ $jumlahSudahDiperiksa }}
-            </p>
-
-            <p class="mt-1 text-sm font-bold text-[#542D3D]">
-                Kehadiran
-            </p>
-
-            <p class="mt-1 text-xs font-medium text-slate-500">
-                Sudah diinput
-            </p>
+    @if (in_array($routePrefix, ['bidan', 'kader'], true) && $selectedKegiatanId)
+        <div class="grid grid-cols-2 gap-3">
+            <div class="flex flex-col justify-center rounded-2xl border border-green-200 bg-white px-4 py-3 shadow-sm">
+                <p class="text-2xl font-bold leading-none text-green-700">{{ $jumlahSudahDiperiksa }}</p>
+                <p class="mt-2 text-sm font-bold text-[#542D3D]">Sudah diinput</p>
+                <p class="text-xs font-medium text-slate-500">Anak hadir</p>
+            </div>
+            <div class="flex flex-col justify-center rounded-2xl border border-amber-200 bg-white px-4 py-3 shadow-sm">
+                <p class="text-2xl font-bold leading-none text-amber-600">{{ $jumlahBelumDiperiksa }}</p>
+                <p class="mt-2 text-sm font-bold text-[#542D3D]">Belum diinput</p>
+                <p class="text-xs font-medium text-slate-500">Anak belum diperiksa</p>
+            </div>
         </div>
-
-        {{-- Belum Diperiksa --}}
-        <div class="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
-            <p class="text-3xl font-bold text-amber-600">
-                {{ $jumlahBelumDiperiksa }}
-            </p>
-
-            <p class="mt-1 text-sm font-bold text-[#542D3D]">
-                Belum Diperiksa
-            </p>
-
-            <p class="mt-1 text-xs font-medium text-slate-500">
-                Belum diinput
-            </p>
-        </div>
-
+    @endif
     </div>
-@endif
+    @endif
 
-{{-- Daftar --}}
-<div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    {{-- Daftar --}}
+<div class="rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
 
     {{-- Pencarian + filter --}}
-    <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4">
+    <div class="border-b border-[#E99AB7] bg-[#FCE7F0] p-3 sm:p-4 rounded-t-2xl">
 
-        <form
-            action="{{ route($routePrefix . '.data-posyandu.index') }}"
-            method="GET"
-            class="grid w-full grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.2fr_2fr_1.3fr_1.3fr]"
-        >
+        <form action="{{ route($routePrefix . '.data-posyandu.index') }}" method="GET"
+                  class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] md:items-center">
+                <div class="relative">
+                    <label for="searchInput" class="sr-only">Cari nama / NIK</label>
+                    <input id="searchInput" type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama / NIK"
+                           class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-3.5 pr-10 text-sm font-medium text-gray-900 outline-none focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40">
+                    @if (request()->filled('search'))
+                        <a href="{{ route($routePrefix . '.data-posyandu.index', request()->except('search', 'page')) }}"
+                           aria-label="Reset pencarian"
+                           class="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-gray-500 hover:bg-[#FCE7F0] hover:text-[#C9517E]">&times;</a>
+                    @endif
+                </div>
 
-    {{-- Input nama / NIK --}}
+                <x-filter-pink
+                    name="status"
+                    label="Filter status"
+                    placeholder="Semua Status"
+                    :options="collect($opsiStatus)->map(fn ($label, $nilai) => ['value' => $nilai, 'label' => $label])->values()->all()"
+                    :selected="request('status')"
+                />
 
-{{-- Cari nama / NIK + tombol reset + cari --}}
-<div>
-    <label for="searchInput" class="mb-1 block text-sm font-semibold text-[#542D3D]">
-        Cari nama / NIK
-    </label>
+                <x-periode-pink name="periode" :value="request('periode')" clearable />
 
-    <div class="flex gap-1">
-        <div class="relative min-w-0 flex-1">
-            <input id="searchInput"
-                   type="text"
-                   name="search"
-                   value="{{ request('search') }}"
-                   placeholder="Masukkan nama atau NIK"
-                   class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white py-2.5 pl-3 pr-10 text-sm text-gray-900 focus:border-[#C9517E] focus:outline-none focus:ring-2 focus:ring-[#E99AB7]/40">
-
-           <button type="button"
-        onclick="window.location.href = '{{ route($routePrefix . '.data-posyandu.index') }}' + (new URLSearchParams({ kegiatan: document.getElementById('filterKegiatan')?.value || '', status: document.getElementById('filterStatus')?.value || '', periode: document.getElementById('filterPeriode')?.value || '' }).toString() ? '?' + new URLSearchParams({ kegiatan: document.getElementById('filterKegiatan')?.value || '', status: document.getElementById('filterStatus')?.value || '', periode: document.getElementById('filterPeriode')?.value || '' }).toString() : '')"
-        aria-label="Reset pencarian"
-        title="Reset pencarian"
-        class="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-gray-500 transition hover:bg-[#FCE7F0] hover:text-[#C9517E]">
-    <svg xmlns="http://www.w3.org/2000/svg"
-         class="h-4 w-4"
-         fill="none"
-         viewBox="0 0 24 24"
-         stroke="currentColor"
-         stroke-width="2.5">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
-            </svg>
-        </button>
-        </div>
-
-        <button type="submit"
-                aria-label="Cari"
-                title="Cari"
-                class="flex w-12 shrink-0 items-center justify-center rounded-xl bg-[#C9517E] text-white shadow-md transition hover:bg-[#B7436D]">
-            <svg xmlns="http://www.w3.org/2000/svg"
-                 class="h-5 w-5"
-                 fill="none"
-                 viewBox="0 0 24 24"
-                 stroke="currentColor"
-                 stroke-width="2">
-                <circle cx="11" cy="11" r="7"/>
-                <path stroke-linecap="round" d="m20 20-3.5-3.5"/>
-            </svg>
-        </button>
-    </div>
-</div>
-
-    {{-- Filter status --}}
-    <div>
-        <label for="filterStatus" class="mb-1 block text-sm font-semibold text-[#542D3D]">
-            Filter status
-        </label>
-
-        <select id="filterStatus"
-                name="status"
-                class="{{ $pilihClass }}">
-            <option value="">Semua Status</option>
-
-            @foreach ($opsiStatus as $nilai => $label)
-                <option value="{{ $nilai }}"
-                    @selected(request('status') === $nilai)>
-                    {{ $label }}
-                </option>
-            @endforeach
-        </select>
-    </div>
-
-    {{-- Filter periode --}}
-    <div>
-        <label for="filterPeriode" class="mb-1 block text-sm font-semibold text-[#542D3D]">
-            Filter periode
-        </label>
-
-        <input id="filterPeriode"
-               type="month"
-               name="periode"
-               value="{{ request('periode') }}"
-               class="w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-[#C9517E] focus:outline-none focus:ring-2 focus:ring-[#E99AB7]/40">
-    </div>
-
-</form>
+                <button type="submit" class="sk-btn sk-btn-primary">Cari</button>
+            </form>
 
         </div>
 
@@ -408,7 +326,7 @@
 
                                         @if ($aksi)
                                             <a href="{{ $url }}"
-                                               class="{{ $btnAksi }} {{ $aksi === 'Edit' ? 'bg-[#E99AB7] text-[#542D3D] hover:bg-[#DD87A8]' : 'bg-[#C9517E] text-white hover:bg-[#B7436D]' }}">
+                                               class="sk-btn sk-btn-sm {{ $aksi === 'Edit' ? 'sk-btn-edit' : 'sk-btn-input' }}">
                                                 {{ $aksi }}
                                             </a>
                                         @else
@@ -419,7 +337,7 @@
                                     @endif
 
                                     <a href="{{ route($routePrefix . '.data-anak.show', $anak->anak_id) }}{{ $routePrefix === 'bidan' ? '?dari=posyandu' : '' }}"
-                                       class="{{ $btnAksi }} bg-[#C9517E] text-white hover:bg-[#B7436D]">
+                                       class="sk-btn sk-btn-sm sk-btn-secondary">
                                         Detail
                                     </a>
 
@@ -446,7 +364,7 @@
         </div>
 
         {{-- Pagination --}}
-        <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
+        <div class="rounded-b-2xl border-t border-[#F1D5E0] bg-white px-4 py-3">
             @php
                 $pg = $anakList;
             @endphp

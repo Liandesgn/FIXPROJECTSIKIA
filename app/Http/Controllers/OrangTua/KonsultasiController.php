@@ -237,16 +237,19 @@ public function pesanTerbaru(Request $request)
     $userBidan = $bidan?->user;
     $terakhirAktif = $userBidan?->last_activity_at;
 
-    // Bidan dianggap online jika aktivitasnya kurang dari 1 menit.
-    $bidanOnline = $terakhirAktif
-        && $terakhirAktif->greaterThan(now()->subMinute());
+$terakhirAktif = $terakhirAktif
+    ? \Carbon\Carbon::parse($terakhirAktif)
+    : null;
 
-    $statusBidan = [
-        'bidan_online' => (bool) $bidanOnline,
-        'bidan_terakhir_dilihat' => $terakhirAktif
-            ? $terakhirAktif->format('d/m/Y H:i')
-            : null,
-    ];
+$bidanOnline = $terakhirAktif
+    && $terakhirAktif->greaterThan(now()->subMinute());
+
+$statusBidan = [
+    'bidan_online' => (bool) $bidanOnline,
+    'bidan_terakhir_dilihat' => $terakhirAktif
+        ? $terakhirAktif->format('d/m/Y H:i')
+        : null,
+];
 
     // Jika konsultasi belum dibuat, tetap kirim status Bidan.
     if (! $konsultasi) {
@@ -280,16 +283,20 @@ public function pesanTerbaru(Request $request)
         ->where('id', '>', $validated['after_id'] ?? 0)
         ->orderBy('id')
         ->get()
-        ->map(function ($item) {
-            return [
-                'id' => $item->id,
-                'pengirim' => $item->pengirim,
-                'isi' => $item->isi,
-                'jenis' => $item->jenis,
-                'dibaca_at' => $item->dibaca_at?->toISOString(),
-                'created_at' => $item->created_at->toISOString(),
-            ];
-        });
+       ->map(function ($item) {
+    return [
+        'id' => $item->id,
+        'pengirim' => $item->pengirim,
+        'isi' => $item->isi,
+        'jenis' => $item->jenis,
+        'dibaca_at' => $item->dibaca_at
+            ? \Carbon\Carbon::parse($item->dibaca_at)->toISOString()
+            : null,
+        'created_at' => $item->created_at
+            ? \Carbon\Carbon::parse($item->created_at)->toISOString()
+            : null,
+    ];
+});
 
     // ID pesan milik Ibu yang sudah dibaca Bidan (untuk update centang).
     $dibacaIds = $sesiAktif->pesan()

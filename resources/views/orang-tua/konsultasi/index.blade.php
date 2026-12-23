@@ -3,6 +3,7 @@
 @section('title', 'Konsultasi Bidan')
 
 @section('content')
+<x-tema-konsultasi />
 <div class="w-full min-h-screen bg-white px-5 py-5 sm:px-7">
 
     {{-- Judul halaman --}}
@@ -35,12 +36,16 @@
         Bidan wilayah tempat tinggal Ibu
     </p>
 
-    @php
-        $terakhirAktifBidan = $bidan->user?->last_activity_at;
+  @php
+    $terakhirAktifBidan = $bidan->user?->last_activity_at;
 
-        $bidanOnline = $terakhirAktifBidan &&
-            $terakhirAktifBidan->greaterThan(now()->subMinute());
-    @endphp
+    $terakhirAktifBidan = $terakhirAktifBidan
+        ? \Carbon\Carbon::parse($terakhirAktifBidan)
+        : null;
+
+    $bidanOnline = $terakhirAktifBidan &&
+        $terakhirAktifBidan->greaterThan(now()->subMinute());
+@endphp
 
     <div id="status-bidan" class="mt-1 flex items-center gap-1.5">
         <span
@@ -65,8 +70,8 @@
 
             @if ($konsultasi)
                 <a href="{{ route('ibu.konsultasi.riwayat', $konsultasi->id) }}"
-                   class="ml-3 shrink-0 rounded-md bg-gray-200 px-4 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-300">
-                    Riwayat
+                   class="shrink-0 rounded-md border border-[#E99AB7] bg-[#FCE7F0] px-2.5 py-1.5 text-[9px] font-semibold text-[#C9517E] transition hover:bg-[#F1D5E0]">
+                    Riwayat Konsultasi
                 </a>
             @endif
         </div>
@@ -371,7 +376,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             );
 
-            if (!response.ok) return;
+        if (!response.ok) {
+    const errorText = await response.text();
+    console.error('Gagal mengambil pesan:', response.status, errorText);
+    return;
+}
 
             const data = await response.json();
 
@@ -506,4 +515,3 @@ if (!Array.isArray(data.pesan) || data.pesan.length === 0) {
 });
 </script>
 @endsection
-

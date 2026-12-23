@@ -28,7 +28,7 @@
         </div>
 
         <a href="{{ $urlKembali }}"
-           class="inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
+           class="sk-btn sk-btn-secondary sk-btn-kecil">
             Kembali
         </a>
     </div>

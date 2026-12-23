@@ -3,6 +3,7 @@
 @section('title', 'Konsultasi')
 
 @section('content')
+<x-tema-konsultasi />
 <div class="min-h-screen bg-white px-5 py-5 sm:px-7">
 
     {{-- Judul --}}

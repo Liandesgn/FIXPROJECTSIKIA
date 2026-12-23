@@ -174,7 +174,7 @@
         'Saran' => $saran,
     ];
 
-    $kembaliDiAtas = ($base ?? 'admin') !== 'ibu';
+    $kembaliDiAtas = true;
 
     // Konteks asal khusus Bidan.
     $dariPosyandu = ($base ?? 'admin') === 'bidan'
@@ -203,16 +203,16 @@
         </div>
 
         @if ($kembaliDiAtas)
-            <a href="{{ $urlKembali }}" class="{{ $btnKembali }}">
+            <a href="{{ $urlKembali }}" class="sk-btn sk-btn-secondary sk-btn-kecil">
                 Kembali
             </a>
         @endif
     </div>
 
     {{-- Kartu Detail Status Anak --}}
-    <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+    <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none">
 
-        <div class="px-5 py-5">
+        <div class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-4 sm:px-6">
 
             {{-- Judul status --}}
             <h2 class="text-lg font-bold text-[#542D3D]">
@@ -230,7 +230,9 @@
                 </span>
             </div>
 
-            <div class="my-4 border-t border-[#F1D5E0]"></div>
+            </div>
+
+        <div class="px-5 py-2 sm:px-6">
 
             {{-- Informasi status anak --}}
             @if ($statusTersedia)
@@ -296,15 +298,6 @@
 
         </div>
     </section>
-
-    {{-- Tombol kembali untuk Ibu --}}
-    @unless ($kembaliDiAtas)
-        <div class="flex justify-end pb-3">
-            <a href="{{ $urlKembali }}" class="{{ $btnKembali }}">
-                Kembali
-            </a>
-        </div>
-    @endunless
 
 </div>
 @endsection

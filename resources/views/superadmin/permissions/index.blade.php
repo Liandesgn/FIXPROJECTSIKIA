@@ -12,13 +12,11 @@
 
 <div class="mx-auto w-full max-w-7xl space-y-5">
 
-    {{-- Judul --}}
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Kelola Permission</h1>
         <p class="mt-1 text-sm font-medium text-slate-700">Akses &amp; Hak / Kelola Permission</p>
     </div>
 
-    {{-- Ringkasan + tombol Tambah --}}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="inline-flex items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 shadow-sm">
             <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FCE7F0] text-[#C9517E]">
@@ -28,13 +26,12 @@
             </span>
             <div class="leading-tight">
                 <p class="text-xs font-semibold text-slate-700">Total data permission</p>
-                <p class="text-xl font-bold text-[#C9517E]">{{ $total }}</p>
+                <p class="text-xl font-bold text-[#B83265]">{{ $total }}</p>
             </div>
         </div>
 
         @can('userpermission.create')
-            <a href="{{ route('superadmin.permissions.create') }}"
-               class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C9517E] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 sm:w-auto">
+            <a href="{{ route('superadmin.permissions.create') }}" class="sk-btn sk-btn-primary sk-btn-add">
                 <span class="text-lg leading-none">+</span> Tambah Permission
             </a>
         @endcan
@@ -42,7 +39,6 @@
 
     {{-- Pesan berhasil / gagal ditampilkan sebagai popup SweetAlert dari layout --}}
 
-    {{-- Daftar --}}
     <div class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
         <div class="overflow-x-auto">
             <table class="w-full text-left">
@@ -59,7 +55,6 @@
                     @forelse ($permissions as $permission)
                         <tr class="transition hover:bg-[#FCE7F0]/50">
                             <td class="px-3 py-3.5 text-sm font-semibold text-slate-700 sm:px-4">{{ $nomorAwal + $loop->index }}</td>
-
                             <td class="break-all px-3 py-3.5 text-sm font-bold text-[#542D3D] sm:px-4">{{ $permission->name }}</td>
 
                             <td class="px-3 py-3.5 sm:px-4">
@@ -75,13 +70,9 @@
                             </td>
 
                             <td class="whitespace-nowrap px-3 py-3.5 sm:px-4">
-                                <div class="flex items-center justify-center gap-2">
-
+                                <div class="flex flex-nowrap items-center justify-center gap-2">
                                     @can('userpermission.update')
-                                        <a href="{{ route('superadmin.permissions.edit', $permission) }}"
-                                           class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-[#E99AB7] px-3 text-xs font-bold text-[#542D3D] shadow-sm transition hover:bg-[#DD87A8] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40">
-                                            Edit
-                                        </a>
+                                        <a href="{{ route('superadmin.permissions.edit', $permission) }}" class="sk-btn sk-btn-sm sk-btn-edit">Edit</a>
                                     @endcan
 
                                     @can('userpermission.delete')
@@ -93,10 +84,7 @@
                                               data-confirm-text="Ya, Hapus">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit"
-                                                    class="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-4 focus:ring-red-200">
-                                                Hapus
-                                            </button>
+                                            <button type="submit" class="sk-btn sk-btn-sm sk-btn-delete">Hapus</button>
                                         </form>
                                     @endcan
 
@@ -105,7 +93,6 @@
                                             <span class="text-xs font-medium text-slate-600">Tidak ada aksi</span>
                                         @endcannot
                                     @endcannot
-
                                 </div>
                             </td>
                         </tr>
@@ -120,7 +107,6 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
         <div class="border-t border-[#F1D5E0] bg-white px-4 py-3">
             <x-pagination :paginator="$pg" satuan="data" />
         </div>

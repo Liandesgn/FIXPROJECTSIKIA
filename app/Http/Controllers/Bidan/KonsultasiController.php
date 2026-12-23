@@ -310,11 +310,16 @@ public function pesanTerbaru(Request $request, Konsultasi $konsultasi)
     // Ambil informasi aktivitas terakhir Ibu.
     $konsultasi->loadMissing('ibu.user');
 
-    $userIbu = $konsultasi->ibu?->user;
-    $terakhirAktif = $userIbu?->last_activity_at;
+   $userIbu = $konsultasi->ibu?->user;
 
-    $ibuOnline = $terakhirAktif
-        && $terakhirAktif->greaterThan(now()->subMinute());
+$terakhirAktif = $userIbu?->last_activity_at;
+
+$terakhirAktif = $terakhirAktif
+    ? \Carbon\Carbon::parse($terakhirAktif)
+    : null;
+
+$ibuOnline = $terakhirAktif
+    && $terakhirAktif->greaterThan(now()->subMinute());
 
     // Data status Ibu dikirim bersama data pesan.
     $statusIbu = [

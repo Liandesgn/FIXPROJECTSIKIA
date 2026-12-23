@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Detail Status Kehamilan')
@@ -199,7 +198,7 @@ $jumlahFaktor = $kodeFaktorDitemukan
         </div>
 
         <a href="{{ $urlKembali }}"
-           class="inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30">
+           class="sk-btn sk-btn-secondary sk-btn-kecil">
             Kembali
         </a>
     </div>
@@ -262,12 +261,6 @@ $jumlahFaktor = $kodeFaktorDitemukan
     </dd>
 </div>
 
-@if ($pesanHpl)
-    <div class="rounded-xl border border-[#E99AB7] bg-[#FCE7F0] px-4 py-3 text-sm text-[#542D3D]">
-        <span class="font-bold">Informasi HPL:</span>
-        {{ $pesanHpl }}
-    </div>
-@endif
 
             {{-- Alasan perhatian --}}
             <div class="grid grid-cols-1 gap-2 py-3.5 text-sm sm:grid-cols-[11rem_1fr] sm:gap-4">
