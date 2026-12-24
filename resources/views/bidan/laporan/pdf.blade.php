@@ -13,7 +13,8 @@
             'Tabel Rekap Risiko Anak' => ['Rendah' => 'anak_rendah', 'Sedang' => 'anak_sedang', 'Tinggi' => 'anak_tinggi'],
             'Tabel Rekap Status Stunting Anak' => ['Normal' => 'stunting_normal', 'Waspada' => 'stunting_waspada', 'Pendek' => 'stunting_pendek', 'Sangat Pendek' => 'stunting_sangat_pendek'],
         ] as $nama => $kolom) {
-            $bagian[] = [$nama, array_merge(['Posyandu', 'Total diperiksa'], array_keys($kolom)), $rekap->map(function ($r) use ($kolom, $angka) {
+            $untukIbu = str_contains($nama, 'Ibu');
+            $bagian[] = [$nama, array_merge([$untukIbu ? 'Kelurahan/Desa' : 'Posyandu', 'Total diperiksa'], array_keys($kolom)), ($untukIbu ? collect([$rekapIbu]) : $rekap)->map(function ($r) use ($kolom, $angka) {
                 $isi = array_map(fn ($f) => $angka($r, $f), array_values($kolom));
 
                 return array_merge([$r->nama_wilayah, array_sum($isi)], $isi);
@@ -21,8 +22,16 @@
         }
     } elseif ($tab === 'data-risiko') {
         foreach (['Ibu Hamil' => $ibuRisiko, 'Anak' => $anakRisiko] as $nama => $daftar) {
-            $bagian[] = ['Tabel Data Risiko ' . $nama, ['Tanggal', 'Nama', 'Kelurahan/Desa', 'Posyandu', 'Risiko', 'Stunting', 'Indikator'],
-                collect($daftar)->map(fn ($r) => [$tgl($r->tanggal), $r->nama, $r->wilayah, $r->posyandu, $r->risiko, $r->stunting, $r->indikator])];
+            $kepala = ['Tanggal', 'Nama', 'Kelurahan/Desa', 'Posyandu', 'Risiko', 'Stunting', 'Indikator'];
+            $baris = collect($daftar)->map(fn ($r) => [$tgl($r->tanggal), $r->nama, $r->wilayah, $r->posyandu, $r->risiko, $r->stunting, $r->indikator]);
+
+            // Ibu hamil: per desa, tanpa kolom Posyandu dan Stunting.
+            if ($nama === 'Ibu Hamil') {
+                $kepala = ['Tanggal', 'Nama', 'Kelurahan/Desa', 'Risiko', 'Indikator'];
+                $baris = collect($daftar)->map(fn ($r) => [$tgl($r->tanggal), $r->nama, $r->wilayah, $r->risiko, $r->indikator]);
+            }
+
+            $bagian[] = ['Tabel Data Risiko ' . $nama, $kepala, $baris];
         }
     } elseif ($tab === 'kegiatan-posyandu') {
         $bagian[] = ['Tabel Kegiatan Posyandu', ['Tanggal', 'Jenis', 'Posyandu', 'Lokasi', 'Anak diperiksa', 'Belum'],

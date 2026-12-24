@@ -117,9 +117,10 @@ $akhirTahun = Carbon::create($tahun, 12, 31)->toDateString();
     
         /* 4. Filter */
 
+        // Ibu hamil periksa di Puskesmas: cakupannya se-desa, tidak ikut filter Posyandu/RW.
         $filterIbu = fn ($q) => $q->whereHas(
-            'rt',
-            fn ($rt) => $rt->whereIn('rw_id', $rwIds)
+            'rt.rw',
+            fn ($rw) => $rw->where('kelurahan_desa_id', $kelurahanDesaId)
         );
 
         $filterAnakDesa = fn ($q) => $q->whereHas(
@@ -162,12 +163,32 @@ $akhirTahun = Carbon::create($tahun, 12, 31)->toDateString();
             ->whereHas('anak', $filterAnakDesa)
             ->get();
 
-        $ibuPerRw = $ibuTerakhir->groupBy(fn ($p) => $p->ibu?->rt?->rw_id);
         $anakPerRw = $anakTerakhir->groupBy(fn ($p) => $p->kegiatan?->rw_id);
 
         $unik = fn ($koleksi, $kolom) => $koleksi->pluck($kolom)->unique()->count();
 
-        /* 6. Rekap per RW */
+        /* 6a. Rekap Ibu Hamil per Kelurahan/Desa */
+
+        $jumlahIbuHamil = Ibu::query()
+            ->where('status_kehamilan', StatusKehamilanEnum::Hamil->value)
+            ->where($filterIbu)
+            ->count();
+
+        $ibuRisikoJumlah = fn ($tingkat) => $unik($ibuTerakhir->where('tingkat_risiko', $tingkat), 'ibu_id');
+        $ibuDiperiksa = $unik($ibuTerakhir, 'ibu_id');
+
+        $rekapIbu = (object) [
+            'nama_wilayah' => $namaDesa,
+            'ibu_hamil' => $jumlahIbuHamil,
+            'ibu_diperiksa' => $ibuDiperiksa,
+            'ibu_belum' => max(0, $jumlahIbuHamil - $ibuDiperiksa),
+            'ibu_rendah' => $ibuRisikoJumlah(PemeriksaanIbu::RISIKO_RENDAH),
+            'ibu_sedang' => $ibuRisikoJumlah(PemeriksaanIbu::RISIKO_SEDANG),
+            'ibu_tinggi' => $ibuRisikoJumlah(PemeriksaanIbu::RISIKO_TINGGI),
+        ];
+        $rekapIbu->ibu_perhatian = $rekapIbu->ibu_sedang + $rekapIbu->ibu_tinggi;
+
+        /* 6b. Rekap Anak per RW (Posyandu) */
 
         $anakTerdaftarPerRw = $rwUntukLaporan->mapWithKeys(fn ($rw) => [
             $rw->id => Anak::query()
@@ -177,28 +198,16 @@ $akhirTahun = Carbon::create($tahun, 12, 31)->toDateString();
 
         $rekapWilayah = $rwUntukLaporan->map(function ($rw) use (
             $namaDesa,
-            $ibuPerRw,
             $anakPerRw,
             $anakTerdaftarPerRw,
             $risikoAnakPerhatian,
             $unik
         ) {
-            $ibuHamil = Ibu::query()
-                ->where('status_kehamilan', StatusKehamilanEnum::Hamil->value)
-                ->whereHas('rt', fn ($q) => $q->where('rw_id', $rw->id))
-                ->count();
-
             $jumlahAnak = $anakTerdaftarPerRw[$rw->id] ?? 0;
 
-            $ibuRw = $ibuPerRw->get($rw->id, collect());
             $anakRw = $anakPerRw->get($rw->id, collect());
 
-            $ibuDiperiksa = $unik($ibuRw, 'ibu_id');
             $anakDiperiksa = $unik($anakRw, 'anak_id');
-
-            $ibuRendah = $unik($ibuRw->where('tingkat_risiko', PemeriksaanIbu::RISIKO_RENDAH), 'ibu_id');
-            $ibuSedang = $unik($ibuRw->where('tingkat_risiko', PemeriksaanIbu::RISIKO_SEDANG), 'ibu_id');
-            $ibuTinggi = $unik($ibuRw->where('tingkat_risiko', PemeriksaanIbu::RISIKO_TINGGI), 'ibu_id');
 
             $anakRendah = $unik($anakRw->where('tingkat_risiko', PemeriksaanPosyandu::RISIKO_RENDAH), 'anak_id');
             $anakSedang = $unik($anakRw->where('tingkat_risiko', PemeriksaanPosyandu::RISIKO_SEDANG), 'anak_id');
@@ -233,15 +242,6 @@ $akhirTahun = Carbon::create($tahun, 12, 31)->toDateString();
                 'nama_wilayah' => 'Posyandu RW ' . $rw->nomor_rw,
                 'posyandu' => 'Posyandu RW ' . $rw->nomor_rw,
                 'kelurahan' => $namaDesa,
-
-                // Ibu hamil.
-                'ibu_hamil' => $ibuHamil,
-                'ibu_diperiksa' => $ibuDiperiksa,
-                'ibu_belum' => max(0, $ibuHamil - $ibuDiperiksa),
-                'ibu_perhatian' => $ibuSedang + $ibuTinggi,
-                'ibu_rendah' => $ibuRendah,
-                'ibu_sedang' => $ibuSedang,
-                'ibu_tinggi' => $ibuTinggi,
 
                 // Anak.
                 'anak' => $jumlahAnak,
@@ -364,10 +364,10 @@ if ($periode) {
         /* 8. Ringkasan */
 
         $ringkasan = [
-            'ibu_hamil' => $rekapWilayah->sum('ibu_hamil'),
+            'ibu_hamil' => $rekapIbu->ibu_hamil,
             'anak' => $rekapWilayah->sum('anak'),
-            'ibu_perhatian' => $rekapWilayah->sum('ibu_perhatian'),
-            'ibu_risiko_tinggi' => $rekapWilayah->sum('ibu_tinggi'),
+            'ibu_perhatian' => $rekapIbu->ibu_perhatian,
+            'ibu_risiko_tinggi' => $rekapIbu->ibu_tinggi,
             'anak_stunting' => $rekapWilayah->sum('stunting'),
             'total_data' => $jumlahPemeriksaanIbu + $jumlahPemeriksaanAnak,
         ];
@@ -411,7 +411,7 @@ if ($periode) {
                 'nama' => $item->ibu?->user?->name ?? '-',
                 'jenis' => 'Ibu Hamil',
                 'wilayah' => $namaDesa,
-                'posyandu' => $labelPosyandu($item->ibu?->rt?->rw),
+                'posyandu' => '-',
                 'risiko' => $tingkat,
                 'stunting' => null,
                 'tanggal' => $item->tgl_pemeriksaan,
@@ -492,12 +492,12 @@ if ($periode) {
         $grafikBidan = [
             'rekap-kesehatan' => [
                 [
-                    'judul' => 'Ibu hamil: risiko per Puskesmas',
-                    'labels' => [$namaPuskesmas],
+                    'judul' => 'Ibu hamil: risiko per Kelurahan/Desa',
+                    'labels' => [$namaDesa],
                     'seri' => [
-                        ['nama' => 'Risiko rendah', 'values' => [$rekapWilayah->sum('ibu_rendah')]],
-                        ['nama' => 'Risiko sedang', 'values' => [$rekapWilayah->sum('ibu_sedang')]],
-                        ['nama' => 'Risiko tinggi', 'values' => [$rekapWilayah->sum('ibu_tinggi')]],
+                        ['nama' => 'Risiko rendah', 'values' => [$rekapIbu->ibu_rendah]],
+                        ['nama' => 'Risiko sedang', 'values' => [$rekapIbu->ibu_sedang]],
+                        ['nama' => 'Risiko tinggi', 'values' => [$rekapIbu->ibu_tinggi]],
                     ],
                 ],
                 $grafikPerPosyandu(
@@ -570,6 +570,7 @@ if ($periode) {
         return compact(
             'wilayah',
             'rekapWilayah',
+            'rekapIbu',
             'ringkasan',
             'periode',
             'tahun',

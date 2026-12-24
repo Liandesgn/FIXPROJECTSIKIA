@@ -51,7 +51,7 @@
     if ($tabAktif === 'rekap-kesehatan') {
         $risiko = fn ($p) => [$p . '_rendah' => 'Risiko rendah', $p . '_sedang' => 'Risiko sedang', $p . '_tinggi' => 'Risiko tinggi'];
         $grupGrafik = [
-            $buatGrafik('Grafik Risiko Ibu Hamil', '3 Posyandu dengan risiko terbanyak.', $semuaRekap, $risiko('ibu'), ['ibu_sedang', 'ibu_tinggi']),
+            $buatGrafik('Grafik Risiko Ibu Hamil', 'Seluruh ibu hamil di Kelurahan/Desa.', [$rekapIbu], $risiko('ibu'), ['ibu_sedang', 'ibu_tinggi']),
             $buatGrafik('Grafik Risiko Anak', '3 Posyandu dengan risiko terbanyak.', $semuaRekap, $risiko('anak'), ['anak_sedang', 'anak_tinggi']),
             $buatGrafik('Grafik Status Stunting Anak', '3 Posyandu dengan stunting terbanyak.', $semuaRekap,
                 ['stunting_normal' => 'Normal', 'stunting_waspada' => 'Normal (Waspada)', 'stunting_pendek' => 'Pendek', 'stunting_sangat_pendek' => 'Sangat pendek'],
@@ -59,13 +59,13 @@
         ];
     } elseif ($tabAktif === 'data-risiko') {
         $grupGrafik = collect(['Ibu Hamil', 'Anak'])->map(function ($jenis) use ($dataRisiko, $buatGrafik) {
-            $baris = collect($dataRisiko)->where('jenis', $jenis)->groupBy('posyandu')->map(fn ($g, $nama) => (object) [
+            $baris = collect($dataRisiko)->where('jenis', $jenis)->groupBy($jenis === 'Ibu Hamil' ? 'wilayah' : 'posyandu')->map(fn ($g, $nama) => (object) [
                 'nama_wilayah' => $nama,
                 'sedang' => $g->where('risiko', 'Sedang')->count(),
                 'tinggi' => $g->where('risiko', 'Tinggi')->count(),
             ]);
 
-            return $buatGrafik('Grafik Data Risiko ' . $jenis, 'Risiko sedang dan tinggi, 3 Posyandu teratas.', $baris,
+            return $buatGrafik('Grafik Data Risiko ' . $jenis, $jenis === 'Ibu Hamil' ? 'Risiko sedang dan tinggi se-Kelurahan/Desa.' : 'Risiko sedang dan tinggi, 3 Posyandu teratas.', $baris,
                 ['sedang' => 'Risiko sedang', 'tinggi' => 'Risiko tinggi'], ['sedang', 'tinggi']);
         })->all();
     } elseif (! $periode) {
@@ -158,7 +158,7 @@
         <span class="mt-1 hidden h-10 w-1.5 shrink-0 rounded-full bg-[#E99AB7] sm:block" aria-hidden="true"></span>
         <div class="min-w-0">
             <h1 class="text-2xl font-bold tracking-tight text-[#542D3D] sm:text-3xl">Laporan Wilayah</h1>
-            <p class="mt-1 text-sm font-medium text-slate-500">{{ $namaPosyandu }}</p>
+            <p class="mt-1 text-sm font-medium text-slate-500">Anak: {{ $namaPosyandu }} · Ibu hamil: {{ $namaDesa }} (seluruh RW)</p>
         </div>
     </div>
 
@@ -273,6 +273,7 @@
                 'Tabel Rekap Risiko Anak' => ['Rendah' => 'anak_rendah', 'Sedang' => 'anak_sedang', 'Tinggi' => 'anak_tinggi'],
                 'Tabel Rekap Status Stunting Anak' => ['Normal' => 'stunting_normal', 'Waspada' => 'stunting_waspada', 'Pendek' => 'stunting_pendek', 'Sangat Pendek' => 'stunting_sangat_pendek'],
             ] as $judulTabel => $kolom)
+                @php $untukIbu = str_contains($judulTabel, 'Ibu'); @endphp
                 <section class="{{ $cardClass }}">
                     <header class="{{ $headClass }}">
                         <h2 class="{{ $titleClass }}">{{ $judulTabel }}</h2>
@@ -282,7 +283,7 @@
                     <table class="{{ $tableClass }}">
                         <thead>
                             <tr>
-                                <th class="{{ $thClass }}">Posyandu</th>
+                                <th class="{{ $thClass }}">{{ $untukIbu ? 'Kelurahan/Desa' : 'Posyandu' }}</th>
                                 <th class="{{ $thClass }} text-center">Total</th>
                                 @foreach ($kolom as $namaKolom => $f)
                                     <th class="{{ $thClass }} text-center">{{ $namaKolom }}</th>
@@ -290,7 +291,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($pgRekap as $item)
+                            @forelse ($untukIbu ? [$rekapIbu] : $pgRekap as $item)
                                 <tr>
                                     <td class="font-semibold text-[#542D3D]">{{ $item->nama_wilayah }}</td>
                                     <td class="text-center font-bold">{{ collect($kolom)->sum(fn ($f) => $item->{$f}) }}</td>
