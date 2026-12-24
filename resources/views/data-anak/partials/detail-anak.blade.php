@@ -141,10 +141,31 @@
         default => 'bg-slate-100 text-slate-600',
     };
 
+    // Sama dengan BE: status normal + (risiko sedang ATAU TB tidak bertambah) = Normal (Waspada).
+    $kunciPemeriksaan = function ($item) use ($riwayatPemeriksaan) {
+        if ($item?->status_stunting !== 'normal') return $item?->status_stunting;
+        if ($item->tingkat_risiko === 'sedang') return 'waspada';
+        if (! $item->tgl_pemeriksaan || $item->tinggi_badan === null) return 'normal';
+
+        $tanggal = \Carbon\Carbon::parse($item->tgl_pemeriksaan)->toDateString();
+
+        // Pemeriksaan terakhir sebelum tanggal ini.
+        $sebelumnya = $riwayatPemeriksaan
+            ->filter(fn ($p) => $p->tgl_pemeriksaan
+                && \Carbon\Carbon::parse($p->tgl_pemeriksaan)->toDateString() < $tanggal)
+            ->sortBy(fn ($p) => \Carbon\Carbon::parse($p->tgl_pemeriksaan)->toDateString()
+                . '-' . str_pad((string) $p->getKey(), 20, '0', STR_PAD_LEFT))
+            ->last();
+
+        return $sebelumnya && (float) $item->tinggi_badan <= (float) $sebelumnya->tinggi_badan
+            ? 'waspada'
+            : 'normal';
+    };
+
     // Status untuk Admin, Bidan, dan Kader: status gizi bila ada, jika tidak status kesehatan
-    $statusGizi = function ($item) use ($labelStunting, $warnaStunting, $labelStatus, $badge) {
+    $statusGizi = function ($item) use ($kunciPemeriksaan, $labelStunting, $warnaStunting, $labelStatus, $badge) {
         if ($item && $item->status_stunting) {
-            return [$labelStunting($item->status_stunting), $warnaStunting($item->status_stunting)];
+            return [$labelStunting($kunciPemeriksaan($item)), $warnaStunting($kunciPemeriksaan($item))];
         }
 
         if ($item && $item->status_kesehatan) {
@@ -635,7 +656,9 @@ $jumlahKolom = $isAdmin ? 6 : 7;
                     <div class="col-span-2 flex min-w-0 flex-col justify-center gap-1 rounded-xl border border-[#F1D5E0] bg-[#FFF7FA] p-3 text-xs">
                         <dt>Alasan</dt>
                         <dd class="break-words text-base font-bold text-[#542D3D]">
-                            {{ $alasanStatusAnak($statusStunting) }}
+                            {{ $kunciPemeriksaan($pemeriksaanTerakhir) === 'waspada' && $zScoreTbu !== null && (float) $zScoreTbu >= -1
+                                ? 'Tinggi badan tidak bertambah'
+                                : $alasanStatusAnak($kunciPemeriksaan($pemeriksaanTerakhir)) }}
                         </dd>
                     </div>
 

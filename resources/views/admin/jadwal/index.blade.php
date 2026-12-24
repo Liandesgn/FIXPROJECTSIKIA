@@ -4,7 +4,6 @@
 
 @section('content')
 @php
-
     $urutkan = fn ($daftar) => $daftar
         ->sortByDesc(fn ($j) => \Carbon\Carbon::parse($j->tanggal)->format('Y-m-d') . ' ' . ($j->waktu ?? ''))
         ->values();

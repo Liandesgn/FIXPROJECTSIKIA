@@ -72,7 +72,22 @@
 
     $z = $pemeriksaan?->z_score_tbu;
     $zFloat = $z !== null ? (float) $z : null;
-    $waspada = $zFloat !== null && $zFloat >= -2 && $zFloat < -1;
+
+    // Sama dengan BE: bandingkan dengan pemeriksaan sebelumnya.
+    $sebelumnya = $pemeriksaan?->tgl_pemeriksaan
+        ? \App\Models\PemeriksaanPosyandu::query()
+            ->where('anak_id', $anak->id)
+            ->whereDate('tgl_pemeriksaan', '<', \Carbon\Carbon::parse($pemeriksaan->tgl_pemeriksaan)->toDateString())
+            ->orderByDesc('tgl_pemeriksaan')
+            ->orderByDesc('id')
+            ->first()
+        : null;
+
+    $waspada = $pemeriksaan?->status_stunting === 'normal' && (
+        $pemeriksaan->tingkat_risiko === 'sedang'
+        || ($sebelumnya && $pemeriksaan->tinggi_badan !== null
+            && (float) $pemeriksaan->tinggi_badan <= (float) $sebelumnya->tinggi_badan)
+    );
 
     $labelStunting = match (true) {
         $pemeriksaan?->status_stunting === null => 'Belum diperiksa',
@@ -116,10 +131,13 @@
     $z = $pemeriksaan?->z_score_tbu;
     $zFloat = $z !== null ? (float) $z : null;
     $zTeks = $zFloat !== null ? $formatAngka($zFloat, 2) : '-';
-    $waspada = $zFloat !== null && $zFloat >= -2 && $zFloat < -1;
+
+    // Risiko sedang karena tinggi badan tidak bertambah, walau Z-score >= -1.
+    $tbTetap = $waspada && $zFloat !== null && $zFloat >= -1;
 
     $kriteriaStunting = match (true) {
         $zFloat === null => 'Belum ada Z-score TB/U.',
+        $tbTetap => "Normal (waspada): tinggi badan tidak bertambah (Z-score: {$zTeks}).",
         $waspada => "Normal (waspada): -2 <= Z-score TB/U < -1 (Z-score: {$zTeks}).",
         $zFloat >= -1 => "Normal: Z-score TB/U >= -1 (Z-score: {$zTeks}).",
         $zFloat >= -3 && $zFloat < -2 => "Pendek (stunting): -3 <= Z-score TB/U < -2 (Z-score: {$zTeks}).",
@@ -129,6 +147,7 @@
 
     $dampakFaktor = match (true) {
         $zFloat === null => 'Belum ada data karena status stunting belum diperiksa.',
+        $tbTetap => 'Belum stunting. Namun jika tinggi badan terus tidak bertambah, anak bisa turun menjadi stunting.',
         $waspada => 'Belum stunting, tetapi mendekati batas. Jika penyebabnya (asupan gizi, sering sakit, pola asuh) tidak diperbaiki, anak bisa turun menjadi stunting.',
         $zFloat >= -1 => 'Pertumbuhan sesuai standar. Lanjutkan penimbangan dan pengukuran rutin tiap bulan.',
         $zFloat >= -3 && $zFloat < -2 => 'Jangka pendek: mudah sakit, perkembangan motorik dan bicara lambat. Jangka panjang: kemampuan belajar dan kecerdasan berkurang, tinggi badan dewasa kurang, serta risiko penyakit tidak menular (diabetes, hipertensi) dan produktivitas lebih rendah.',
@@ -138,6 +157,7 @@
 
     $faktorStunting = match (true) {
         $zFloat === null => 'Belum tersedia.',
+        $tbTetap => 'Normal (waspada). Risiko sedang. Tinggi badan tidak bertambah dibanding pemeriksaan sebelumnya. Kemungkinan penyebab: asupan gizi kurang, sering sakit, atau kesalahan pengukuran.',
         $waspada => "Normal (waspada). Risiko sedang. Faktor penyebab: MP-ASI kurang beragam atau porsi kurang; infeksi ringan berulang (diare, ISPA); pola asuh makan tidak responsif; kunjungan Posyandu tidak rutin; keterbatasan ekonomi; kesalahan pengukuran atau tanda awal gagal tumbuh.",
         $zFloat >= -1 => "Normal. Risiko rendah. Faktor pelindung: ASI eksklusif, MP-ASI bergizi, protein hewani cukup, imunisasi lengkap, sanitasi baik, pemantauan rutin.",
         $zFloat >= -3 && $zFloat < -2 => "Pendek/stunting. Risiko tinggi. Faktor penyebab: kurang gizi kronis (energi, protein, zat besi, zinc, kalsium, vitamin A); ibu anemia/KEK saat hamil; BBLR/prematur; tidak ASI eksklusif; infeksi kronis/kecacingan; sanitasi dan air tidak layak; kemiskinan/rawan pangan; imunisasi tidak lengkap; pengetahuan gizi orang tua rendah.",
@@ -147,6 +167,7 @@
 
     $alasanStunting = match (true) {
         $zFloat === null => '-',
+        $tbTetap => 'Tinggi badan tidak bertambah',
         $waspada => 'Pertumbuhan perlu dipantau',
         $zFloat >= -1 => '-',
         $zFloat >= -3 && $zFloat < -2 => 'Tinggi badan di bawah standar',
@@ -156,6 +177,7 @@
 
     $saran = match (true) {
         $zFloat === null => 'Belum ada saran karena data pemeriksaan status stunting belum tersedia.',
+        $tbTetap => 'Ukur ulang tinggi badan untuk memastikan; tambah porsi dan variasi makanan, terutama protein hewani; segera berobat bila sakit; jangan lewatkan jadwal Posyandu berikutnya.',
         $waspada => 'Tambah variasi dan porsi makanan, terutama protein hewani; beri makan dengan sabar dan responsif (3x makan utama + 2x selingan); segera berobat bila sakit dan tetap lanjutkan pemberian makan saat sakit; jangan lewatkan jadwal Posyandu berikutnya.',
         $zFloat >= -1 => 'Bawa anak ke Posyandu tiap bulan untuk ditimbang/diukur; beri makanan bergizi seimbang dengan protein hewani setiap hari (telur, ikan, ayam, daging, hati); lengkapi imunisasi; biasakan cuci tangan pakai sabun dan air bersih; ajak anak bermain dan berinteraksi.',
         $zFloat >= -3 && $zFloat < -2 => 'Patuhi anjuran bidan, termasuk makanan tambahan/suplemen bila diberikan; beri makanan padat gizi dengan protein hewani di setiap waktu makan; tuntaskan pengobatan bila sakit; perbaiki sanitasi (air minum matang, jamban sehat); ibu hamil dalam keluarga rutin periksa dan minum TTD.',
