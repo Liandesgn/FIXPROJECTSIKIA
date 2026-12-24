@@ -35,22 +35,34 @@
     <section class="grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         @foreach ($cards as [$label, $nilai, $ikon])
             @php $genting = ($label === 'Ibu Risiko Tinggi' && $nilai > 0) || ($label === 'Tingkat risiko' && $nilai === 'Tinggi'); @endphp
-            <div class="group flex items-center gap-2 sm:gap-3 rounded-2xl border p-3 sm:p-4 {{ $genting ? 'border-[#B23A36] bg-red-50' : 'border-[#E99AB7]/70 bg-white' }} shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#E99AB7] hover:shadow-lg">
+            <div class="group flex h-full min-h-24 items-center gap-2 sm:gap-3 rounded-2xl border p-3 sm:p-4 {{ $genting ? 'border-[#B23A36] bg-red-50' : 'border-[#E99AB7]/70 bg-white' }} shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#E99AB7] hover:shadow-lg">
                 <span class="flex h-9 w-9 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E] transition group-hover:-rotate-6 group-hover:scale-110 group-hover:bg-[#C9517E] group-hover:text-white">
                     <svg class="h-5 w-5 sm:h-6 sm:w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $ikon }}"/></svg>
                 </span>
                 <div class="min-w-0">
                     <p class="text-xs sm:text-sm font-semibold leading-snug text-slate-700">{{ $label }}</p>
-                    <p class="mt-0.5 break-words text-lg sm:text-2xl font-bold leading-tight text-[#B83265]">{{ $nilai }}</p>
+                    <p class="mt-0.5 break-words text-lg font-bold leading-tight text-[#B83265]">{{ $nilai }}</p>
                 </div>
             </div>
         @endforeach
     </section>
 
-    <section aria-labelledby="judul-jadwal">
-        <h2 id="judul-jadwal" class="mb-3 text-lg font-bold text-[#542D3D]">Jadwal Terdekat</h2>
-        <ul class="grid gap-3 md:grid-cols-3">
-            @forelse (collect($jadwalTerdekat ?? [])->take(3) as $j)
+    @php
+        $grupJadwal = [];
+        if (! $hamil || collect($anakList ?? [])->isNotEmpty()) {
+            $grupJadwal[] = ['Jadwal Posyandu', $jadwalPosyandu ?? ($hamil ? [] : ($jadwalTerdekat ?? []))];
+        }
+        if ($hamil) {
+            $grupJadwal[] = ['Pemeriksaan Ibu Hamil', $jadwalPemeriksaan ?? $jadwalTerdekat ?? []];
+        }
+    @endphp
+    <section aria-labelledby="judul-jadwal" class="grid items-start gap-5 {{ count($grupJadwal) > 1 ? 'lg:grid-cols-2' : '' }}">
+        <h2 id="judul-jadwal" class="sr-only">Jadwal Terdekat</h2>
+        @foreach ($grupJadwal as [$judulJadwal, $daftarJadwal])
+            <div class="min-w-0">
+                <h3 class="mb-3 text-lg font-bold text-[#542D3D]">{{ $judulJadwal }}</h3>
+                <ul class="grid gap-3 {{ count($grupJadwal) > 1 ? '' : 'md:grid-cols-3' }}">
+                    @forelse (collect($daftarJadwal)->take(3) as $j)
                 @php $tgl = $j->tanggal ? \Carbon\Carbon::parse($j->tanggal) : null; @endphp
                 <li class="flex gap-3 rounded-2xl border border-[#E99AB7]/70 bg-white p-4 shadow-sm">
                     <div class="flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl {{ $loop->first ? 'bg-[#B83265] text-white' : 'bg-[#FCE7F0] text-[#8E2059]' }}">
@@ -58,15 +70,17 @@
                         <span class="mt-1 text-xs font-bold">{{ $tgl?->translatedFormat('M') }}</span>
                     </div>
                     <div class="min-w-0">
-                        <p class="break-words text-base font-bold leading-snug text-[#542D3D]">{{ $j->nama_posyandu ?? $j->jenis_kegiatan ?? 'Kegiatan Posyandu' }}</p>
+                        <p class="break-words text-base font-bold leading-snug text-[#542D3D]">{{ $j->nama_posyandu ?? $j->jenis_kegiatan ?? $judulJadwal }}</p>
                         <p class="mt-1 text-sm font-semibold text-[#8E2059]">{{ $tgl?->translatedFormat('l, Y') ?? '-' }}{{ ! empty($j->waktu) ? ', pukul ' . \Carbon\Carbon::parse($j->waktu)->format('H:i') : '' }}</p>
                         <p class="mt-0.5 break-words text-sm text-slate-600">{{ $j->lokasi ?? '-' }}</p>
                     </div>
                 </li>
-            @empty
-                <li class="rounded-2xl border border-dashed border-[#E99AB7] bg-white p-6 text-center text-sm text-slate-600 md:col-span-3">{{ $hamil ? 'Belum ada jadwal pemeriksaan ibu hamil mendatang.' : 'Belum ada jadwal Posyandu mendatang.' }}</li>
-            @endforelse
-        </ul>
+                    @empty
+                        <li class="rounded-2xl border border-dashed border-[#E99AB7] bg-white p-6 text-center text-sm text-slate-600 md:col-span-3">Belum ada jadwal mendatang.</li>
+                    @endforelse
+                </ul>
+            </div>
+        @endforeach
     </section>
 
     <section class="space-y-4">

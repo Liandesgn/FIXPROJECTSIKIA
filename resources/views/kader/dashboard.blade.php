@@ -28,16 +28,16 @@
         <span class="mt-3 inline-block rounded-lg bg-white/20 px-3 py-1 text-xs font-semibold">{{ $lokasi }}</span>
     </section>
 
-    <section class="grid auto-rows-fr grid-cols-2 gap-3">
+    <section class="grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         @foreach ($cards as [$label, $nilai, $ikon])
             @php $genting = ($label === 'Ibu Risiko Tinggi' && $nilai > 0) || ($label === 'Tingkat risiko' && $nilai === 'Tinggi'); @endphp
-            <div class="group flex items-center gap-2 sm:gap-3 rounded-2xl border p-3 sm:p-4 {{ $genting ? 'border-[#B23A36] bg-red-50' : 'border-[#E99AB7]/70 bg-white' }} shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#E99AB7] hover:shadow-lg">
+            <div class="group flex h-full min-h-24 items-center gap-2 sm:gap-3 rounded-2xl border p-3 sm:p-4 {{ $genting ? 'border-[#B23A36] bg-red-50' : 'border-[#E99AB7]/70 bg-white' }} shadow-sm transition duration-300 hover:-translate-y-1 hover:border-[#E99AB7] hover:shadow-lg">
                 <span class="flex h-9 w-9 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl bg-[#FCE7F0] text-[#C9517E] transition group-hover:-rotate-6 group-hover:scale-110 group-hover:bg-[#C9517E] group-hover:text-white">
                     <svg class="h-5 w-5 sm:h-6 sm:w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $ikon }}"/></svg>
                 </span>
                 <div class="min-w-0">
                     <p class="text-xs sm:text-sm font-semibold leading-snug text-slate-700">{{ $label }}</p>
-                    <p class="mt-0.5 break-words text-lg sm:text-2xl font-bold leading-tight text-[#B83265]">{{ number_format($nilai, 0, ',', '.') }}</p>
+                    <p class="mt-0.5 break-words text-lg font-bold leading-tight text-[#B83265]">{{ number_format($nilai, 0, ',', '.') }}</p>
                 </div>
             </div>
         @endforeach

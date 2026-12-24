@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    // Data dari controller; mendukung nama variabel lama maupun baru
+
     $daftar = collect($jadwalPosyandu ?? $jadwalMendatang ?? []);
 
     // Jadwal terbaru di atas, yang lama di bawah
@@ -69,6 +69,7 @@
                         @endforeach
                     </select>
                 </div>
+                <button type="button" id="btn-cari" class="sk-btn sk-btn-primary min-h-11 w-full lg:w-auto">Cari</button>
             </div>
         </div>
 
@@ -261,6 +262,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     searchInput.addEventListener('input', filterBerubah);
+    document.getElementById('btn-cari').addEventListener('click', filterBerubah);
     filterTanggal.addEventListener('input', filterBerubah);
     filterTanggal.addEventListener('change', filterBerubah);
 

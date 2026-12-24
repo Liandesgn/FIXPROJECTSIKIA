@@ -21,17 +21,17 @@
         }
     } elseif ($tab === 'kegiatan-posyandu') {
         foreach (['Ibu Hamil' => [$semuaKegiatanIbu, 'ibu'], 'Anak (Posyandu)' => [$semuaKegiatanAnak, 'anak']] as $nama => [$daftar, $p]) {
-            $bagian[] = ['Tabel Kegiatan Pemeriksaan ' . $nama, ['Tanggal', 'Kelurahan/Desa', 'Posyandu', 'Lokasi', 'Diperiksa', 'Belum'],
-                collect($daftar)->map(fn ($r) => [$tgl($r->tanggal), $r->kelurahan, $r->posyandu, $r->lokasi, $r->{$p . '_diperiksa'}, $r->{$p . '_belum'}])];
+            $bagian[] = ['Tabel Kegiatan Pemeriksaan ' . $nama, $p === 'ibu' ? ['Tanggal', 'Kelurahan/Desa', 'Lokasi', 'Diperiksa', 'Belum'] : ['Tanggal', 'Kelurahan/Desa', 'Posyandu', 'Lokasi', 'Diperiksa', 'Belum'],
+                collect($daftar)->map(fn ($r) => [$tgl($r->tanggal), $r->kelurahan, ...($p === 'anak' ? [$r->posyandu] : []), $r->lokasi, $r->{$p . '_diperiksa'}, $r->{$p . '_belum'}])];
         }
     } elseif ($tab === 'data-risiko') {
         foreach (['Ibu Hamil' => 'Ibu hamil', 'Anak' => 'Anak'] as $nama => $jenis) {
-            $bagian[] = ['Tabel Data Risiko ' . $nama, ['Tanggal', 'Nama', 'Kelurahan/Desa', 'Risiko', 'Stunting', 'Alasan', 'Dampak jika tidak ditangani'],
-                collect($semuaRisiko)->where('jenis', $jenis)->map(fn ($r) => [$tgl($r->tanggal), $r->nama, $r->wilayah, $r->risiko, $r->stunting, $r->alasan, $r->dampak])];
+            $bagian[] = ['Tabel Data Risiko ' . $nama, ['Tanggal', 'Nama', 'Kelurahan/Desa', ...($jenis === 'Anak' ? ['Risiko', 'Stunting'] : ['Risiko']), 'Alasan', 'Dampak jika tidak ditangani'],
+                collect($semuaRisiko)->where('jenis', $jenis)->map(fn ($r) => [$tgl($r->tanggal), $r->nama, $r->wilayah, $r->risiko, ...($jenis === 'Anak' ? [$r->stunting] : []), $r->alasan, $r->dampak])];
         }
     } else {
-        $bagian[] = ['Tabel Rekap Kegiatan', ['Kelurahan/Desa', 'Bulan', 'Pemeriksaan Ibu Hamil', 'Pemeriksaan Anak', 'Kegiatan Posyandu'],
-            collect($rekapPemeriksaan)->map(fn ($r) => [$r->nama_wilayah, $r->bulan, $r->pemeriksaan_ibu, $r->pemeriksaan_anak, $r->kegiatan_posyandu])];
+        $bagian[] = ['Tabel Rekap Kegiatan', ['Kelurahan/Desa', 'Bulan', 'Pemeriksaan Ibu Hamil', 'Pemeriksaan Anak'],
+            collect($rekapPemeriksaan)->map(fn ($r) => [$r->nama_wilayah, $r->bulan, $r->pemeriksaan_ibu, $r->pemeriksaan_anak])];
     }
 
     $meta = ['Periode' => $labelPeriode, 'Wilayah' => $namaCakupan];
@@ -40,7 +40,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan {{ $judul }}</title>
+    <title>Laporan {{ preg_replace('/^(?:Laporan\s+)+/i', '', $judul) }}</title>
     <style>
         @page { size: A4 landscape; margin: 34px 40px 48px 40px; }
         body { font-family: DejaVu Sans, sans-serif; font-size: 9px; line-height: 1.4; color: #2E262B; }
@@ -66,7 +66,7 @@
 <body>
     <div class="kop">
         <div class="brand">SI-KIA | Sistem Monitoring Kesehatan Ibu &amp; Anak</div>
-        <h1>Laporan {{ $judul }}</h1>
+        <h1>Laporan {{ preg_replace('/^(?:Laporan\s+)+/i', '', $judul) }}</h1>
     </div>
 
     <table class="meta">

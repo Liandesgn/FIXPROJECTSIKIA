@@ -37,7 +37,7 @@
         ? \Carbon\Carbon::createFromFormat('Y-m', $periode)->translatedFormat('F Y')
         : 'Tahun ' . $tahun;
     $labelPeriodePdf = $periodeLabel;
-    $opsiRw          = $daftarRw->map(fn ($rw) => ['value' => $rw->id, 'label' => 'Posyandu RW ' . $rw->nomor_rw])->values()->all();
+    $opsiRw          = $daftarRw->map(fn ($rw) => ['value' => $rw->id, 'label' => 'RW ' . str_pad((string) $rw->nomor_rw, 3, '0', STR_PAD_LEFT)])->values()->all();
     $grupGrafik      = $grafikBidan[$tabAktif] ?? [];
 
     // 3 Posyandu (RW) teratas. $skor = jumlah risiko yang dipakai untuk mengurutkan.
@@ -81,8 +81,8 @@
     $tableClass  = 'w-full text-left [&_tbody>tr:hover]:bg-[#FFF7FA] [&_tbody>tr]:border-t [&_tbody>tr]:border-[#F7E6ED] [&_td]:px-4 [&_td]:py-3 [&_td]:align-top [&_td]:text-sm [&_td]:text-slate-700';
     $thClass     = 'whitespace-nowrap bg-[#FFF7FA] px-4 py-3 text-xs font-bold text-[#7A4A60]';
     $kosongTd    = '!py-10 text-center text-slate-500';
-    $btnTampilkan = 'w-full rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] lg:w-auto';
-    $btnPdf       = 'inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#B7436D] transition hover:bg-[#FFF7FA] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:col-span-2 lg:col-span-1 lg:w-auto';
+    $btnTampilkan = 'min-h-11 w-full rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] lg:w-auto';
+    $btnPdf       = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#B7436D] transition hover:bg-[#FFF7FA] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] lg:w-auto';
 
     $lencanaDasar = 'inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset';
     $kelasLencana = function ($teks) {
@@ -123,6 +123,7 @@
     $pgIbu   = $paginasi($dataRisikoIbu ?? [], 'page_ibu');
     $pgAnak  = $paginasi($dataRisikoAnak ?? [], 'page_anak');
 
+    $pgKeg = $paginasi($rekapPemeriksaan, 'page_kegiatan');
     $totalRisiko = $dataRisiko instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator
         ? $dataRisiko->total()
         : collect($dataRisiko)->count();
@@ -131,10 +132,7 @@
 
     // Data kosong per tab
     $kosong = match ($tabAktif) {
-        'rekap-kesehatan' => (
-            (int) $ringkasan['ibu_hamil'] + (int) $ringkasan['anak'] + (int) $ringkasan['ibu_risiko_tinggi']
-            + (int) $ringkasan['anak_stunting'] + (int) $ringkasan['total_data']
-        ) === 0,
+        'rekap-kesehatan' => $semuaRekap->concat([$rekapIbu])->sum(fn ($r) => collect(['ibu_rendah','ibu_sedang','ibu_tinggi','anak_rendah','anak_sedang','anak_tinggi','stunting_normal','stunting_waspada','stunting_pendek','stunting_sangat_pendek'])->sum(fn ($k) => (int) ($r->{$k} ?? 0))) === 0,
         'data-risiko'       => $totalRisiko === 0,
         'rekap-pemeriksaan' => (
             $rekapPemeriksaan->sum('pemeriksaan_ibu') + $rekapPemeriksaan->sum('pemeriksaan_anak') + $rekapPemeriksaan->sum('kegiatan_posyandu')
@@ -180,15 +178,15 @@
     <form method="GET" action="{{ route('bidan.laporan.index') }}" class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm sm:p-5">
         <input type="hidden" name="tab" value="{{ $tabAktif }}">
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[14rem_minmax(0,1fr)_auto_auto] lg:items-end">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,14rem)_minmax(0,18rem)_auto_auto] lg:items-end">
             <div>
                 <span class="mb-1.5 block text-xs font-bold text-[#542D3D]">Periode</span>
                 <x-periode-pink :value="$periode" :clearable="true" />
             </div>
 
             <div>
-                <span class="mb-1.5 block text-xs font-bold text-[#542D3D]">Posyandu</span>
-                <x-filter-pink name="rw_id" label="Filter Posyandu" placeholder="Semua Posyandu" :options="$opsiRw" :selected="$rwTerpilih" />
+                <span class="mb-1.5 block text-xs font-bold text-[#542D3D]">RW</span>
+                <x-filter-pink name="rw_id" label="Filter RW" placeholder="Semua RW" :options="$opsiRw" :selected="$rwTerpilih" />
             </div>
 
             <button type="submit" class="{{ $btnTampilkan }}">Tampilkan</button>
@@ -198,8 +196,8 @@
                         data-url="{{ route('bidan.laporan.pdf', $paramPdf) }}"
                         data-jenis="{{ $tabs[$tabAktif] }}"
                         data-periode="{{ $labelPeriodePdf }}"
-                        data-pilihan-label="Posyandu"
-                        data-pilihan="{{ $namaPosyandu }}"
+                        data-pilihan-label="RW"
+                        data-pilihan="{{ preg_match('/\d+/', $namaPosyandu, $angkaRw) ? $angkaRw[0] : 'Semua RW' }}"
                         data-file="laporan-{{ $tabAktif }}-{{ $periode }}.pdf"
                         data-kosong="{{ $kosong ? '1' : '0' }}"
                         class="{{ $btnPdf }}">
@@ -218,7 +216,7 @@
             </span>
             <div>
                 <p class="text-sm font-bold text-[#542D3D]">Belum ada data</p>
-                <p class="mt-1 text-sm text-slate-500">{{ $pesanKosong }} Coba pilih periode atau Posyandu lain.</p>
+                <p class="mt-1 text-sm text-slate-500">{{ $pesanKosong }} Coba pilih periode atau RW lain.</p>
             </div>
         </div>
 
@@ -253,14 +251,14 @@
             <p class="rounded-2xl border border-dashed border-[#E99AB7] bg-[#FFFBFC] px-4 py-3.5 text-sm text-slate-600">Pilih Periode lalu klik Tampilkan untuk melihat grafik satu bulan.</p>
         @endif
         @if (count($grupGrafik))
-            <div class="grid gap-5 xl:grid-cols-2">
+            <div class="grid gap-5 lg:grid-cols-2">
                 @foreach ($grupGrafik as $grup)
                     <x-grafik-batang
                         :judul="$grup['judul']"
                         :deskripsi="$grup['deskripsi'] ?? null"
                         :labels="$grup['labels']"
                         :series="$grup['seri']"
-                        :class="($loop->last && $loop->count % 2 === 1) ? 'xl:col-span-2' : ''"
+                        :class="($loop->last && $loop->count % 2 === 1) ? 'lg:col-span-2' : ''"
                     />
                 @endforeach
             </div>
@@ -305,9 +303,7 @@
                         </tbody>
                     </table>
                     </div>
-                    @if ($loop->last)
-                        <div class="{{ $footClass }}"><x-pagination :paginator="$pgRekap" satuan="data" /></div>
-                    @endif
+                    <div class="{{ $footClass }}"><x-pagination :paginator="$pgRekap" satuan="data" /></div>
                 </section>
             @endforeach
 
@@ -416,7 +412,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($rekapPemeriksaan as $item)
+                            @foreach ($pgKeg as $item)
                                 <tr>
                                     <td class="font-semibold text-[#542D3D]">{{ $item->bulan }}</td>
                                     <td class="text-center">{{ $item->pemeriksaan_ibu }}</td>
@@ -436,6 +432,7 @@
                         </tbody>
                     </table>
                 </div>
+            <div class="{{ $footClass }}"><x-pagination :paginator="$pgKeg" satuan="data" /></div>
             </section>
 
         @endif

@@ -19,13 +19,13 @@
         }
     } elseif ($tab === 'laporan-kegiatan') {
         $bagian[] = ['Tabel Kegiatan Pemeriksaan Ibu Hamil', ['Tanggal', 'Puskesmas', 'Kecamatan', 'Wilayah', 'Lokasi', 'Total', 'Diperiksa', 'Belum'],
-            collect($jadwalPemeriksaanIbu)->map(fn ($r) => array_merge([$tgl($r->tanggal)], $pkm($r), [$r->nama_wilayah, $r->lokasi, $r->total_ibu_hamil, $r->ibu_diperiksa_count, $r->ibu_belum_diperiksa]))];
+            collect($jadwalPemeriksaanIbu)->map(fn ($r) => array_merge([$tgl($r->tanggal)], $pkm($r), [collect([$r->kelurahan_desa ?? null, $r->nama_wilayah])->filter()->unique()->implode(', '), $r->lokasi, $r->total_ibu_hamil, $r->ibu_diperiksa_count, $r->ibu_belum_diperiksa]))];
         $bagian[] = ['Tabel Kegiatan Pemeriksaan Anak (Posyandu)', ['Tanggal', 'Puskesmas', 'Kecamatan', 'Posyandu', 'Lokasi', 'Total', 'Diperiksa', 'Belum'],
             collect($kegiatanPosyandu)->map(fn ($r) => array_merge([$tgl($r->tanggal)], $pkm($r), [$r->nama_posyandu, $r->lokasi, $r->total_anak, $r->pemeriksaan_count, $r->anak_belum_diperiksa]))];
     } elseif ($tab === 'data-risiko') {
         foreach (['Ibu Hamil' => $dataRisikoIbu, 'Anak' => $dataRisikoAnak] as $nama => $daftar) {
-            $bagian[] = ['Tabel Data Risiko ' . $nama, ['Tanggal', 'Nama', 'Puskesmas', 'Kecamatan', 'Kelurahan/Desa', 'Risiko', 'Stunting'],
-                collect($daftar)->map(fn ($r) => array_merge([$tgl($r->tanggal), $r->nama], $pkm($r), [$r->kelurahan_desa, $r->risiko, $r->stunting]))];
+            $bagian[] = ['Tabel Data Risiko ' . $nama, ['Tanggal', 'Nama', 'Puskesmas', 'Kecamatan', 'Kelurahan/Desa', ...($nama === 'Anak' ? ['Risiko', 'Stunting'] : ['Risiko'])],
+                collect($daftar)->map(fn ($r) => array_merge([$tgl($r->tanggal), $r->nama], $pkm($r), [$r->kelurahan_desa, $r->risiko, ...($nama === 'Anak' ? [$r->stunting] : [])]))];
         }
     } else {
         $bagian[] = ['Tabel Rekap Kegiatan', ['Puskesmas', 'Kecamatan', 'Bulan', 'Pemeriksaan Ibu Hamil', 'Pemeriksaan Anak', 'Kegiatan Posyandu'],
@@ -38,7 +38,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan {{ $judul }}</title>
+    <title>Laporan {{ preg_replace('/^(?:Laporan\s+)+/i', '', $judul) }}</title>
     <style>
         @page { size: A4 landscape; margin: 34px 40px 48px 40px; }
         body { font-family: DejaVu Sans, sans-serif; font-size: 9px; line-height: 1.4; color: #2E262B; }
@@ -64,7 +64,7 @@
 <body>
     <div class="kop">
         <div class="brand">SI-KIA | Sistem Monitoring Kesehatan Ibu &amp; Anak</div>
-        <h1>Laporan {{ $judul }}</h1>
+        <h1>Laporan {{ preg_replace('/^(?:Laporan\s+)+/i', '', $judul) }}</h1>
     </div>
 
     <table class="meta">

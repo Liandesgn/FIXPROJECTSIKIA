@@ -188,8 +188,8 @@
     $tableClass  = 'w-full text-left [&_tbody>tr:hover]:bg-[#FFF7FA] [&_tbody>tr]:border-t [&_tbody>tr]:border-[#F7E6ED] [&_td]:px-4 [&_td]:py-3 [&_td]:align-top [&_td]:text-sm [&_td]:text-slate-700';
     $thClass     = 'whitespace-nowrap bg-[#FFF7FA] px-4 py-3 text-xs font-bold text-[#7A4A60]';
     $kosongTd    = '!py-10 text-center text-slate-500';
-    $btnTampilkan = 'w-full rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] lg:w-auto';
-    $btnPdf       = 'inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#B7436D] transition hover:bg-[#FFF7FA] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:col-span-2 lg:col-span-1 lg:w-auto';
+    $btnTampilkan = 'min-h-11 w-full rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] lg:w-auto';
+    $btnPdf       = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#B7436D] transition hover:bg-[#FFF7FA] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] lg:w-auto';
 
     $lencanaDasar = 'inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset';
     $kelasLencana = function ($teks) {
@@ -232,15 +232,13 @@
     $dataRisikoIbu    = $paginasi($dataRisikoIbu ?? collect(), 'page_ibu');
     $dataRisikoAnak   = $paginasi($dataRisikoAnak ?? collect(), 'page_anak');
 
+    $pgKegiatanRekap = $paginasi($rekapPemeriksaan, 'page_kegiatan');
     $kosongkanHalaman = collect(['page', 'page_rekap', 'page_ibu_kegiatan', 'page_posyandu', 'page_ibu', 'page_anak'])
         ->mapWithKeys(fn ($k) => [$k => null])->all();
 
     // Data kosong per tab
     $kosong = match ($tabAktif) {
-        'rekap-kesehatan' => (
-            (int) $ringkasan['ibu_hamil'] + (int) $ringkasan['anak'] + (int) $ringkasan['ibu_risiko_tinggi']
-            + (int) $ringkasan['anak_stunting'] + (int) $ringkasan['total_data']
-        ) === 0,
+        'rekap-kesehatan' => $semuaRekap->sum(fn ($r) => collect(['ibu_rendah','ibu_sedang','ibu_tinggi','anak_rendah','anak_sedang','anak_tinggi','stunting_normal','stunting_waspada','stunting_pendek','stunting_sangat_pendek'])->sum(fn ($k) => (int) ($r->{$k} ?? 0))) === 0,
         'kegiatan-posyandu' => ($kegiatanPosyandu->total() + $kegiatanIbu->total()) === 0,
         'data-risiko'       => ($dataRisikoIbu->total() + $dataRisikoAnak->total()) === 0,
         'rekap-pemeriksaan' => (
@@ -291,7 +289,7 @@
     <form method="GET" action="{{ route('admin.laporan.index') }}" class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm sm:p-5">
         <input type="hidden" name="tab" value="{{ $tabAktif }}">
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[14rem_minmax(0,1fr)_auto_auto] lg:items-end">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,14rem)_minmax(0,18rem)_auto_auto] lg:items-end">
             <div>
                 <span class="mb-1.5 block text-xs font-bold text-[#542D3D]">Periode</span>
                 <x-periode-pink :value="$periode" :clearable="true" />
@@ -419,9 +417,7 @@
                         </table>
                     </div>
 
-                    @if ($loop->last)
-                        <div class="{{ $footClass }}"><x-pagination :paginator="$rekapWilayah" satuan="wilayah" /></div>
-                    @endif
+                    <div class="{{ $footClass }}"><x-pagination :paginator="$rekapWilayah" satuan="wilayah" /></div>
                 </section>
             @endforeach
 
@@ -647,11 +643,10 @@
                             <th class="{{ $thClass }}">Bulan</th>
                             <th class="{{ $thClass }} text-center">Ibu Hamil</th>
                             <th class="{{ $thClass }} text-center">Anak</th>
-                            <th class="{{ $thClass }} text-center">Posyandu</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse ($rekapPemeriksaan as $item)
+                        @forelse ($pgKegiatanRekap as $item)
                             <tr>
                                 @if ($adaWilayahRekap)
                                     <td class="font-semibold text-[#542D3D]">{{ $labelDesa($item) }}</td>
@@ -659,15 +654,15 @@
                                 <td class="{{ $adaWilayahRekap ? '' : 'font-semibold text-[#542D3D]' }}">{{ $item->bulan }}</td>
                                 <td class="text-center font-semibold">{{ number_format((int) $item->pemeriksaan_ibu) }}</td>
                                 <td class="text-center font-semibold">{{ number_format((int) $item->pemeriksaan_anak) }}</td>
-                                <td class="text-center font-semibold">{{ number_format((int) $item->kegiatan_posyandu) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="{{ $adaWilayahRekap ? 5 : 4 }}" class="{{ $kosongTd }}">Belum ada rekap kegiatan.</td></tr>
+                            <tr><td colspan="{{ $adaWilayahRekap ? 4 : 3 }}" class="{{ $kosongTd }}">Belum ada rekap kegiatan.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
 
                 </div>
+            <div class="{{ $footClass }}"><x-pagination :paginator="$pgKegiatanRekap" satuan="data" /></div>
             </section>
 
         @endif

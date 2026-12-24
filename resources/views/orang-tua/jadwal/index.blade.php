@@ -4,7 +4,7 @@
 
 @section('content')
 @php
-    // Jadwal terbaru di atas, yang lama di bawah
+
     $urutkan = fn ($daftar) => collect($daftar ?? [])
         ->sortByDesc(fn ($j) => ($j->tanggal ? \Carbon\Carbon::parse($j->tanggal)->format('Y-m-d') : '') . ' ' . ($j->waktu ?? ''))
         ->values();
@@ -18,7 +18,6 @@
     $thClass = 'whitespace-nowrap px-3 py-3 text-xs font-bold uppercase tracking-wide text-[#542D3D] sm:px-4';
     $tdClass = 'px-3 py-3.5 text-sm text-slate-800 sm:px-4';
     $kontrol = 'min-h-11 w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
-    $opsiRw = $jadwalPosyandu->map(fn ($j) => $j->jadwalPosyandu?->kegiatan?->rw?->nomor_rw)->filter()->unique()->sort()->values();
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5">
@@ -68,14 +67,7 @@
                 <div class="w-full lg:w-64">
                     <input type="date" id="filter-tanggal" data-pink-date aria-label="Pilih tanggal jadwal" class="{{ $kontrol }}">
                 </div>
-                <div id="kotak-rw" class="hidden w-full [&>div]:mt-0 lg:w-40">
-                    <select id="filter-rw" data-pink aria-label="Filter RW" class="{{ $kontrol }}">
-                        <option value="semua" selected>Semua RW</option>
-                        @foreach ($opsiRw as $nomorRw)
-                            <option value="{{ $nomorRw }}">RW {{ $nomorRw }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                <button type="button" id="btn-cari" class="sk-btn sk-btn-primary min-h-11 w-full lg:w-auto">Cari</button>
             </div>
         </div>
 
@@ -292,6 +284,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     searchInput.addEventListener('input', filterBerubah);
+    document.getElementById('btn-cari').addEventListener('click', filterBerubah);
     filterTanggal.addEventListener('input', filterBerubah);
     filterTanggal.addEventListener('change', filterBerubah);
 

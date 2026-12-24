@@ -44,13 +44,13 @@
         $bagian[] = ['Tabel Rekap Kegiatan', ['Bulan', 'Pemeriksaan Ibu Hamil', 'Pemeriksaan Anak', 'Kegiatan Posyandu', 'Total Pemeriksaan'], $baris];
     }
 
-    $meta = ['Periode' => $periodeLabel, 'Desa' => $namaDesa, 'Posyandu' => $namaPosyandu];
+    $meta = ['Periode' => $periodeLabel, 'Desa' => $namaDesa, 'RW' => preg_match('/\d+/', $namaPosyandu, $m) ? $m[0] : 'Semua RW'];
 @endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan {{ $judul }}</title>
+    <title>Laporan {{ preg_replace('/^(?:Laporan\s+)+/i', '', $judul) }}</title>
     <style>
         @page { size: A4 landscape; margin: 34px 40px 48px 40px; }
         body { font-family: DejaVu Sans, sans-serif; font-size: 9px; line-height: 1.4; color: #2E262B; }
@@ -76,7 +76,7 @@
 <body>
     <div class="kop">
         <div class="brand">SI-KIA | Sistem Monitoring Kesehatan Ibu &amp; Anak</div>
-        <h1>Laporan {{ $judul }}</h1>
+        <h1>Laporan {{ preg_replace('/^(?:Laporan\s+)+/i', '', $judul) }}</h1>
     </div>
 
     <table class="meta">

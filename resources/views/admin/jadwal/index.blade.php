@@ -81,6 +81,7 @@
                     <label for="filter-tanggal" class="sr-only">Pilih tanggal jadwal</label>
                     <input type="date" id="filter-tanggal" data-pink-date title="Pilih tanggal jadwal" class="{{ $kontrol }}">
                 </div>
+                <button type="button" id="btn-cari" class="sk-btn sk-btn-primary min-h-11 w-full lg:w-auto">Cari</button>
             </div>
         </div>
 
@@ -416,6 +417,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     searchInput.addEventListener('input', filterBerubah);
+    document.getElementById('btn-cari').addEventListener('click', filterBerubah);
     filterTanggal.addEventListener('input', filterBerubah);
     filterTanggal.addEventListener('change', filterBerubah);
 

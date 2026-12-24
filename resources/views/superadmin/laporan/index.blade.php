@@ -40,8 +40,8 @@
     $tableClass  = 'w-full text-left [&_tbody>tr:hover]:bg-[#FFF7FA] [&_tbody>tr]:border-t [&_tbody>tr]:border-[#F7E6ED] [&_td]:px-4 [&_td]:py-3 [&_td]:align-top [&_td]:text-sm [&_td]:text-slate-700';
     $thClass     = 'whitespace-nowrap bg-[#FFF7FA] px-4 py-3 text-xs font-bold text-[#7A4A60]';
     $kosongTd    = '!py-10 text-center text-slate-500';
-    $btnTampilkan = 'w-full rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] lg:w-auto';
-    $btnPdf       = 'inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#B7436D] transition hover:bg-[#FFF7FA] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] sm:col-span-2 lg:col-span-1 lg:w-auto';
+    $btnTampilkan = 'min-h-11 w-full rounded-xl bg-[#C9517E] px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-[#C9517E]/25 transition hover:bg-[#B7436D] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] lg:w-auto';
+    $btnPdf       = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#B7436D] transition hover:bg-[#FFF7FA] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/40 active:scale-[0.98] lg:w-auto';
 
     // Lencana risiko: warna mengikuti arti teksnya
     $lencanaDasar = 'inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset';
@@ -123,7 +123,7 @@
     <form method="GET" action="{{ route('superadmin.laporan.index') }}" class="rounded-2xl border border-[#F1D5E0] bg-white p-4 shadow-sm sm:p-5">
         <input type="hidden" name="tab" value="{{ $tabAktif }}">
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[14rem_minmax(0,1fr)_auto_auto] lg:items-end">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,14rem)_minmax(0,18rem)_auto_auto] lg:items-end">
             <div>
                 <span class="mb-1.5 block text-xs font-bold text-[#542D3D]">Periode</span>
                 <x-periode-pink :value="$periode" :clearable="true" />
@@ -282,9 +282,7 @@
 
                 </div>
 
-                @if ($loop->last)
-                    <div class="{{ $footClass }}"><x-pagination :paginator="$pgRekap" satuan="data" /></div>
-                @endif
+                <div class="{{ $footClass }}"><x-pagination :paginator="$pgRekap" satuan="data" /></div>
             </section>
         @endforeach
 
@@ -361,7 +359,7 @@
                                     <p class="text-xs text-slate-400">Kec. {{ $item->nama_kecamatan }}</p>
                                 </td>
                                 <td>
-                                    <p class="font-medium">{{ $item->nama_wilayah }}</p>
+                                    <p class="font-medium">{{ collect([$item->kelurahan_desa ?? null, $item->nama_wilayah])->filter()->unique()->implode(', ') }}</p>
                                     <p class="text-xs text-slate-400">{{ $item->lokasi ?: '-' }}</p>
                                 </td>
                                 <td class="text-center font-semibold">{{ number_format($item->total_ibu_hamil) }}</td>
