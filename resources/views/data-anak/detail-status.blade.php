@@ -78,6 +78,18 @@
     ];
 
     $kembaliDiAtas = ($base ?? 'admin') !== 'ibu';
+<<<<<<< Updated upstream
+=======
+
+    // Konteks asal khusus Bidan.
+    $dariPosyandu = ($base ?? 'admin') === 'bidan'
+        && request('dari') === 'posyandu';
+
+    $remahRoti = $dariPosyandu ? 'Posyandu Anak' : 'Data Anak';
+
+    $urlKembali = route($base . '.data-anak.show', $anak)
+        . ($dariPosyandu ? '?dari=posyandu' : '');
+>>>>>>> Stashed changes
 
     $btnKembali = 'inline-flex justify-center rounded-xl border-2 border-[#E99AB7] bg-white px-5 py-2.5 text-sm font-semibold text-[#C9517E] transition hover:bg-[#FCE7F0] focus:outline-none focus:ring-4 focus:ring-[#E99AB7]/30';
 @endphp
@@ -92,6 +104,7 @@
         </div>
 
         @if ($kembaliDiAtas)
+<<<<<<< Updated upstream
             <a href="{{ route($base . '.data-anak.show', $anak) }}" class="{{ $btnKembali }}">Kembali</a>
         @endif
     </div>
@@ -99,6 +112,99 @@
     <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#E99AB7] hover:shadow-md motion-reduce:transform-none motion-reduce:transition-none">
         <div class="border-b border-[#F1D5E0] bg-gradient-to-r from-[#FCE7F0] to-[#FFF7FA] px-5 py-3.5">
             <h2 class="text-base font-bold text-[#542D3D]">Status Anak — {{ $anak->nama_anak }}</h2>
+=======
+            <a href="{{ $urlKembali }}" class="{{ $btnKembali }}">
+                Kembali
+            </a>
+        @endif
+    </div>
+
+    {{-- Kartu Detail Status Anak --}}
+    <section class="overflow-hidden rounded-2xl border border-[#F1D5E0] bg-white shadow-sm">
+
+        <div class="px-5 py-5">
+
+            {{-- Judul status --}}
+            <h2 class="text-lg font-bold text-[#542D3D]">
+                Status Anak - {{ $anak->nama_anak }}
+            </h2>
+
+            {{-- Badge status --}}
+            <div class="mt-3 flex flex-wrap gap-2">
+                <span class="rounded-full px-4 py-2 text-xs font-bold {{ $warnaStunting }}">
+                    {{ $labelStunting }}
+                </span>
+
+                <span class="rounded-full px-4 py-2 text-xs font-bold {{ $warnaRisiko }}">
+                    {{ $labelRisiko }}
+                </span>
+            </div>
+
+            <div class="my-4 border-t border-[#F1D5E0]"></div>
+
+            {{-- Informasi status anak --}}
+            @if ($statusTersedia)
+                <dl class="divide-y divide-[#F7E6ED]">
+                    @foreach ($baris as $label => $nilai)
+                        <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+
+                            <dt class="text-sm font-medium text-slate-700">
+                                {{ $label }}
+                            </dt>
+
+                            <dd class="break-words text-sm font-medium text-[#542D3D]">
+                                {{ $nilai }}
+                            </dd>
+
+                        </div>
+                    @endforeach
+                </dl>
+            @else
+                <div class="py-8 text-center">
+                    <p class="text-sm font-semibold text-slate-600">
+                        Belum ada data status stunting anak.
+                    </p>
+
+                    <p class="mt-1 text-xs text-slate-500">
+                        Detail status akan ditampilkan setelah hasil pemeriksaan tersimpan.
+                    </p>
+                </div>
+
+                {{-- Tetap tampilkan vaksin dan vitamin dari data anak --}}
+                <dl class="mt-3 divide-y divide-[#F7E6ED]">
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Vaksin</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $imunisasi }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Vitamin</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $vitamin }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Alasan</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $alasanStunting }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Faktor</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $faktorStunting }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Dampak</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $dampakFaktor }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-1 py-2 sm:grid-cols-[210px_1fr] sm:gap-4">
+                        <dt class="text-sm font-medium text-slate-700">Saran</dt>
+                        <dd class="text-sm font-medium text-[#542D3D]">{{ $saran }}</dd>
+                    </div>
+                </dl>
+            @endif
+
+>>>>>>> Stashed changes
         </div>
 
         @if ($statusTersedia)
@@ -125,9 +231,18 @@
         @endif
     </section>
 
+<<<<<<< Updated upstream
     @unless ($kembaliDiAtas)
         <div class="flex justify-end pb-3">
             <a href="{{ route($base . '.data-anak.show', $anak) }}" class="{{ $btnKembali }}">Kembali</a>
+=======
+    {{-- Tombol kembali untuk Ibu --}}
+    @unless ($kembaliDiAtas)
+        <div class="flex justify-end pb-3">
+            <a href="{{ $urlKembali }}" class="{{ $btnKembali }}">
+                Kembali
+            </a>
+>>>>>>> Stashed changes
         </div>
     @endunless
 
