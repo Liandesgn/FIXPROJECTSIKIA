@@ -143,11 +143,9 @@
                             // Relasi sudah diurutkan dari yang terbaru di controller.
                             $terakhir = $item->pemeriksaanIbu->first();
 
-                            // Pemeriksaan hari ini pada jadwal aktif (atau data tanpa jadwal).
+                            // Pemeriksaan hari ini: jika sudah ada, tombol menjadi Edit.
                             $pemeriksaanHariIni = $item->pemeriksaanIbu->first(
                                 fn ($p) => $p->tgl_pemeriksaan->isToday()
-                                    && ($p->id_jadwal_pemeriksaan === null
-                                        || (int) $p->id_jadwal_pemeriksaan === (int) $jadwalAktif?->id_jadwal_pemeriksaan)
                             );
 
                             $usia = $item->usia_kehamilan_sekarang;
@@ -192,16 +190,12 @@
                                            class="sk-btn sk-btn-sm sk-btn-edit">
                                             Edit
                                         </a>
-                                    @elseif ($jadwalAktif)
-                                        {{-- Input: putih bergaris pink, terang dan senada --}}
-                                        <a href="{{ route('bidan.pemeriksaan-ibu.create', ['ibu' => $item->id, 'jadwal_pemeriksaan' => $jadwalAktif->id_jadwal_pemeriksaan]) }}"
+                                    @else
+                                        {{-- Input: bisa tiap hari; tautkan jadwal aktif bila ada --}}
+                                        <a href="{{ route('bidan.pemeriksaan-ibu.create', array_filter(['ibu' => $item->id, 'jadwal_pemeriksaan' => $jadwalAktif?->id_jadwal_pemeriksaan])) }}"
                                            class="sk-btn sk-btn-sm sk-btn-input">
                                             Input
                                         </a>
-                                    @else
-                                        <span class="{{ $btnAksi }} cursor-not-allowed bg-slate-100 text-slate-400" title="Tidak ada jadwal hari ini">
-                                            Input
-                                        </span>
                                     @endif
                                 </div>
                             </td>

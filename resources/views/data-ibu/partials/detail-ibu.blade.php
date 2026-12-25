@@ -139,6 +139,9 @@
                 : null;
         }
 
+        $jadwalPemeriksaan = $p->jadwalPemeriksaan ?? null;
+        $jadwal = $jadwalPemeriksaan?->jadwal;
+
         return [
             'tanggal'            => $p->tgl_pemeriksaan,
             'usia'               => $ambil($p, ['usia_kehamilan']),
@@ -148,15 +151,16 @@
             'lila'               => $ambil($p, ['lila']),
             'tekanan_darah'      => $tekananDarah,
             'proteinuria'        => $ambil($p, ['proteinuria']),
-            'hb'                 => $ambil($p, ['hb']),
             'gejala_berat'       => $ambil($p, ['gejala_berat']),
-            'keluhan'            => $ambil($p, ['keluhan']),
-            'kondisi_kehamilan'  => $ambil($p, ['kondisi_kehamilan']),
-            'skor_risiko'        => $ambil($p, ['skor_risiko']),
+            'hb'                 => $ambil($p, ['hb']),
+            'sistolik'           => $sistol,
+            'diastolik'          => $diastol,
             'risiko'             => $tingkatRisiko,
-            'faktor_risiko'      => $ambil($p, ['faktor_risiko']),
-            'status_kesehatan'   => $ambil($p, ['status_kesehatan']),
             'status'             => $statusGrafik,
+            'status_pemeriksaan' => $statusGrafik,
+            'jadwal_kegiatan'    => $jadwal?->jenis_kegiatan,
+            'jadwal_lokasi'      => $jadwal?->lokasi,
+            'jadwal_pencatat'    => $jadwalPemeriksaan?->bidan?->user?->name,
         ];
     })->sortByDesc('tanggal')->values();
 
@@ -679,12 +683,27 @@
                                         'Tekanan Diastolik (mmHg)' => $tensi[1] ?? null,
                                         'Proteinuria' => $r['proteinuria'] ?? null,
                                         'Gejala Berat' => $r['gejala_berat'] ?? null,
-                                        'Keluhan' => $r['keluhan'] ?? null,
-                                        'Kondisi Kehamilan' => $r['kondisi_kehamilan'] ?? null,
                                     ];
+                                    $adaJadwal = filled($r['jadwal_kegiatan'] ?? null) || filled($r['jadwal_lokasi'] ?? null) || filled($r['jadwal_pencatat'] ?? null);
                                 @endphp
                                 <div class="rounded-xl border border-[#E99AB7] bg-white p-3 sm:p-4">
                                     <p class="mb-3 text-sm font-bold text-[#542D3D]">Rincian pemeriksaan {{ $formatTanggal($r['tanggal']) }}</p>
+                                    @if ($adaJadwal)
+                                        <dl class="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                            <div class="rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] px-3 py-2">
+                                                <dt class="text-xs font-semibold text-[#8E2059]">Kegiatan</dt>
+                                                <dd class="mt-1 break-words text-sm font-bold text-[#542D3D]">{{ $r['jadwal_kegiatan'] ?? '-' }}</dd>
+                                            </div>
+                                            <div class="rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] px-3 py-2">
+                                                <dt class="text-xs font-semibold text-[#8E2059]">Lokasi</dt>
+                                                <dd class="mt-1 break-words text-sm font-bold text-[#542D3D]">{{ $r['jadwal_lokasi'] ?? '-' }}</dd>
+                                            </div>
+                                            <div class="rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] px-3 py-2">
+                                                <dt class="text-xs font-semibold text-[#8E2059]">Pencatat</dt>
+                                                <dd class="mt-1 break-words text-sm font-bold text-[#542D3D]">{{ $r['jadwal_pencatat'] ?? '-' }}</dd>
+                                            </div>
+                                        </dl>
+                                    @endif
                                     <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                                         @foreach ($rincian as $judul => $nilai)
                                             <div class="rounded-lg border border-[#F1D5E0] bg-[#FFF7FA] px-3 py-2">

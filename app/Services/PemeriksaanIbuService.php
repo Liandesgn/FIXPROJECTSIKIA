@@ -163,8 +163,8 @@ if ($sudah20Minggu && $hipertensiBerat) {
     $perluRujukanSegera = true;
 }
 
-// T2: Gejala berat pada usia kehamilan >= 20 minggu.
-if ($sudah20Minggu && $gejalaBerat) {
+// T2: Gejala berat.
+if ($gejalaBerat) {
     $kodeFaktor[] = 'T2';
     $keteranganFaktor[] = 'Gejala berat yang mengarah pada kemungkinan komplikasi kehamilan';
     $perluRujukanSegera = true;

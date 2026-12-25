@@ -86,7 +86,7 @@
                     <label for="tanggal" class="{{ $labelClass }}">Tanggal {!! $star !!}</label>
                     <input type="date" name="tanggal" id="tanggal" data-pink-date
                            value="{{ old('tanggal', \Carbon\Carbon::parse($jadwal->tanggal)->format('Y-m-d')) }}"
-                           required class="{{ $fieldClass }}">
+                           min="{{ date('Y-m-d') }}" required class="{{ $fieldClass }}">
                 </div>
 
                 <div>

@@ -107,6 +107,7 @@
                     @forelse ($jadwalPosyandu as $jadwal)
                         @php
                             $tanggal = \Carbon\Carbon::parse($jadwal->tanggal);
+                            $sudahLewat = $tanggal->isBefore(today());
                             $namaKelurahan = $jadwal->rw?->kelurahanDesa?->nama_kelurahan_desa ?? '-';
                             $nomorRw = $jadwal->rw?->nomor_rw;
                             $hariTanggal = $tanggal->locale('id')->translatedFormat('l, d/m/Y');
@@ -140,6 +141,9 @@
                             <td class="{{ $tdClass }}">{{ $namaBidan }}</td>
 
                             <td class="whitespace-nowrap px-3 py-3.5 sm:px-4">
+                                @if ($sudahLewat)
+                                    <span class="text-xs font-semibold text-slate-500">Selesai</span>
+                                @else
                                 <div class="flex flex-nowrap items-center justify-center gap-2">
                                     <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}" class="sk-btn sk-btn-sm sk-btn-edit">Edit</a>
 
@@ -154,6 +158,7 @@
                                         <button type="submit" class="sk-btn sk-btn-sm sk-btn-delete">Hapus</button>
                                     </form>
                                 </div>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -194,6 +199,7 @@
                     @forelse ($jadwalPemeriksaan as $jadwal)
                         @php
                             $tanggal = \Carbon\Carbon::parse($jadwal->tanggal);
+                            $sudahLewat = $tanggal->isBefore(today());
 
                             $namaKelurahan = $jadwal->wilayah?->kelurahanDesa?->nama_kelurahan_desa
                                 ?? $jadwal->wilayah?->nama_wilayah
@@ -220,6 +226,9 @@
                             <td class="{{ $tdClass }}">{{ $catatan }}</td>
 
                             <td class="whitespace-nowrap px-3 py-3.5 sm:px-4">
+                                @if ($sudahLewat)
+                                    <span class="text-xs font-semibold text-slate-500">Selesai</span>
+                                @else
                                 <div class="flex flex-nowrap items-center justify-center gap-2">
                                     <a href="{{ route('admin.jadwal.edit', $jadwal->id_jadwal) }}" class="sk-btn sk-btn-sm sk-btn-edit">Edit</a>
 
@@ -234,6 +243,7 @@
                                         <button type="submit" class="sk-btn sk-btn-sm sk-btn-delete">Hapus</button>
                                     </form>
                                 </div>
+                                @endif
                             </td>
                         </tr>
                     @empty
@@ -314,6 +324,8 @@ document.addEventListener('DOMContentLoaded', function () {
         return el;
     }
 
+    const hariIniJadwal = '{{ now()->toDateString() }}';
+
     function tampilkan() {
         const kataKunci = searchInput.value.toLowerCase().trim();
         const tanggalDipilih = filterTanggal.value;
@@ -324,7 +336,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const cocok = semua.filter(function (row) {
             const cocokKata = (row.dataset.search || '').includes(kataKunci);
-            const cocokTanggal = tanggalDipilih === '' || (row.dataset.date || '') === tanggalDipilih;
+            const tanggalRow = row.dataset.date || '';
+            const cocokTanggal = tanggalDipilih === ''
+                ? tanggalRow === hariIniJadwal
+                : tanggalRow === tanggalDipilih;
 
             return cocokKata && cocokTanggal;
         });

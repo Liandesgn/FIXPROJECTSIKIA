@@ -104,36 +104,33 @@ class JadwalController extends Controller
         // Mengambil jadwal sesuai filter.
         $jadwals = $query->get();
 
-$jadwalMendatang = $jadwals
-    ->filter(function ($jadwal) {
-        return $jadwal->tanggal
-            && $jadwal->tanggal->toDateString() >= today()->toDateString()
-            && $jadwal->tanggal->toDateString() <= today()->copy()->addDays(3)->toDateString();
-    })
-    ->sortBy(function ($jadwal) {
-        return $jadwal->tanggal->format('Y-m-d')
-            . ' ' . ($jadwal->waktu ?? '00:00:00');
-    })
-    ->values();
+        $batasAwal = today()->subDays(30)->toDateString();
+        $batasAkhir = today()->copy()->addDays(3)->toDateString();
 
-$riwayatJadwal = collect();
+        $jadwalPosyandu = $jadwals
+            ->filter(function ($jadwal) use ($batasAwal, $batasAkhir) {
+                $tanggal = $jadwal->tanggal?->toDateString();
+                return $tanggal && $tanggal >= $batasAwal && $tanggal <= $batasAkhir;
+            })
+            ->sortByDesc(function ($jadwal) {
+                return $jadwal->tanggal->format('Y-m-d') . ' ' . ($jadwal->waktu ?? '00:00:00');
+            })
+            ->values();
 
-// Riwayat jadwal yang sudah lewat.
-$riwayatJadwal = $jadwals
-    ->filter(function ($jadwal) {
-        return $jadwal->tanggal
-            && $jadwal->tanggal->toDateString() < today()->toDateString();
-    })
-    ->sortByDesc(function ($jadwal) {
-        return $jadwal->tanggal->format('Y-m-d')
-            . ' ' . ($jadwal->waktu ?? '00:00:00');
-    })
-    ->values();
+        $jadwalMendatang = $jadwalPosyandu
+            ->filter(fn ($jadwal) => $jadwal->tanggal?->toDateString() >= today()->toDateString())
+            ->sortBy(fn ($jadwal) => $jadwal->tanggal->format('Y-m-d') . ' ' . ($jadwal->waktu ?? '00:00:00'))
+            ->values();
+
+        $riwayatJadwal = $jadwalPosyandu
+            ->filter(fn ($jadwal) => $jadwal->tanggal?->toDateString() < today()->toDateString())
+            ->values();
 
         return view('kader.jadwal.index', [
             'kader' => $kader,
             'wilayah' => $wilayah,
             'daftarRw' => $daftarRw,
+            'jadwalPosyandu' => $jadwalPosyandu,
             'jadwalMendatang' => $jadwalMendatang,
             'riwayatJadwal' => $riwayatJadwal,
             'cari' => $cari,

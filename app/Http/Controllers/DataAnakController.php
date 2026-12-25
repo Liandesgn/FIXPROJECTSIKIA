@@ -80,10 +80,20 @@ class DataAnakController extends Controller
             ]);
         }
 
-        // Data Anak untuk Admin, Bidan, dan Kader.
+        //filter data anak
         $anaks = Anak::query()
-            ->visibleTo($user)
-            ->with(['ibu.user', 'ibu.wilayahKerja'])
+    ->visibleTo($user)
+    ->with(['ibu.user', 'ibu.wilayahKerja'])
+
+    // Pencarian berdasarkan nama atau NIK anak.
+    ->when($request->filled('search'), function ($query) use ($request) {
+        $search = trim($request->input('search'));
+
+        $query->where(function ($q) use ($search) {
+            $q->where('nama_anak', 'like', "%{$search}%")
+                ->orWhere('nik_anak', 'like', "%{$search}%");
+        });
+    })
 
             // Filter Posyandu untuk Bidan dan Kader.
             ->when(

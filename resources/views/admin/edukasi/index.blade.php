@@ -19,6 +19,7 @@
     $areaClass  = $inputClass . ' py-2.5';
     $fieldClass = 'mt-1.5 w-full rounded-xl border-[1.5px] border-[#D4739A] bg-white px-3.5 py-2.5 text-sm font-medium text-gray-900 outline-none transition placeholder:text-slate-400 focus:border-[#B83265] focus:ring-4 focus:ring-[#E99AB7]/40';
     $labelClass = 'mb-1 block text-sm font-semibold text-[#542D3D]';
+    $star = '<span class="text-[#C9517E]">*</span>';
     $errorClass = 'mt-1 text-sm text-red-600';
 @endphp
 
@@ -47,13 +48,13 @@
                 @endif
 
                 <div>
-                    <label for="judul" class="text-sm font-semibold text-[#542D3D]">Judul Edukasi</label>
+                    <label for="judul" class="text-sm font-semibold text-[#542D3D]">Judul Edukasi {!! $star !!}</label>
                     <input type="text" id="judul" name="judul" value="{{ old('judul', $edit?->judul) }}" class="{{ $fieldClass }}" required>
                     @error('judul') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
-                    <label for="kategori" class="text-sm font-semibold text-[#542D3D]">Kategori</label>
+                    <label for="kategori" class="text-sm font-semibold text-[#542D3D]">Kategori {!! $star !!}</label>
                     <select id="kategori" name="kategori" data-pink class="{{ $fieldClass }}" required>
                         <option value="">Pilih kategori</option>
                         @foreach ($daftarKategori as $item)
@@ -64,13 +65,13 @@
                 </div>
 
                 <div>
-                    <label for="ringkasan" class="text-sm font-semibold text-[#542D3D]">Ringkasan</label>
+                    <label for="ringkasan" class="text-sm font-semibold text-[#542D3D]">Ringkasan {!! $star !!}</label>
                     <textarea id="ringkasan" name="ringkasan" rows="3" class="{{ $fieldClass }}" required>{{ old('ringkasan', $edit?->ringkasan) }}</textarea>
                     @error('ringkasan') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
                 </div>
 
                 <div>
-                    <label for="isi" class="text-sm font-semibold text-[#542D3D]">Isi Materi</label>
+                    <label for="isi" class="text-sm font-semibold text-[#542D3D]">Isi Materi {!! $star !!}</label>
                     <textarea id="isi" name="isi" rows="8" class="{{ $fieldClass }}" required>{{ old('isi', $edit?->isi) }}</textarea>
                     @error('isi') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
                 </div>

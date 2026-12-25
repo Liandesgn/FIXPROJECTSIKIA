@@ -169,10 +169,13 @@ $akhirTahun = Carbon::create($tahun, 12, 31)->toDateString();
 
         /* 6a. Rekap Ibu Hamil per Kelurahan/Desa */
 
-        $jumlahIbuHamil = Ibu::query()
+        $jumlahIbuHamilQuery = Ibu::query()
             ->where('status_kehamilan', StatusKehamilanEnum::Hamil->value)
-            ->where($filterIbu)
-            ->count();
+            ->where($filterIbu);
+        if ($periode) {
+            $jumlahIbuHamilQuery->whereBetween('created_at', [$tanggalAwalString . ' 00:00:00', $tanggalAkhirString . ' 23:59:59']);
+        }
+        $jumlahIbuHamil = $jumlahIbuHamilQuery->count();
 
         $ibuRisikoJumlah = fn ($tingkat) => $unik($ibuTerakhir->where('tingkat_risiko', $tingkat), 'ibu_id');
         $ibuDiperiksa = $unik($ibuTerakhir, 'ibu_id');
@@ -190,11 +193,13 @@ $akhirTahun = Carbon::create($tahun, 12, 31)->toDateString();
 
         /* 6b. Rekap Anak per RW (Posyandu) */
 
-        $anakTerdaftarPerRw = $rwUntukLaporan->mapWithKeys(fn ($rw) => [
-            $rw->id => Anak::query()
-                ->whereHas('ibu.rt', fn ($q) => $q->where('rw_id', $rw->id))
-                ->count(),
-        ]);
+        $anakTerdaftarPerRw = $rwUntukLaporan->mapWithKeys(function ($rw) use ($periode, $tanggalAwalString, $tanggalAkhirString) {
+            $q = Anak::query()->whereHas('ibu.rt', fn ($q) => $q->where('rw_id', $rw->id));
+            if ($periode) {
+                $q->whereBetween('created_at', [$tanggalAwalString . ' 00:00:00', $tanggalAkhirString . ' 23:59:59']);
+            }
+            return [$rw->id => $q->count()];
+        });
 
         $rekapWilayah = $rwUntukLaporan->map(function ($rw) use (
             $namaDesa,

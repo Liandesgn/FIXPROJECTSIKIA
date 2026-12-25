@@ -30,7 +30,7 @@ class JadwalController extends Controller
             if ($statusKehamilan === 'hamil' && $ibu->wilayah_kerja_id) {
                 $jadwalPemeriksaan = Jadwal::query()
                     ->whereBetween('tanggal', [
-    today()->toDateString(),
+    today()->subDays(30)->toDateString(),
     today()->copy()->addDays(3)->toDateString(),
 ])
                     ->whereHas('jadwalPemeriksaan', function ($query) use ($ibu) {
@@ -55,7 +55,7 @@ class JadwalController extends Controller
                 if ($rwId) {
                     $jadwalPosyandu = Jadwal::query()
                         ->whereBetween('tanggal', [
-                                today()->toDateString(),
+                                today()->subDays(30)->toDateString(),
                                 today()->copy()->addDays(3)->toDateString(),
                             ])
                         ->whereHas(

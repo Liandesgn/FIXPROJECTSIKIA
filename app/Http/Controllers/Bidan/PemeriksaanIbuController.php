@@ -29,7 +29,6 @@ class PemeriksaanIbuController extends Controller
         'tekanan_diastolik',
         'proteinuria',
         'gejala_berat',
-        'keluhan',
         'skor_risiko',
         'tingkat_risiko',
         'faktor_risiko',
@@ -170,7 +169,8 @@ class PemeriksaanIbuController extends Controller
 
         $ibu->load(['user', 'wilayahKerja', 'anak']);
 
-        $riwayatPemeriksaanIbu = PemeriksaanIbu::where('ibu_id', $ibu->id)
+        $riwayatPemeriksaanIbu = PemeriksaanIbu::with(['jadwalPemeriksaan.jadwal', 'jadwalPemeriksaan.bidan.user'])
+            ->where('ibu_id', $ibu->id)
             ->orderByDesc('tgl_pemeriksaan')
             ->orderByDesc('id')
             ->get();
@@ -198,17 +198,11 @@ class PemeriksaanIbuController extends Controller
             ->orderByDesc('id')
             ->first();
 
-        if (!$pemeriksaan) {
-            return redirect()
-                ->route('bidan.pemeriksaan-ibu.show', $ibu->id)
-                ->with('warning', 'Belum ada data pemeriksaan ibu hamil.');
-        }
-
         return view('bidan.pemeriksaan-ibu.status', compact('ibu', 'pemeriksaan'));
     }
 
     /**
-     * Form pemeriksaan baru. Wajib ada jadwal hari ini.
+     * Form pemeriksaan baru. Bisa input tiap hari; jika ada jadwal hari ini dapat ditautkan.
      */
     public function create(Request $request, Ibu $ibu)
     {
@@ -216,28 +210,21 @@ class PemeriksaanIbuController extends Controller
 
         abort_unless($ibu->sedangHamil(), 422, 'Ibu tidak sedang hamil.');
 
+        $jadwal = null;
         if ($request->filled('jadwal_pemeriksaan')) {
             $jadwal = $this->ambilJadwalPemeriksaan($request->query('jadwal_pemeriksaan'));
         } else {
             $jadwalHariIni = $this->jadwalHariIni();
-
-            if ($jadwalHariIni->count() !== 1) {
-                return redirect()
-                    ->route('bidan.pemeriksaan-ibu.index')
-                    ->with('warning', $jadwalHariIni->isEmpty()
-                        ? 'Tidak ada jadwal pemeriksaan ibu hamil hari ini.'
-                        : 'Pilih jadwal yang sedang berlangsung, lalu klik Input.');
+            if ($jadwalHariIni->count() === 1) {
+                $jadwal = $jadwalHariIni->first();
             }
-
-            $jadwal = $jadwalHariIni->first();
         }
 
-        if ($this->pemeriksaanPadaJadwal($ibu, $jadwal)->exists()) {
+        $pemeriksaanHariIni = $this->pemeriksaanHariIniUntukIbu($ibu);
+        if ($pemeriksaanHariIni) {
             return redirect()
-                ->route('bidan.pemeriksaan-ibu.index', [
-                    'jadwal_pemeriksaan' => $jadwal->id_jadwal_pemeriksaan,
-                ])
-                ->with('warning', 'Ibu sudah diperiksa pada jadwal ini. Gunakan tombol Edit.');
+                ->route('bidan.pemeriksaan-ibu.edit', [$ibu->id, $pemeriksaanHariIni->id])
+                ->with('warning', 'Pemeriksaan hari ini sudah ada. Silakan edit data.');
         }
 
         if ($ibu->usia_kehamilan === null || !$ibu->tanggal_pemeriksaan_awal) {
@@ -258,25 +245,28 @@ class PemeriksaanIbuController extends Controller
 
         abort_unless($ibu->sedangHamil(), 422, 'Ibu tidak sedang hamil.');
 
-        $jadwal = $this->ambilJadwalPemeriksaan(
-            $request->input('id_jadwal_pemeriksaan')
-        );
+        $jadwal = null;
+        if ($request->filled('id_jadwal_pemeriksaan')) {
+            $jadwal = $this->ambilJadwalPemeriksaan($request->input('id_jadwal_pemeriksaan'));
+        } else {
+            $jadwalHariIni = $this->jadwalHariIni();
+            if ($jadwalHariIni->count() === 1) {
+                $jadwal = $jadwalHariIni->first();
+            }
+        }
 
         $data = $this->validasi($request);
 
         $tanggal = Carbon::today();
 
         $data['tgl_pemeriksaan'] = $tanggal->toDateString();
-        $data['id_jadwal_pemeriksaan'] = $jadwal->id_jadwal_pemeriksaan;
+        $data['id_jadwal_pemeriksaan'] = $jadwal?->id_jadwal_pemeriksaan;
 
         [$data, $risiko, $hpl] = $this->hitungHasil($ibu, $data, $tanggal);
 
-        $pemeriksaan = DB::transaction(function () use ($ibu, $data, $risiko, $hpl, $jadwal) {
-            abort_if(
-                $this->pemeriksaanPadaJadwal($ibu, $jadwal)->lockForUpdate()->exists(),
-                409,
-                'Ibu sudah memiliki pemeriksaan pada jadwal ini.'
-            );
+        $pemeriksaan = DB::transaction(function () use ($ibu, $data, $hpl) {
+            $ada = $this->pemeriksaanHariIniUntukIbu($ibu, true);
+            abort_if($ada, 409, 'Ibu sudah diperiksa hari ini. Gunakan tombol Edit.');
 
             $pemeriksaan = PemeriksaanIbu::create([
                 ...$data,
@@ -300,11 +290,10 @@ class PemeriksaanIbuController extends Controller
             $this->notifikasiRisikoService->kirimRisikoIbu($ibu, $risiko, $pemeriksaan->id);
         }
 
-        // Kembali ke daftar agar tombol Input terlihat berubah menjadi Edit.
         return redirect()
-            ->route('bidan.pemeriksaan-ibu.index', [
-                'jadwal_pemeriksaan' => $jadwal->id_jadwal_pemeriksaan,
-            ])
+            ->route('bidan.pemeriksaan-ibu.index', array_filter([
+                'jadwal_pemeriksaan' => $jadwal?->id_jadwal_pemeriksaan,
+            ]))
             ->with('success', 'Pemeriksaan ibu hamil berhasil disimpan.');
     }
 
@@ -421,6 +410,19 @@ class PemeriksaanIbuController extends Controller
             });
     }
 
+    private function pemeriksaanHariIniUntukIbu(Ibu $ibu, bool $lock = false): ?PemeriksaanIbu
+    {
+        $query = PemeriksaanIbu::where('ibu_id', $ibu->id)
+            ->whereDate('tgl_pemeriksaan', today())
+            ->latest('id');
+
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        return $query->first();
+    }
+
     private function ambilJadwalPemeriksaan($id): JadwalPemeriksaan
     {
         abort_if(blank($id), 422, 'ID jadwal pemeriksaan tidak ditemukan.');
@@ -480,17 +482,21 @@ class PemeriksaanIbuController extends Controller
 
     private function validasi(Request $request): array
     {
-        return $request->validate([
-            'berat_badan' => ['required', 'numeric', 'between:20,250'],
-            'tinggi_badan' => ['required', 'numeric', 'between:100,220'],
-            'lila' => ['required', 'numeric', 'between:10,60'],
-            'hb' => ['required', 'numeric', 'between:3,25'],
-            'tekanan_sistolik' => ['required', 'integer', 'between:50,250'],
-            'tekanan_diastolik' => ['required', 'integer', 'between:30,160'],
-            'proteinuria' => ['required', 'in:negatif,+,1+,2+,3+,4+'],
-            'gejala_berat' => ['required', 'boolean'],
-            'keluhan' => ['nullable', 'string', 'max:2000'],
-        ]);
+        return $request->validate(
+            [
+                'berat_badan' => ['required', 'numeric', 'between:20,250'],
+                'tinggi_badan' => ['required', 'numeric', 'between:100,220'],
+                'lila' => ['required', 'numeric', 'between:10,60'],
+                'hb' => ['required', 'numeric', 'between:3,25'],
+                'tekanan_sistolik' => ['required', 'integer', 'between:50,250'],
+                'tekanan_diastolik' => ['required', 'integer', 'between:30,160'],
+                'proteinuria' => ['required', 'in:negatif,+,+1,+2,+3,+4,1+,2+,3+,4+'],
+                'gejala_berat' => ['required', 'boolean'],
+            ],
+            [
+                'berat_badan.between' => 'Berat badan harus antara 20 sampai 250 kg.',
+            ]
+        );
     }
 
     private function pastikanWilayahBidan(Ibu $ibu): void

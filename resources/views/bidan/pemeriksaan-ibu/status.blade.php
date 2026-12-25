@@ -11,7 +11,7 @@
 
     $labelRisiko = $tinggi
         ? 'Tinggi'
-        : ($sedang ? 'Sedang' : ($tingkatRisiko === 'rendah' ? 'Rendah' : 'Belum Diklasifikasikan'));
+        : ($sedang ? 'Sedang' : ($tingkatRisiko === 'rendah' ? 'Rendah' : 'Belum diperiksa'));
 
     $warnaRisiko = $tinggi
         ? 'bg-red-100 text-red-700'
@@ -24,7 +24,7 @@
     ->filter()
     ->values();
 
-$usiaMinggu = (int) $pemeriksaan->usia_kehamilan;
+$usiaMinggu = (int) ($pemeriksaan->usia_kehamilan ?? 0);
 
 $formatTanggal = fn ($tanggal) => $tanggal
     ? \Carbon\Carbon::parse($tanggal)->format('d/m/Y')
@@ -59,6 +59,17 @@ $usiaKehamilanTeks = $ibu->usia_kehamilan_sekarang !== null
     : '-';
 
 $hplTeks = $formatTanggal($ibu->hpl);
+
+if (!$pemeriksaan) {
+    $labelRisiko = 'Belum diperiksa';
+    $warnaRisiko = 'bg-slate-100 text-slate-600';
+    $alasanRisiko = '-';
+    $penyebabRisiko = 'Belum tersedia.';
+    $dampakFaktor = 'Belum ada data karena ibu belum diperiksa.';
+    $saran = 'Lakukan pemeriksaan kehamilan untuk mengetahui status risiko ibu.';
+    $jumlahFaktor = 0;
+    $pesanHpl = null;
+}
 
   $daftarDetailRisiko = [
     'T1' => [
@@ -171,16 +182,16 @@ $pesanHpl = $usiaMinggu === 40
     ? 'Sudah mencapai HPL, siapkan rencana persalinan.'
     : null;
 
-if ($kodeFaktorDitemukan->isEmpty()) {
+if ($pemeriksaan && $kodeFaktorDitemukan->isEmpty()) {
     $alasanRisiko = 'Belum ada informasi alasan risiko.';
     $penyebabRisiko = 'Belum ada informasi penyebab risiko.';
     $dampakFaktor = 'Belum ada informasi dampak risiko.';
     $saran = 'Lakukan pemeriksaan lebih lanjut kepada tenaga kesehatan.';
 }
 
-$jumlahFaktor = $kodeFaktorDitemukan
-    ->reject(fn ($kode) => $kode === 'N1')
-    ->count();
+$jumlahFaktor = $pemeriksaan
+    ? $kodeFaktorDitemukan->reject(fn ($kode) => $kode === 'N1')->count()
+    : 0;
 @endphp
 
 <div class="mx-auto w-full max-w-5xl space-y-5">
@@ -218,7 +229,11 @@ $jumlahFaktor = $kodeFaktorDitemukan
                 </span>
 
                 <span class="inline-flex rounded-full bg-white px-4 py-1 text-xs font-bold text-[#542D3D] ring-1 ring-[#E99AB7]">
-                    Skor {{ $pemeriksaan->skor_risiko ?? 0 }} • {{ $jumlahFaktor }} faktor
+                    @if ($pemeriksaan)
+                        Skor {{ $pemeriksaan->skor_risiko ?? 0 }} • {{ $jumlahFaktor }} faktor
+                    @else
+                        Belum ada pemeriksaan
+                    @endif
                 </span>
             </div>
         </div>
@@ -231,7 +246,7 @@ $jumlahFaktor = $kodeFaktorDitemukan
                     Pemeriksaan terakhir
                 </dt>
                 <dd class="font-bold text-[#542D3D]">
-                    {{ $formatTanggal($pemeriksaan->tgl_pemeriksaan) }}
+                    {{ $pemeriksaan ? $formatTanggal($pemeriksaan->tgl_pemeriksaan) : '-' }}
                 </dd>
             </div>
 

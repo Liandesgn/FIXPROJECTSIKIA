@@ -378,26 +378,29 @@ class LaporanController extends Controller
         $rekapWilayahSemua = $daftarWilayah->map(
             function ($wilayahItem) use (
                 $buatQueryAnakTerakhir,
-                $buatQueryIbuTerakhir
+                $buatQueryIbuTerakhir,
+                $tanggalAwalString,
+                $tanggalAkhirString,
+                $periode
             ) {
                 // Seluruh Ibu dalam Kelurahan/Desa.
-                $ibuHamil = Ibu::query()
+                $ibuHamilQuery = Ibu::query()
                     ->where('status_kehamilan', StatusKehamilanEnum::Hamil->value)
-                    ->whereIn(
-                        'wilayah_kerja_id',
-                        $wilayahItem->wilayah_ids
-                    )
-                    ->count();
+                    ->whereIn('wilayah_kerja_id', $wilayahItem->wilayah_ids);
+                if ($periode) {
+                    $ibuHamilQuery->whereBetween('created_at', [$tanggalAwalString . ' 00:00:00', $tanggalAkhirString . ' 23:59:59']);
+                }
+                $ibuHamil = $ibuHamilQuery->count();
 
                 // Seluruh Anak dalam Kelurahan/Desa.
-                $anak = Anak::query()
+                $anakQuery = Anak::query()
                     ->whereHas('ibu', function ($query) use ($wilayahItem) {
-                        $query->whereIn(
-                            'wilayah_kerja_id',
-                            $wilayahItem->wilayah_ids
-                        );
-                    })
-                    ->count();
+                        $query->whereIn('wilayah_kerja_id', $wilayahItem->wilayah_ids);
+                    });
+                if ($periode) {
+                    $anakQuery->whereBetween('created_at', [$tanggalAwalString . ' 00:00:00', $tanggalAkhirString . ' 23:59:59']);
+                }
+                $anak = $anakQuery->count();
 
                 $ibuDiperiksa = $buatQueryIbuTerakhir($wilayahItem)
                     ->distinct()
@@ -578,17 +581,14 @@ class LaporanController extends Controller
         $anakTerdaftarPerWilayah = [];
 
         foreach ($wilayah as $w) {
-            $ibuTerdaftarPerWilayah[$w->id] = Ibu::query()
-                ->where('status_kehamilan', StatusKehamilanEnum::Hamil->value)
-                ->whereIn('wilayah_kerja_id', $w->wilayah_ids)
-                ->count();
-
-            $anakTerdaftarPerWilayah[$w->id] = Anak::query()
-                ->whereHas('ibu', fn ($q) => $q->whereIn(
-                    'wilayah_kerja_id',
-                    $w->wilayah_ids
-                ))
-                ->count();
+            $ibuQ = Ibu::query()->where('status_kehamilan', StatusKehamilanEnum::Hamil->value)->whereIn('wilayah_kerja_id', $w->wilayah_ids);
+            $anakQ = Anak::query()->whereHas('ibu', fn ($q) => $q->whereIn('wilayah_kerja_id', $w->wilayah_ids));
+            if ($periode) {
+                $ibuQ->whereBetween('created_at', [$tanggalAwalString . ' 00:00:00', $tanggalAkhirString . ' 23:59:59']);
+                $anakQ->whereBetween('created_at', [$tanggalAwalString . ' 00:00:00', $tanggalAkhirString . ' 23:59:59']);
+            }
+            $ibuTerdaftarPerWilayah[$w->id] = $ibuQ->count();
+            $anakTerdaftarPerWilayah[$w->id] = $anakQ->count();
         }
 
         // Pemeriksaan Ibu pada periode.

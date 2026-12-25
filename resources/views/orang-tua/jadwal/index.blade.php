@@ -181,6 +181,8 @@ document.addEventListener('DOMContentLoaded', function () {
         return el;
     }
 
+    const hariIniJadwal = '{{ now()->toDateString() }}';
+
     function tampilkan() {
         const kataKunci = searchInput.value.toLowerCase().trim();
         const tanggalDipilih = filterTanggal.value;
@@ -191,7 +193,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const cocok = semua.filter(function (row) {
             const cocokKata = (row.dataset.search || '').includes(kataKunci);
-            const cocokTanggal = tanggalDipilih === '' || (row.dataset.date || '') === tanggalDipilih;
+            const tanggalRow = row.dataset.date || '';
+            const cocokTanggal = tanggalDipilih === ''
+                ? tanggalRow === hariIniJadwal
+                : tanggalRow === tanggalDipilih;
 
             const rw = tipeAktif === 'posyandu' && filterRw ? filterRw.value : 'semua';
 

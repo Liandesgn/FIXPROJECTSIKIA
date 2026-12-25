@@ -22,7 +22,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'tekanan_diastolik',
     'proteinuria',
     'gejala_berat',
-    'keluhan',
     'kondisi_kehamilan',
     'skor_risiko',
     'tingkat_risiko',

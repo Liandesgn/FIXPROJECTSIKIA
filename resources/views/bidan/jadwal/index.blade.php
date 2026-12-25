@@ -4,19 +4,20 @@
 
 @section('content')
 @php
-    // Jadwal Pemeriksaan Ibu Hamil: hari ini sampai 3 hari ke depan
+    // Jadwal Pemeriksaan Ibu Hamil: 30 hari terakhir sampai 3 hari ke depan (default tampil hari ini, riwayat via kalender)
     $hariIni = \Carbon\Carbon::today();
+    $batasAwal = $hariIni->copy()->subDays(30);
     $batasAkhir = $hariIni->copy()->addDays(3);
 
     $jadwalPemeriksaan = collect($jadwalPemeriksaan ?? [])
-        ->filter(function ($jadwal) use ($hariIni, $batasAkhir) {
+        ->filter(function ($jadwal) use ($batasAwal, $batasAkhir) {
             if (!$jadwal->tanggal) {
                 return false;
             }
 
             $tanggal = \Carbon\Carbon::parse($jadwal->tanggal)->startOfDay();
 
-            return $tanggal->betweenIncluded($hariIni, $batasAkhir);
+            return $tanggal->betweenIncluded($batasAwal, $batasAkhir);
         })
         ->sortBy(fn ($j) => \Carbon\Carbon::parse($j->tanggal)->format('Y-m-d') . ' ' . ($j->waktu ?? ''))
         ->values();
@@ -212,6 +213,8 @@ document.addEventListener('DOMContentLoaded', function () {
         return el;
     }
 
+    const hariIniJadwal = '{{ now()->toDateString() }}';
+
     function tampilkan() {
         const kataKunci = searchInput.value.toLowerCase().trim();
         const tanggalDipilih = filterTanggal.value;
@@ -222,7 +225,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const cocok = semua.filter(function (row) {
             const cocokKata = (row.dataset.search || '').includes(kataKunci);
-            const cocokTanggal = tanggalDipilih === '' || (row.dataset.date || '') === tanggalDipilih;
+            const tanggalRow = row.dataset.date || '';
+            const cocokTanggal = tanggalDipilih === ''
+                ? tanggalRow === hariIniJadwal
+                : tanggalRow === tanggalDipilih;
 
             const rw = tipeAktif === 'posyandu' && filterRw ? filterRw.value : 'semua';
 

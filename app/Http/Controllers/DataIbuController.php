@@ -221,8 +221,10 @@ public function index(Request $request): View
         ]);
 
         $riwayatPemeriksaanIbu = PemeriksaanIbu::query()
+            ->with(['jadwalPemeriksaan.jadwal', 'jadwalPemeriksaan.bidan.user'])
             ->where('ibu_id', $ibu->id)
             ->orderByDesc('tgl_pemeriksaan')
+            ->orderByDesc('id')
             ->get();
 
         return view('data-ibu.show', [
@@ -272,12 +274,6 @@ public function statusKehamilan(Request $request, Ibu $ibu): View
         ->orderByDesc('tgl_pemeriksaan')
         ->orderByDesc('id')
         ->first();
-
-    if (!$pemeriksaan) {
-        return redirect()
-            ->route($this->base($request) . '.data-ibu.show', $ibu->id)
-            ->with('warning', 'Belum ada data pemeriksaan ibu hamil.');
-    }
 
     return view('bidan.pemeriksaan-ibu.status', [
         'ibu' => $ibu,

@@ -277,7 +277,7 @@ private function kadersValid(array $kaderIds, Admin $admin, int $rwId): bool
             });
         })
         ->whereBetween('tanggal', [
-    today()->toDateString(),
+    today()->subDays(30)->toDateString(),
     today()->copy()->addDays(3)->toDateString(),
     ])
             ->orderByDesc('tanggal')
@@ -352,7 +352,7 @@ public function store(Request $request)
     $data = $request->validate([
         'tipe_jadwal' => ['required', Rule::in(['posyandu', 'pemeriksaan'])],
         'jenis_kegiatan' => ['required', 'string', 'max:100'],
-        'tanggal' => ['required', 'date'],
+        'tanggal' => ['required', 'date', 'after_or_equal:today'],
         'waktu' => ['required'],
         'lokasi' => ['required', 'string', 'max:255'],
 
@@ -367,7 +367,7 @@ public function store(Request $request)
     'nullable',
     'integer',
 ],
-        'catatan' => ['nullable', 'string'],
+        'catatan' => ['nullable', 'string', 'max:255'],
     ]);
 
     if (!$this->bidanValid((int) $data['id_bidan'], $admin)) {
@@ -476,6 +476,10 @@ public function edit($id)
 
     $jadwal = $this->jadwalMilikAdmin($id, $admin);
 
+    if (now()->toDateString() > \Carbon\Carbon::parse($jadwal->tanggal)->toDateString()) {
+        return redirect()->route('admin.jadwal.index')->with('warning', 'Jadwal yang sudah lewat tidak dapat diedit.');
+    }
+
     $posyandu = JadwalPosyandu::where('id_jadwal', $jadwal->id_jadwal)->first();
     $pemeriksaan = JadwalPemeriksaan::where('id_jadwal', $jadwal->id_jadwal)->first();
 
@@ -517,6 +521,10 @@ public function update(Request $request, $id)
 
     $jadwal = $this->jadwalMilikAdmin($id, $admin);
 
+    if (now()->toDateString() > \Carbon\Carbon::parse($jadwal->tanggal)->toDateString()) {
+        return redirect()->route('admin.jadwal.index')->with('warning', 'Jadwal yang sudah lewat tidak dapat diedit.');
+    }
+
     $posyandu = JadwalPosyandu::where('id_jadwal', $jadwal->id_jadwal)->first();
     $pemeriksaan = JadwalPemeriksaan::where('id_jadwal', $jadwal->id_jadwal)->first();
 
@@ -525,7 +533,7 @@ public function update(Request $request, $id)
 
     $data = $request->validate([
         'jenis_kegiatan' => ['required', 'string', 'max:100'],
-        'tanggal' => ['required', 'date'],
+        'tanggal' => ['required', 'date', 'after_or_equal:today'],
         'waktu' => ['required'],
         'lokasi' => ['required', 'string', 'max:255'],
 
@@ -545,7 +553,7 @@ public function update(Request $request, $id)
         'id_kader.*' => ['required', 'integer', 'distinct', 'exists:kader,id'],
 
         'id_wilayah_kerja' => ['required_if:tipe_jadwal,pemeriksaan', 'nullable', 'integer'],
-        'catatan' => ['nullable', 'string'],
+        'catatan' => ['nullable', 'string', 'max:255'],
     ]);
 
     if (!$this->bidanValid((int) $data['id_bidan'], $admin)) {
@@ -654,6 +662,10 @@ public function update(Request $request, $id)
         $admin = $this->adminLogin();
 
         $jadwal = $this->jadwalMilikAdmin($id, $admin);
+
+        if (now()->toDateString() > \Carbon\Carbon::parse($jadwal->tanggal)->toDateString()) {
+            return redirect()->route('admin.jadwal.index')->with('warning', 'Jadwal yang sudah lewat tidak dapat dihapus.');
+        }
 
         $posyandu = JadwalPosyandu::where('id_jadwal', $jadwal->id_jadwal)->first();
 

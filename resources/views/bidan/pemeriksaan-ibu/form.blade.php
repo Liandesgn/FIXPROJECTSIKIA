@@ -85,6 +85,8 @@
                     <label for="berat_badan" class="{{ $labelClass }}">Berat Badan (kg) {!! $star !!}</label>
                     <input id="berat_badan" type="number" name="berat_badan" step="0.01" min="20" max="250"
                            value="{{ old('berat_badan', $pemeriksaan?->berat_badan) }}" required
+                           oninvalid="if(this.value!=='' && Number(this.value) < 20){this.setCustomValidity('Berat badan harus antara 20 sampai 250 kg.');}else{this.setCustomValidity('');}"
+                           oninput="this.setCustomValidity('')"
                            placeholder="Contoh: 62.0" class="{{ $field('berat_badan') }}">
                     @error('berat_badan') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
                 </div>
@@ -132,11 +134,15 @@
                <div>
                     <label for="proteinuria" class="{{ $labelClass }}">Proteinuria {!! $star !!}</label>
                     <select id="proteinuria" name="proteinuria" required class="{{ $field('proteinuria') }}">
-                        <option value="">Pilih hasil</option>
+                        <option value="">Pilih hasil proteinuria</option>
 
-                        @foreach (['negatif', '1+', '2+', '3+', '4+'] as $nilai)
+                        @foreach (['negatif', '+1', '+2', '+3', '+4'] as $nilai)
+                            @php
+                                $nilaiLama = old('proteinuria', $pemeriksaan?->proteinuria);
+                                $nilaiLama = ['1+' => '+1', '2+' => '+2', '3+' => '+3', '4+' => '+4'][$nilaiLama] ?? $nilaiLama;
+                            @endphp
                             <option value="{{ $nilai }}"
-                                    @selected(old('proteinuria', $pemeriksaan?->proteinuria) === $nilai)>
+                                    @selected($nilaiLama === $nilai)>
                                 {{ ucfirst($nilai) }}
                             </option>
                         @endforeach

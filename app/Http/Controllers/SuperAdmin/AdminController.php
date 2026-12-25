@@ -193,28 +193,40 @@ class AdminController extends Controller
 public function destroy(AdminProfile $admin): RedirectResponse
 {
     $puskesmas = $admin->puskesmas;
+    $wilayahIds = $puskesmas
+        ? \App\Models\WilayahKerja::where('puskesmas_id', $puskesmas->id)->pluck('id')
+        : collect();
 
-    // Periksa apakah Admin masih memiliki keterkaitan data wilayah.
-    $masihDigunakan =
-        $admin->wilayahKerja()->exists()
-        || (
-            $puskesmas && (
-                $puskesmas->kelurahanDesa()->exists()
-                || $puskesmas->wilayahKerja()->exists()
-            )
-        );
+    $punyaEdukasi = \App\Models\Edukasi::where('id_admin', $admin->id)->exists();
+    $punyaJadwalPemeriksaan = $wilayahIds->isNotEmpty()
+        && \App\Models\JadwalPemeriksaan::whereIn('id_wilayah_kerja', $wilayahIds)->exists();
+    $punyaJadwalPosyandu = $wilayahIds->isNotEmpty()
+        && \App\Models\JadwalPosyandu::whereHas('kegiatan', function ($q) use ($wilayahIds) {
+            $q->whereIn('id_wilayah', $wilayahIds);
+        })->exists();
+    $punyaRiwayatPosyandu = $wilayahIds->isNotEmpty()
+        && \App\Models\PemeriksaanPosyandu::whereHas('kegiatan', function ($q) use ($wilayahIds) {
+            $q->whereIn('id_wilayah', $wilayahIds);
+        })->exists();
+    $punyaRiwayatImunisasi = $wilayahIds->isNotEmpty()
+        && \App\Models\ImunisasiAnak::whereHas('pemeriksaan.kegiatan', function ($q) use ($wilayahIds) {
+            $q->whereIn('id_wilayah', $wilayahIds);
+        })->exists();
+    $punyaRiwayatVitamin = $wilayahIds->isNotEmpty()
+        && \App\Models\PemberianVitaminAnak::whereHas('pemeriksaan.kegiatan', function ($q) use ($wilayahIds) {
+            $q->whereIn('id_wilayah', $wilayahIds);
+        })->exists();
 
-    if ($masihDigunakan) {
+    if ($punyaEdukasi || $punyaJadwalPemeriksaan || $punyaJadwalPosyandu || $punyaRiwayatPosyandu || $punyaRiwayatImunisasi || $punyaRiwayatVitamin) {
         return redirect()
             ->route('superadmin.admins.index')
-            ->with(
-                'error',
-                'Admin tidak dapat dihapus karena Puskesmas yang dikelolanya masih memiliki keterkaitan data wilayah.'
-            );
+            ->with('error', 'Admin tidak dapat dihapus karena masih memiliki data terkait.');
     }
 
     DB::transaction(function () use ($admin) {
         $user = $admin->user;
+
+        $admin->delete();
 
         if ($user) {
             $user->tokens()->delete();

@@ -238,7 +238,7 @@
 
     // Data kosong per tab
     $kosong = match ($tabAktif) {
-        'rekap-kesehatan' => $semuaRekap->sum(fn ($r) => collect(['ibu_rendah','ibu_sedang','ibu_tinggi','anak_rendah','anak_sedang','anak_tinggi','stunting_normal','stunting_waspada','stunting_pendek','stunting_sangat_pendek'])->sum(fn ($k) => (int) ($r->{$k} ?? 0))) === 0,
+        'rekap-kesehatan' => $semuaRekap->isEmpty() || $semuaRekap->sum(fn ($r) => collect(['ibu_hamil','anak','ibu_diperiksa','anak_diperiksa','ibu_rendah','ibu_sedang','ibu_tinggi','anak_rendah','anak_sedang','anak_tinggi','stunting_normal','stunting_waspada','stunting_pendek','stunting_sangat_pendek'])->sum(fn ($k) => (int) ($r->{$k} ?? 0))) === 0,
         'kegiatan-posyandu' => ($kegiatanPosyandu->total() + $kegiatanIbu->total()) === 0,
         'data-risiko'       => ($dataRisikoIbu->total() + $dataRisikoAnak->total()) === 0,
         'rekap-pemeriksaan' => (

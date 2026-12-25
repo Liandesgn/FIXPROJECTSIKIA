@@ -38,8 +38,8 @@ public function index(Request $request): View
             ->orderBy('nomor_rw')
             ->get();
 
-        // Batas jadwal: hari ini sampai 3 hari ke depan (H sampai H-3).
-        $tanggalMulai = today()->toDateString();
+        // Batas jadwal: 30 hari terakhir sampai 3 hari ke depan.
+        $tanggalMulai = today()->subDays(30)->toDateString();
         $tanggalAkhir = today()->copy()->addDays(3)->toDateString();
 
         // Jadwal Pemeriksaan Ibu Hamil.
