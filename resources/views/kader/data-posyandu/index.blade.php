@@ -264,7 +264,7 @@
 
                             <td class="whitespace-nowrap px-3 py-3.5 text-sm text-slate-800 sm:px-4">
                                 @if ($usia)
-                                    {{ $usia->y > 0 ? $usia->y . ' th ' : '' }}{{ $usia->m }} bln
+                                    {{ ($usia->y * 12) + $usia->m }} bulan
                                 @else
                                     -
                                 @endif

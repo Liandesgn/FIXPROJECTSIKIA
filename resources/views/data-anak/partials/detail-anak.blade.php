@@ -238,23 +238,7 @@
 
         if ($lahir->lte($hariIni)) {
             $selisih = $lahir->diff($hariIni);
-            $bagian = [];
-
-            if ($selisih->y > 0 || $selisih->m > 0) {
-                // 1 bulan ke atas: tahun, bulan, hari.
-                if ($selisih->y > 0) $bagian[] = $selisih->y . ' tahun';
-                if ($selisih->m > 0) $bagian[] = $selisih->m . ' bulan';
-                if ($selisih->d > 0) $bagian[] = $selisih->d . ' hari';
-            } else {
-                // Di bawah 1 bulan: minggu dan sisa hari.
-                $minggu = intdiv($selisih->d, 7);
-                $hari = $selisih->d % 7;
-
-                if ($minggu > 0) $bagian[] = $minggu . ' minggu';
-                if ($hari > 0) $bagian[] = $hari . ' hari';
-            }
-
-            $labelUsia = implode(' ', $bagian) ?: '0 hari';
+            $labelUsia = (($selisih->y * 12) + $selisih->m) . ' bulan';
         }
     }
 

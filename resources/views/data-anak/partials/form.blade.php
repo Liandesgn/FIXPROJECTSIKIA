@@ -140,11 +140,7 @@
         <label for="tgl_lahir" class="{{ $labelClass }}">Tanggal Lahir <span class="text-[#C9517E]">*</span></label>
         <input id="tgl_lahir" type="date" data-pink-date name="tgl_lahir" max="{{ now()->format('Y-m-d') }}"
                value="{{ old('tgl_lahir', isset($anak) ? $anak->tgl_lahir?->format('Y-m-d') : '') }}"
-               @if(isset($anak)) readonly @endif
-               class="{{ isset($anak) ? str_replace('bg-white', 'cursor-not-allowed bg-slate-100 text-slate-700', $fieldClass) : $fieldClass }}">
-        @if(isset($anak))
-            <p class="mt-1 text-xs text-slate-500">Tanggal lahir tidak dapat diubah.</p>
-        @endif
+               class="{{ $fieldClass }}">
         @error('tgl_lahir') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
     </div>
 

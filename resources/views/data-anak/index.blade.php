@@ -42,36 +42,8 @@
         }
 
         $selisih = $lahir->diff($hariIni);
-        $bagian = [];
 
-        if ($selisih->y > 0) {
-            $bagian[] = $selisih->y . ' tahun';
-        }
-
-        if ($selisih->m > 0) {
-            $bagian[] = $selisih->m . ' bulan';
-        }
-
-        if ($selisih->d > 0) {
-            $bagian[] = $selisih->d . ' hari';
-        }
-
-        if ($selisih->y === 0 && $selisih->m === 0) {
-            $minggu = intdiv($selisih->d, 7);
-            $hari = $selisih->d % 7;
-
-            $bagian = [];
-
-            if ($minggu > 0) {
-                $bagian[] = $minggu . ' minggu';
-            }
-
-            if ($hari > 0) {
-                $bagian[] = $hari . ' hari';
-            }
-        }
-
-        return implode(' ', $bagian) ?: '0 hari';
+        return (($selisih->y * 12) + $selisih->m) . ' bulan';
     };
 
     if ($pg) {

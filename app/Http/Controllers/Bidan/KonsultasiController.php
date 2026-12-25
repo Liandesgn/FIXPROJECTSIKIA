@@ -52,15 +52,23 @@ class KonsultasiController extends Controller
     }
 
     /**
-     * Menyelesaikan sesi yang sudah dibalas pada hari sebelumnya.
-     * Ini juga menjadi pengaman jika scheduler tengah malam terlambat.
+     * Memisahkan pesan hari sebelumnya ke riwayat (sesi selesai)
+     * agar chat aktif hanya menampilkan percakapan hari ini.
      */
     private function arsipkanSesiLewatTengahMalam(?int $konsultasiId = null): void
     {
         $query = SesiKonsultasi::query()
             ->where('status', 'aktif')
-            ->whereNotNull('dibalas_at')
-            ->whereDate('dibalas_at', '<', today());
+            ->where(function ($q) {
+                $q->whereDate('created_at', '<', today())
+                    ->orWhere(function ($q2) {
+                        $q2->whereNotNull('dibalas_at')
+                            ->whereDate('dibalas_at', '<', today());
+                    })
+                    ->orWhereHas('pesan', function ($pesan) {
+                        $pesan->whereDate('created_at', '<', today());
+                    });
+            });
 
         if ($konsultasiId !== null) {
             $query->where('id_konsultasi', $konsultasiId);
@@ -72,10 +80,52 @@ class KonsultasiController extends Controller
             });
         }
 
-        $query->update([
-            'status' => 'selesai',
-            'selesai_at' => now(),
-        ]);
+        foreach ($query->with('pesan')->get() as $sesi) {
+            $lama = $sesi->pesan
+                ->filter(fn ($p) => $p->created_at->toDateString() < today()->toDateString())
+                ->sortBy('id')
+                ->values();
+            $hariIni = $sesi->pesan
+                ->filter(fn ($p) => $p->created_at->toDateString() === today()->toDateString())
+                ->values();
+
+            if ($lama->isEmpty()) {
+                if ($sesi->dibalas_at && $sesi->dibalas_at->toDateString() < today()->toDateString()) {
+                    $sesi->update([
+                        'tanggal_sesi' => $sesi->tanggal_sesi ?? $sesi->created_at->toDateString(),
+                        'status' => 'selesai',
+                        'selesai_at' => now(),
+                    ]);
+                }
+
+                continue;
+            }
+
+            $tanggalLama = $lama->last()->created_at->toDateString();
+
+            if ($hariIni->isEmpty()) {
+                $sesi->update([
+                    'tanggal_sesi' => $tanggalLama,
+                    'status' => 'selesai',
+                    'selesai_at' => now(),
+                ]);
+
+                continue;
+            }
+
+            DB::transaction(function () use ($sesi, $lama, $tanggalLama) {
+                $arsip = SesiKonsultasi::create([
+                    'id_konsultasi' => $sesi->id_konsultasi,
+                    'tanggal_sesi' => $tanggalLama,
+                    'status' => 'selesai',
+                    'selesai_at' => now(),
+                ]);
+
+                $sesi->pesan()
+                    ->whereIn('id', $lama->pluck('id'))
+                    ->update(['id_sesi' => $arsip->id]);
+            });
+        }
     }
 
     /**
@@ -195,6 +245,7 @@ $sesiAktif = $konsultasi->sesi()
 $pesanAwal = $sesiAktif
     ? $sesiAktif->pesan()
         ->with('sesi')
+        ->whereDate('created_at', today())
         ->latest('id')
         ->limit(30)
         ->get()
@@ -206,6 +257,7 @@ $pesanTertuaId = $pesanAwal->first()?->id;
 
 $adaPesanSebelumnya = $sesiAktif && $pesanTertuaId
     ? $sesiAktif->pesan()
+        ->whereDate('created_at', today())
         ->where('id', '<', $pesanTertuaId)
         ->exists()
     : false;
@@ -345,6 +397,7 @@ $ibuOnline = $terakhirAktif
 
     // Ambil pesan terbaru hanya dari sesi aktif.
     $pesan = $sesiAktif->pesan()
+        ->whereDate('created_at', today())
         ->where('id', '>', $validated['after_id'] ?? 0)
         ->orderBy('id')
         ->get()
@@ -481,6 +534,7 @@ public function muatPesanSebelumnya(Request $request, Konsultasi $konsultasi)
     // Ambil pesan sebelumnya dari sesi aktif saja.
     $pesan = $sesiAktif->pesan()
         ->with('sesi')
+        ->whereDate('created_at', today())
         ->where('id', '<', $validated['sebelum_id'])
         ->latest('id')
         ->limit(30)
@@ -492,6 +546,7 @@ public function muatPesanSebelumnya(Request $request, Konsultasi $konsultasi)
 
     $adaPesanSebelumnya = $pesanTertuaId
         ? $sesiAktif->pesan()
+            ->whereDate('created_at', today())
             ->where('id', '<', $pesanTertuaId)
             ->exists()
         : false;

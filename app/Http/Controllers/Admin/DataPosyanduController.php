@@ -226,7 +226,8 @@ if ($periode) {
 }
 
 $anakList = $query
-    ->orderBy('a.nama_anak')
+    ->orderByDesc('a.created_at')
+    ->orderByDesc('a.id')
     ->paginate(10)
     ->withQueryString();
 

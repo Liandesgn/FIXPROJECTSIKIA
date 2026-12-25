@@ -27,7 +27,6 @@
 
     <section class="rounded-2xl bg-gradient-to-r from-[#C9517E] to-[#E99AB7] p-4 text-white shadow-md sm:p-5">
         <h2 class="text-lg font-bold"><span data-greeting>Selamat datang</span>, {{ auth()->user()->name }}!</h2>
-        <p class="mt-1.5 text-xs sm:text-sm">Bandingkan kondisi ibu dan anak antar Puskesmas, lalu kelola Puskesmas dan akun Admin.</p>
         <span class="mt-3 inline-block rounded-lg bg-white/20 px-3 py-1 text-xs font-semibold">{{ $stats['puskesmas'] }} Puskesmas terdaftar</span>
     </section>
 

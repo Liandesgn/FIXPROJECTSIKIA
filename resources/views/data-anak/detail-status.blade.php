@@ -52,21 +52,7 @@
 
         if ($lahir->lte($diperiksa)) {
             $selisih = $lahir->diff($diperiksa);
-            $bagian = [];
-
-            if ($selisih->y > 0 || $selisih->m > 0) {
-                if ($selisih->y > 0) $bagian[] = $selisih->y . ' tahun';
-                if ($selisih->m > 0) $bagian[] = $selisih->m . ' bulan';
-                if ($selisih->d > 0) $bagian[] = $selisih->d . ' hari';
-            } else {
-                $minggu = intdiv($selisih->d, 7);
-                $hari = $selisih->d % 7;
-
-                if ($minggu > 0) $bagian[] = $minggu . ' minggu';
-                if ($hari > 0) $bagian[] = $hari . ' hari';
-            }
-
-            $umur = implode(' ', $bagian) ?: '0 hari';
+            $umur = (($selisih->y * 12) + $selisih->m) . ' bulan';
         }
     }
 

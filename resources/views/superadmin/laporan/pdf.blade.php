@@ -18,8 +18,8 @@
                 collect($data)->map(fn ($r) => array_merge($pkm($r), [$r->{$total}], array_map(fn ($f) => $r->{$f}, array_values($kolom))))];
         }
     } elseif ($tab === 'laporan-kegiatan') {
-        $bagian[] = ['Tabel Kegiatan Pemeriksaan Ibu Hamil', ['Tanggal', 'Puskesmas', 'Kecamatan', 'Wilayah', 'Lokasi', 'Total', 'Diperiksa', 'Belum'],
-            collect($jadwalPemeriksaanIbu)->map(fn ($r) => array_merge([$tgl($r->tanggal)], $pkm($r), [collect([$r->kelurahan_desa ?? null, $r->nama_wilayah])->filter()->unique()->implode(', '), $r->lokasi, $r->total_ibu_hamil, $r->ibu_diperiksa_count, $r->ibu_belum_diperiksa]))];
+        $bagian[] = ['Tabel Kegiatan Pemeriksaan Ibu Hamil', ['Tanggal', 'Puskesmas', 'Kecamatan', 'Desa/Kelurahan', 'Lokasi', 'Total', 'Diperiksa', 'Belum'],
+            collect($jadwalPemeriksaanIbu)->map(fn ($r) => array_merge([$tgl($r->tanggal)], $pkm($r), [$r->kelurahan_desa ?? '-', $r->lokasi, $r->total_ibu_hamil, $r->ibu_diperiksa_count, $r->ibu_belum_diperiksa]))];
         $bagian[] = ['Tabel Kegiatan Pemeriksaan Anak (Posyandu)', ['Tanggal', 'Puskesmas', 'Kecamatan', 'Posyandu', 'Lokasi', 'Total', 'Diperiksa', 'Belum'],
             collect($kegiatanPosyandu)->map(fn ($r) => array_merge([$tgl($r->tanggal)], $pkm($r), [$r->nama_posyandu, $r->lokasi, $r->total_anak, $r->pemeriksaan_count, $r->anak_belum_diperiksa]))];
     } elseif ($tab === 'data-risiko') {

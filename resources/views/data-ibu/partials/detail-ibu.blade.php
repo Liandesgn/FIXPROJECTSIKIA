@@ -336,8 +336,10 @@
                     </div>
 
                     {{-- Tombol di bawah isi kartu: ukuran, warna, dan posisi sama dengan "Lihat Detail Status" pada Data Anak --}}
-                    @if ($base === 'bidan')
-                        <a href="{{ route('bidan.pemeriksaan-ibu.status', $ibu->id) }}{{ $dariDataIbu ? '?dari=data-ibu' : '' }}"
+                    @if (in_array($base, ['admin', 'kader', 'ibu', 'bidan'], true))
+                        <a href="{{ $base === 'bidan'
+                            ? route('bidan.pemeriksaan-ibu.status', $ibu->id) . ($dariDataIbu ? '?dari=data-ibu' : '')
+                            : route($base . '.data-ibu.status-kehamilan', $ibu->id) }}"
                            class="sk-btn sk-btn-sm sk-btn-secondary w-full">
                             Lihat Detail Status
                         </a>

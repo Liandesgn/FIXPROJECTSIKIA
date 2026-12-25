@@ -30,8 +30,8 @@
                 collect($semuaRisiko)->where('jenis', $jenis)->map(fn ($r) => [$tgl($r->tanggal), $r->nama, $r->wilayah, $r->risiko, ...($jenis === 'Anak' ? [$r->stunting] : []), $r->alasan, $r->dampak])];
         }
     } else {
-        $bagian[] = ['Tabel Rekap Kegiatan', ['Kelurahan/Desa', 'Bulan', 'Pemeriksaan Ibu Hamil', 'Pemeriksaan Anak'],
-            collect($rekapPemeriksaan)->map(fn ($r) => [$r->nama_wilayah, $r->bulan, $r->pemeriksaan_ibu, $r->pemeriksaan_anak])];
+        $bagian[] = ['Tabel Rekap Kegiatan', ['Kelurahan/Desa', 'Bulan', 'Pemeriksaan Ibu Hamil', 'Pemeriksaan Anak', 'Kegiatan Posyandu'],
+            collect($rekapPemeriksaan)->map(fn ($r) => [$r->nama_wilayah, $r->bulan, $r->pemeriksaan_ibu, $r->pemeriksaan_anak, $r->kegiatan_posyandu])];
     }
 
     $meta = ['Periode' => $labelPeriode, 'Wilayah' => $namaCakupan];

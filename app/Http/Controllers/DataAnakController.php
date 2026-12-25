@@ -445,8 +445,6 @@ class DataAnakController extends Controller
             'Akses ditolak.'
         );
 
-        $data['tgl_lahir'] = $anak->tgl_lahir?->format('Y-m-d');
-
         $riwayatVaksin = collect($data['riwayat_vaksin'] ?? [])
             ->filter(fn ($item) => !empty($item['id_jadwal_imunisasi']))
             ->values();

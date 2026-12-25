@@ -32,22 +32,73 @@ class KonsultasiController extends Controller
     }
 
     /**
-     * Menyelesaikan sesi yang sudah dibalas pada hari sebelumnya.
-     * Sesi yang belum dibalas tidak akan dipindahkan.
+     * Memisahkan pesan hari sebelumnya ke riwayat (sesi selesai)
+     * agar chat aktif hanya menampilkan percakapan hari ini.
      */
     private function arsipkanSesiLewatTengahMalam(Ibu $ibu): void
     {
-        SesiKonsultasi::query()
+        $query = SesiKonsultasi::query()
             ->where('status', 'aktif')
-            ->whereNotNull('dibalas_at')
-            ->whereDate('dibalas_at', '<', today())
-            ->whereHas('konsultasi', function ($query) use ($ibu) {
-                $query->where('id_ibu', $ibu->id);
+            ->where(function ($q) {
+                $q->whereDate('created_at', '<', today())
+                    ->orWhere(function ($q2) {
+                        $q2->whereNotNull('dibalas_at')
+                            ->whereDate('dibalas_at', '<', today());
+                    })
+                    ->orWhereHas('pesan', function ($pesan) {
+                        $pesan->whereDate('created_at', '<', today());
+                    });
             })
-            ->update([
-                'status' => 'selesai',
-                'selesai_at' => now(),
-            ]);
+            ->whereHas('konsultasi', function ($konsultasi) use ($ibu) {
+                $konsultasi->where('id_ibu', $ibu->id);
+            });
+
+        foreach ($query->with('pesan')->get() as $sesi) {
+            $lama = $sesi->pesan
+                ->filter(fn ($p) => $p->created_at->toDateString() < today()->toDateString())
+                ->sortBy('id')
+                ->values();
+            $hariIni = $sesi->pesan
+                ->filter(fn ($p) => $p->created_at->toDateString() === today()->toDateString())
+                ->values();
+
+            if ($lama->isEmpty()) {
+                if ($sesi->dibalas_at && $sesi->dibalas_at->toDateString() < today()->toDateString()) {
+                    $sesi->update([
+                        'tanggal_sesi' => $sesi->tanggal_sesi ?? $sesi->created_at->toDateString(),
+                        'status' => 'selesai',
+                        'selesai_at' => now(),
+                    ]);
+                }
+
+                continue;
+            }
+
+            $tanggalLama = $lama->last()->created_at->toDateString();
+
+            if ($hariIni->isEmpty()) {
+                $sesi->update([
+                    'tanggal_sesi' => $tanggalLama,
+                    'status' => 'selesai',
+                    'selesai_at' => now(),
+                ]);
+
+                continue;
+            }
+
+            DB::transaction(function () use ($sesi, $lama, $tanggalLama) {
+                $arsip = SesiKonsultasi::create([
+                    'id_konsultasi' => $sesi->id_konsultasi,
+                    'tanggal_sesi' => $tanggalLama,
+                    'status' => 'selesai',
+                    'selesai_at' => now(),
+                ]);
+
+                $sesi->pesan()
+                    ->whereIn('id', $lama->pluck('id'))
+                    ->update(['id_sesi' => $arsip->id]);
+            });
+        }
     }
 
     /**
@@ -193,7 +244,7 @@ public function index()
         ->first();
 
     $pesan = $sesiAktif
-        ? $sesiAktif->pesan()->orderBy('id')->get()
+        ? $sesiAktif->pesan()->whereDate('created_at', today())->orderBy('id')->get()
         : collect();
 
     return view('orang-tua.konsultasi.index', compact(
@@ -280,6 +331,7 @@ $statusBidan = [
 
     // Ambil pesan hanya dari sesi aktif tersebut.
     $pesan = $sesiAktif->pesan()
+        ->whereDate('created_at', today())
         ->where('id', '>', $validated['after_id'] ?? 0)
         ->orderBy('id')
         ->get()

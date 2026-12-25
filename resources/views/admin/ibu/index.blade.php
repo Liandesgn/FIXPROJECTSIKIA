@@ -145,7 +145,7 @@
                                 <td class="hidden whitespace-nowrap px-4 py-3.5 md:table-cell">
                                     <p class="text-sm font-semibold text-slate-800">{{ $desa ?? '-' }}</p>
                                     @if ($kec)
-                                        <p class="mt-0.5 text-xs font-medium text-slate-600">Kec. {{ $kec }}</p>
+                                        <p class="mt-0.5 text-xs font-medium text-slate-600">{{ $kec }}</p>
                                     @endif
                                 </td>
                             @endif

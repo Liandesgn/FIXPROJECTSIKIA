@@ -271,7 +271,7 @@ $puskesmasTerdaftarIds = $puskesmas->pluck('id')->map(fn ($id) => (int) $id)->al
 
 // A. Jadwal pemeriksaan Ibu Hamil.
 $jadwalPemeriksaanIbu = JadwalPemeriksaan::query()
-    ->with(['jadwal', 'wilayahKerja'])
+    ->with(['jadwal', 'wilayahKerja.kelurahanDesa', 'wilayahKerja.rw'])
     ->select('jadwal_pemeriksaan.*')
 
     // Total Ibu Hamil terdaftar pada wilayah jadwal.
@@ -345,7 +345,9 @@ $item->nama_wilayah = $item->wilayahKerja?->rw?->nomor_rw
     ? 'RW ' . $item->wilayahKerja->rw->nomor_rw
     : '-';
 
-    $item->lokasi = $item->jadwal?->lokasi ?? '-';
+$item->kelurahan_desa = $this->getNamaKelurahanDesa($wilayah);
+
+$item->lokasi = $item->jadwal?->lokasi ?? '-';
     $item->tanggal = $item->jadwal?->tanggal;
 
     $item->ibu_belum_diperiksa = max(0, $total - $diperiksa);

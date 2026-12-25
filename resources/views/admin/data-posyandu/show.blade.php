@@ -37,7 +37,7 @@
 
         return (int) floor(
             abs(\Carbon\Carbon::parse($lahir)->diffInMonths($kegiatan->tanggal))
-        ) . ' bln';
+        ) . ' bulan';
     };
 
     $info = [

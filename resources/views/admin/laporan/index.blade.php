@@ -643,6 +643,7 @@
                             <th class="{{ $thClass }}">Bulan</th>
                             <th class="{{ $thClass }} text-center">Ibu Hamil</th>
                             <th class="{{ $thClass }} text-center">Anak</th>
+                            <th class="{{ $thClass }} text-center">Kegiatan Posyandu</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -654,9 +655,10 @@
                                 <td class="{{ $adaWilayahRekap ? '' : 'font-semibold text-[#542D3D]' }}">{{ $item->bulan }}</td>
                                 <td class="text-center font-semibold">{{ number_format((int) $item->pemeriksaan_ibu) }}</td>
                                 <td class="text-center font-semibold">{{ number_format((int) $item->pemeriksaan_anak) }}</td>
+                                <td class="text-center font-semibold">{{ number_format((int) $item->kegiatan_posyandu) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="{{ $adaWilayahRekap ? 4 : 3 }}" class="{{ $kosongTd }}">Belum ada rekap kegiatan.</td></tr>
+                            <tr><td colspan="{{ $adaWilayahRekap ? 5 : 4 }}" class="{{ $kosongTd }}">Belum ada rekap kegiatan.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

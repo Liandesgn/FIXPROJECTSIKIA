@@ -7,9 +7,9 @@ use App\Enums\StatusKehamilanEnum;
 use App\Http\Controllers\Controller;
 use App\Models\Anak;
 use App\Models\Ibu;
-use App\Models\KegiatanPosyandu;
 use App\Models\Puskesmas;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -37,10 +37,10 @@ class DashboardController extends Controller
             'ibu' => Ibu::where('status_kehamilan', $hamil)->count(),
             'anak' => Anak::count(),
 
-            // Kegiatan Posyandu bulan berjalan.
-            'kegiatan' => KegiatanPosyandu::query()
-                ->whereBetween('tanggal', [$awalBulan, $akhirBulan])
-                ->count(),
+            // Kegiatan Posyandu seluruh puskesmas dan periode.
+            'kegiatan' => app(LaporanController::class)
+                ->buildData(Request::create('/superadmin/laporan', 'GET'))['rekapKegiatan']
+                ->sum('kegiatan_posyandu'),
 
             // Ibu hamil dengan pemeriksaan terakhir (s.d. akhir bulan berjalan) berisiko tinggi.
             'ibu_risiko_tinggi' => DB::table('pemeriksaan_ibu as pi')
