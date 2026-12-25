@@ -24,9 +24,7 @@ class PemeriksaanIbuService
             );
         }
 
-        $tanggalAwal = Carbon::parse(
-            $ibu->tanggal_pemeriksaan_awal
-        )->startOfDay();
+        $tanggalAwal = Carbon::parse($ibu->tanggal_pemeriksaan_awal)->startOfDay();
 
         $tanggalAcuan = $tanggalPemeriksaan
             ? Carbon::parse($tanggalPemeriksaan)->startOfDay()
@@ -50,12 +48,10 @@ class PemeriksaanIbuService
         Ibu $ibu,
         Carbon|string|null $tanggalPemeriksaan = null
     ): int {
-        $totalHari = $this->hitungUsiaKehamilanDalamHari(
-            $ibu,
-            $tanggalPemeriksaan
+        return intdiv(
+            $this->hitungUsiaKehamilanDalamHari($ibu, $tanggalPemeriksaan),
+            7
         );
-
-        return intdiv($totalHari, 7);
     }
 
     /**
@@ -76,35 +72,28 @@ class PemeriksaanIbuService
         int $usiaKehamilan,
         Carbon|string $tanggalPemeriksaan
     ): Carbon {
-        $tanggal = Carbon::parse($tanggalPemeriksaan);
-
         $sisaHari = (40 * 7) - ($usiaKehamilan * 7);
 
-        return $tanggal->copy()->addDays($sisaHari);
+        return Carbon::parse($tanggalPemeriksaan)->addDays($sisaHari);
     }
 
     /**
      * Menghitung skor, tingkat risiko, dan faktor risiko kehamilan.
      */
-    public function hitungRisiko(
-        Ibu $ibu,
-        array $data
-    ): array {
+    public function hitungRisiko(Ibu $ibu, array $data): array
+    {
+        foreach (['usia_kehamilan', 'tekanan_sistolik', 'tekanan_diastolik'] as $kolom) {
+            if (!is_numeric($data[$kolom] ?? null)) {
+                throw new \InvalidArgumentException("Data {$kolom} belum lengkap.");
+            }
+        }
+
+        $usiaMinggu = (int) $data['usia_kehamilan'];
         $sistolik = (int) $data['tekanan_sistolik'];
         $diastolik = (int) $data['tekanan_diastolik'];
-
-       $usiaMinggu = (int) ($data['usia_kehamilan'] ?? 0);
-
-        $sudah20Minggu = $usiaMinggu >= 20;
         $belumMelahirkan = $ibu->sedangHamil();
 
-        $sudah42Minggu = $usiaMinggu >= 42;
-        $sudah41Minggu = $usiaMinggu >= 41 && $usiaMinggu < 42;
-
-        // Mengubah hasil proteinuria menjadi nilai angka.
-        $proteinuria = strtolower(trim((string) ($data['proteinuria'] ?? '')));
-
-        $nilaiProteinuria = match ($proteinuria) {
+        $nilaiProteinuria = match (strtolower(trim((string) ($data['proteinuria'] ?? '')))) {
             'negatif', '0' => 0,
             '+', '+1', '1', '1+' => 1,
             '+2', '2', '2+' => 2,
@@ -113,216 +102,94 @@ class PemeriksaanIbuService
             default => null,
         };
 
-        $proteinPositif = $nilaiProteinuria !== null
-            && $nilaiProteinuria >= 1;
+        $gejalaBerat = filter_var($data['gejala_berat'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        $proteinNegatif = $nilaiProteinuria === 0;
+        // LILA dan Hb yang kosong tidak dianggap rendah.
+        $lila = is_numeric($data['lila'] ?? null) ? (float) $data['lila'] : null;
+        $hb = is_numeric($data['hb'] ?? null) ? (float) $data['hb'] : null;
 
-        // Membaca input gejala berat dari form.
-        $gejalaBerat = filter_var(
-            $data['gejala_berat'] ?? false,
-            FILTER_VALIDATE_BOOLEAN
-        );
-
-        // Menghitung kondisi tekanan darah.
+        $sudah20Minggu = $usiaMinggu >= 20;
         $hipertensi = $sistolik >= 140 || $diastolik >= 90;
-
         $hipertensiBerat = $sistolik >= 160 || $diastolik >= 110;
+        $proteinPositif = $nilaiProteinuria !== null && $nilaiProteinuria >= 1;
 
-        $tekananDarahNormal = !$hipertensi;
+        // kode => [terpenuhi, keterangan]
+        $aturan = [
+            // Risiko tinggi
+            'T1' => [$sudah20Minggu && $hipertensiBerat,
+                'Tekanan darah sangat tinggi'],
+            'T2' => [$sudah20Minggu && $gejalaBerat,
+                'Gejala berat pada usia kehamilan 20 minggu atau lebih'],
+            'T3' => [$sudah20Minggu && $hipertensi && $proteinPositif,
+                'Tekanan darah tinggi disertai proteinuria minimal +1'],
+            'T4' => [!$sudah20Minggu && $hipertensi,
+                'Hipertensi sebelum usia kehamilan 20 minggu'],
+            'T5' => [$usiaMinggu >= 42 && $belumMelahirkan,
+                'Kehamilan lewat waktu, 42 minggu atau lebih'],
 
-        $lila = (float) ($data['lila'] ?? 0);
-        $hb = (float) ($data['hb'] ?? 0);
+            // Risiko sedang
+            'S1' => [$sudah20Minggu && $hipertensi && $nilaiProteinuria === 0,
+                'Tekanan darah tinggi tanpa proteinuria'],
+            'S2' => [$sudah20Minggu && !$hipertensi && $proteinPositif,
+                'Proteinuria positif dengan tekanan darah normal'],
+            'S3' => [!$sudah20Minggu && !$hipertensi && $gejalaBerat,
+                'Gejala berat sebelum 20 minggu dengan tekanan darah normal'],
+            'S4' => [$usiaMinggu === 41 && $belumMelahirkan,
+                'Kehamilan melewati HPL, usia 41 minggu'],
 
-        // Faktor tambahan LILA dan Hb.
-        $lilaRendah = $lila < 23.5;
-        $hbRendah = $hb < 11;
+            // Catatan dan faktor tambahan
+            'N2' => [!$sudah20Minggu && !$hipertensi && $proteinPositif && !$gejalaBerat,
+                'Proteinuria positif sebelum 20 minggu tanpa gejala berat'],
+            'L1' => [$lila !== null && $lila < 23.5,
+                'LILA kurang dari 23,5 cm'],
+            'H1' => [$hb !== null && $hb < 11,
+                'Hemoglobin kurang dari 11 g/dL'],
+        ];
 
+        $terpenuhi = array_filter($aturan, fn (array $item) => $item[0]);
+        $kodeFaktor = array_keys($terpenuhi);
+        $keteranganFaktor = array_column($terpenuhi, 1);
 
-        $kodeFaktor = [];
-        $keteranganFaktor = [];
-        $peringatan = null;
-        $perluRujukanSegera = false;
+        $tinggi = (bool) array_intersect($kodeFaktor, ['T1', 'T2', 'T3', 'T4', 'T5']);
+        $sedang = (bool) array_intersect($kodeFaktor, ['S1', 'S2', 'S3', 'S4']);
 
-
-        $pesanHpl = null;
-
-        if ($usiaMinggu === 40 && $belumMelahirkan) {
-            $pesanHpl = 'Sudah mencapai HPL, siapkan rencana persalinan.';
+        // Jangan nyatakan normal jika proteinuria belum diperiksa.
+        if (!$tinggi && !$sedang && $sudah20Minggu && $nilaiProteinuria === null) {
+            throw new \InvalidArgumentException('Data proteinuria belum lengkap.');
         }
 
-       
-/*
- * A. RISIKO TINGGI
- */
-
-// T1: Preeklamsia berat (TD sangat tinggi).
-if ($sudah20Minggu && $hipertensiBerat) {
-    $kodeFaktor[] = 'T1';
-    $keteranganFaktor[] = 'Tekanan darah sangat tinggi';
-    $perluRujukanSegera = true;
-}
-
-// T2: Gejala berat.
-if ($gejalaBerat) {
-    $kodeFaktor[] = 'T2';
-    $keteranganFaktor[] = 'Gejala berat yang mengarah pada kemungkinan komplikasi kehamilan';
-    $perluRujukanSegera = true;
-}
-
-// T3: Preeklamsia.
-if (
-    $sudah20Minggu &&
-    $hipertensi &&
-    $proteinPositif
-) {
-    $kodeFaktor[] = 'T3';
-    $keteranganFaktor[] = 'Tekanan darah tinggi disertai proteinuria minimal +1';
-}
-
-// T4: Hipertensi sebelum 20 minggu.
-if (
-    !$sudah20Minggu &&
-    $hipertensi
-) {
-    $kodeFaktor[] = 'T4';
-    $keteranganFaktor[] = 'Hipertensi sebelum usia kehamilan 20 minggu';
-}
-// T5: Kehamilan mencapai 42 minggu dan ibu belum melahirkan.
-if ($sudah42Minggu && $belumMelahirkan) {
-    $kodeFaktor[] = 'T5';
-    $keteranganFaktor[] = 'Kehamilan lewat waktu, usia kehamilan 42 minggu atau lebih';
-}
-
-
-// Faktor tambahan: LILA.
-if ($lilaRendah) {
-    $kodeFaktor[] = 'L1';
-    $keteranganFaktor[] = 'LILA kurang dari 23,5 cm';
-}
-
-// Faktor tambahan: Hemoglobin.
-if ($hbRendah) {
-    $kodeFaktor[] = 'H1';
-    $keteranganFaktor[] = 'Hemoglobin kurang dari 11 g/dL';
-}
-
-// S4: Kehamilan 41 sampai kurang dari 42 minggu dan ibu belum melahirkan.
-if ($sudah41Minggu && $belumMelahirkan) {
-    $kodeFaktor[] = 'S4';
-    $keteranganFaktor[] = 'Kehamilan melewati HPL, usia 41 sampai kurang dari 42 minggu';
-}
-
-
-        /*
-         * B. RISIKO SEDANG
-         */
-
-        // S1: Hipertensi tanpa proteinuria pada usia >= 20 minggu.
-        if (
-            $sudah20Minggu &&
-            $hipertensi &&
-            $proteinNegatif
-        ) {
-            $kodeFaktor[] = 'S1';
-            $keteranganFaktor[] = 'Tekanan darah tinggi tanpa proteinuria';
+        if ($kodeFaktor === []) {
+            $kodeFaktor = ['N1'];
+            $keteranganFaktor = ['Tidak memenuhi kriteria risiko tinggi maupun sedang'];
         }
 
-        // S2: Proteinuria positif dan tekanan darah normal pada usia >= 20 minggu.
-        if (
-            $sudah20Minggu &&
-            $tekananDarahNormal &&
-            $proteinPositif
-        ) {
-            $kodeFaktor[] = 'S2';
-            $keteranganFaktor[] = 'Proteinuria positif dengan tekanan darah normal';
-        }
+        $tingkatRisiko = $tinggi ? 'tinggi' : ($sedang ? 'sedang' : 'rendah');
+        $perluRujukanSegera = (bool) array_intersect($kodeFaktor, ['T1', 'T2']);
 
-        // S3: Gejala berat sebelum 20 minggu dan tekanan darah normal.
-        if (
-            !$sudah20Minggu &&
-            $tekananDarahNormal &&
-            $gejalaBerat
-        ) {
-            $kodeFaktor[] = 'S3';
-            $keteranganFaktor[] = 'Gejala berat sebelum usia kehamilan 20 minggu dengan tekanan darah normal';
-        }
+        $peringatan = match (true) {
+            $perluRujukanSegera => 'Perlu penanganan segera di fasilitas kesehatan.',
+            $tinggi => 'Perlu pemeriksaan segera oleh dokter.',
+            in_array('S3', $kodeFaktor, true) => 'Gejala berat: segera periksakan ke fasilitas kesehatan.',
+            $sedang => 'Perlu pemantauan dan pemeriksaan lanjutan.',
+            in_array('N2', $kodeFaktor, true) => 'Perlu perhatian dan pemeriksaan ulang proteinuria.',
+            (bool) array_intersect($kodeFaktor, ['L1', 'H1']) => 'Perlu tindak lanjut LILA/Hb.',
+            default => null,
+        };
 
-        /*
-         * C. RISIKO RENDAH
-         */
-
-        // N2: Proteinuria positif sebelum 20 minggu tanpa hipertensi dan gejala berat.
-        if (
-            !$sudah20Minggu &&
-            $tekananDarahNormal &&
-            $proteinPositif &&
-            !$gejalaBerat
-        ) {
-            $kodeFaktor[] = 'N2';
-            $keteranganFaktor[] = 'Proteinuria positif sebelum 20 minggu tanpa gejala berat';
-        }
-
-        // N1: Tidak memenuhi kriteria faktor lainnya.
-    if (
-    empty($kodeFaktor)
-) {
-            $kodeFaktor[] = 'N1';
-            $keteranganFaktor[] = 'Tidak memenuhi kriteria risiko tinggi maupun sedang';
-        }
-
-       
-/*
- * Menentukan tingkat risiko berdasarkan prioritas.
- */
-
-$adaRisikoTinggi = collect($kodeFaktor)
-    ->contains(fn ($kode) => in_array(
-        $kode,
-        ['T1', 'T2', 'T3', 'T4', 'T5']
-    ));
-
-$adaRisikoSedang = collect($kodeFaktor)
-    ->contains(fn ($kode) => in_array(
-        $kode,
-      ['S1', 'S2', 'S3', 'S4']
-    ));
-
-
-
-// Menentukan tingkat risiko berdasarkan faktor yang ditemukan.
-if ($adaRisikoTinggi) {
-    $tingkatRisiko = 'tinggi';
-} elseif ($adaRisikoSedang) {
-    $tingkatRisiko = 'sedang';
-} else {
-    $tingkatRisiko = 'rendah';
-}
-
-// Menentukan peringatan.
-if ($perluRujukanSegera) {
-    $peringatan = 'Perlu penanganan segera di fasilitas kesehatan.';
-} elseif ($adaRisikoSedang) {
-    $peringatan = 'Perlu pemantauan dan pemeriksaan lanjutan.';
-} elseif (in_array('N2', $kodeFaktor)) {
-    $peringatan = 'Perlu perhatian dan pemeriksaan ulang proteinuria.';
-}
-
-// Menentukan skor berdasarkan tingkat risiko.
-$skor = match ($tingkatRisiko) {
-    'tinggi' => 10,
-    'sedang' => 6,
-    default => 2,
-};
-
-return [
-    'skor_risiko' => $skor,
-    'tingkat_risiko' => $tingkatRisiko,
-    'kode_faktor' => $kodeFaktor,
-    'faktor_risiko' => $keteranganFaktor,
-    'perlu_rujukan_segera' => $perluRujukanSegera,
-    'peringatan' => $peringatan,
-    'pesan_hpl' => $pesanHpl,
-];
+        return [
+            'skor_risiko' => match ($tingkatRisiko) {
+                'tinggi' => 10,
+                'sedang' => 6,
+                default => 2,
+            },
+            'tingkat_risiko' => $tingkatRisiko,
+            'kode_faktor' => $kodeFaktor,
+            'faktor_risiko' => $keteranganFaktor,
+            'perlu_rujukan_segera' => $perluRujukanSegera,
+            'peringatan' => $peringatan,
+            'pesan_hpl' => $usiaMinggu === 40 && $belumMelahirkan
+                ? 'Sudah mencapai HPL, siapkan rencana persalinan.'
+                : null,
+        ];
     }
 }

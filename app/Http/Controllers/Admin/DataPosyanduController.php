@@ -44,11 +44,14 @@ class DataPosyanduController extends Controller
                 : $user->bidan?->wilayahKerja?->kelurahan_desa_id;
 
           
-// Jadwal hari ini untuk informasi Kader.
+$periodeFilter = $this->periode($request->input('periode'));
+
+// Jadwal untuk informasi kegiatan.
 $jadwalHariIni = null;
 
-// Mengambil kegiatan Posyandu yang memiliki jadwal hari ini
-// sesuai kelurahan/desa wilayah kerja.
+// Mengambil kegiatan Posyandu sesuai konteks:
+// - tanpa filter periode: jadwal hari ini
+// - dengan filter periode: jadwal pada bulan terpilih
 $jadwalPosyanduHariIni = collect();
 
 if ($kelurahanDesaId) {
@@ -57,33 +60,40 @@ if ($kelurahanDesaId) {
             'jadwal',
             'kegiatan.rw',
         ])
-        ->whereHas('jadwal', function ($q) {
-            $q->whereDate('tanggal', today());
+        ->whereHas('jadwal', function ($q) use ($periodeFilter) {
+            if ($periodeFilter) {
+                $q->whereYear('tanggal', $periodeFilter[0])
+                    ->whereMonth('tanggal', $periodeFilter[1]);
+            } else {
+                $q->whereDate('tanggal', today());
+            }
         })
         ->whereHas('kegiatan.rw', function ($q) use ($kelurahanDesaId) {
             $q->where('kelurahan_desa_id', $kelurahanDesaId);
         })
-        ->get();
-
-    // Khusus Kader: hanya kegiatan yang sudah dimulai
-    // dan belum melewati 24 jam dari waktu mulai.
-if ($base === 'kader') {
-    $jadwalPosyanduHariIni = $jadwalPosyanduHariIni
-        ->filter(function ($item) {
-            if (! $item->jadwal?->tanggal || ! $item->jadwal?->waktu) {
-                return false;
-            }
-
-            $waktuMulai = Carbon::parse($item->jadwal->tanggal)
-                ->setTimeFromTimeString($item->jadwal->waktu);
-
-            return $waktuMulai->between(
-                now()->copy()->subHours(24),
-                now()
-            );
-        })
+        ->get()
+        ->sortByDesc(fn ($item) => $item->jadwal?->tanggal)
         ->values();
-}
+
+    // Khusus Kader tanpa filter periode: hanya kegiatan yang sudah dimulai
+    // dan belum melewati 24 jam dari waktu mulai.
+    if ($base === 'kader' && ! $periodeFilter) {
+        $jadwalPosyanduHariIni = $jadwalPosyanduHariIni
+            ->filter(function ($item) {
+                if (! $item->jadwal?->tanggal || ! $item->jadwal?->waktu) {
+                    return false;
+                }
+
+                $waktuMulai = Carbon::parse($item->jadwal->tanggal)
+                    ->setTimeFromTimeString($item->jadwal->waktu);
+
+                return $waktuMulai->between(
+                    now()->copy()->subHours(24),
+                    now()
+                );
+            })
+            ->values();
+    }
 }
 
 // Daftar kegiatan untuk dropdown.
@@ -121,14 +131,13 @@ $jadwalHariIni = $jadwalPosyanduTerpilih?->jadwal;
 
 // ID kegiatan 10 dan 11 tetap dihitung sebagai kegiatan berbeda.
 
-// Ambil pemeriksaan hari ini berdasarkan anak dan kegiatan terpilih.
-$pemeriksaanHariIni = DB::table('pemeriksaan_posyandu')
+// Ambil pemeriksaan berdasarkan anak dan kegiatan terpilih.
+$pemeriksaanTerpilih = DB::table('pemeriksaan_posyandu')
     ->selectRaw('
         anak_id,
         kegiatan_posyandu_id,
         MAX(id) as pemeriksaan_id
     ')
-    ->whereDate('tgl_pemeriksaan', today())
     ->when(
         $selectedKegiatanId,
         fn ($q) => $q->where(
@@ -148,7 +157,7 @@ $query = DB::table('anak as a')
         fn ($q) => $q->whereRaw('1 = 0')
     )
    ->leftJoinSub(
-    $pemeriksaanHariIni,
+    $pemeriksaanTerpilih,
     'today_pp',
     function ($join) use ($selectedKegiatanId) {
         $join->on('today_pp.anak_id', '=', 'a.id')
@@ -211,19 +220,8 @@ $query->when($request->filled('status'), function ($q) use ($request) {
     }
 });
 
-// Filter periode tetap mencari anak yang memiliki riwayat
-// pemeriksaan pada bulan tersebut.
-$periode = $this->periode($request->input('periode'));
-
-if ($periode) {
-    $query->whereExists(function ($sub) use ($periode) {
-        $sub->selectRaw('1')
-            ->from('pemeriksaan_posyandu as riwayat_pp')
-            ->whereColumn('riwayat_pp.anak_id', 'a.id')
-            ->whereYear('riwayat_pp.tgl_pemeriksaan', $periode[0])
-            ->whereMonth('riwayat_pp.tgl_pemeriksaan', $periode[1]);
-    });
-}
+// Filter periode memilih kegiatan posyandu pada bulan tersebut.
+// Saat dipilih, status dan ringkasan mengikuti kegiatan terpilih.
 
 $anakList = $query
     ->orderByDesc('a.created_at')
@@ -248,7 +246,6 @@ $jumlahSudahDiperiksa = 0;
 if ($selectedKegiatanId) {
     $jumlahSudahDiperiksa = DB::table('pemeriksaan_posyandu')
         ->where('kegiatan_posyandu_id', $selectedKegiatanId)
-        ->whereDate('tgl_pemeriksaan', today())
         ->distinct()
         ->count('anak_id');
 }

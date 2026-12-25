@@ -85,9 +85,22 @@
                     <span class="font-normal text-slate-500">(kosongkan bila tidak diubah)</span>
                 @endif
             </label>
-            <input id="password" type="password" name="password" @required(!$ibu)
-                   minlength="8" maxlength="8" placeholder="Masukkan tepat 8 karakter"
-                   class="{{ $fieldClass }}">
+            <div class="relative mt-1.5">
+                <input id="password" type="password" name="password" @required(!$ibu)
+                       minlength="8" maxlength="8" placeholder="Masukkan tepat 8 karakter"
+                       class="{{ str_replace('mt-1.5 ', '', $fieldClass) }} pr-11">
+                <button type="button" id="togglePassword" aria-label="Tampilkan password" aria-pressed="false"
+                        class="absolute inset-y-0 right-0 flex items-center px-3 text-[#C9517E] transition hover:text-[#9F3F63] focus:outline-none">
+                    <svg id="iconPasswordShow" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/>
+                        <circle cx="12" cy="12" r="2.5"/>
+                    </svg>
+                    <svg id="iconPasswordHide" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.58 10.58A2 2 0 0012 14a2 2 0 001.42-.58M9.88 5.09A9.77 9.77 0 0112 4c6.5 0 10 8 10 8a15.83 15.83 0 01-3.06 4.33M6.61 6.61C3.62 8.19 2 12 2 12s3.5 6 10 6a9.77 9.77 0 005.12-1.39"/>
+                    </svg>
+                </button>
+            </div>
             @error('password') <p class="{{ $errorClass }}">{{ $message }}</p> @enderror
             <p class="mt-1 text-xs text-slate-500">
                 @if ($ibu)
@@ -218,6 +231,22 @@
 
                     nameInput.addEventListener('input', function () {
                         this.value = this.value.replace(/[^\p{L} ]/gu, '');
+                    });
+                }
+
+                const togglePassword = document.getElementById('togglePassword');
+                const passwordInput = document.getElementById('password');
+                const iconShow = document.getElementById('iconPasswordShow');
+                const iconHide = document.getElementById('iconPasswordHide');
+
+                if (togglePassword && passwordInput && iconShow && iconHide) {
+                    togglePassword.addEventListener('click', function () {
+                        const visible = passwordInput.type === 'text';
+                        passwordInput.type = visible ? 'password' : 'text';
+                        togglePassword.setAttribute('aria-pressed', String(!visible));
+                        togglePassword.setAttribute('aria-label', visible ? 'Tampilkan password' : 'Sembunyikan password');
+                        iconShow.classList.toggle('hidden', !visible);
+                        iconHide.classList.toggle('hidden', visible);
                     });
                 }
 

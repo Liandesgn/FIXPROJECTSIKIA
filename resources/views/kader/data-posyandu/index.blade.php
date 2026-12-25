@@ -119,9 +119,15 @@
                     </p>
                 </div>
 
-                <span class="inline-flex w-fit items-center gap-1.5 rounded-full border border-green-300 bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
-                    <span class="h-2 w-2 rounded-full bg-green-500" aria-hidden="true"></span>
-                    Berlangsung
+                @php
+                    $waktuMulai = ($jadwal?->tanggal && $jadwal?->waktu)
+                        ? \Carbon\Carbon::parse($jadwal->tanggal)->setTimeFromTimeString($jadwal->waktu)
+                        : null;
+                    $sedangBerlangsung = $waktuMulai && $waktuMulai->between(now()->copy()->subHours(24), now());
+                @endphp
+                <span class="inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold {{ $sedangBerlangsung ? 'border-green-300 bg-green-50 text-green-700' : 'border-slate-200 bg-slate-100 text-slate-600' }}">
+                    <span class="h-2 w-2 rounded-full {{ $sedangBerlangsung ? 'bg-green-500' : 'bg-slate-400' }}" aria-hidden="true"></span>
+                    {{ $sedangBerlangsung ? 'Berlangsung' : 'Selesai' }}
                 </span>
             </div>
         @elseif ($kegiatanHariIni->isNotEmpty())

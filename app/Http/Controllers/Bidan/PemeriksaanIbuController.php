@@ -145,7 +145,7 @@ class PemeriksaanIbuController extends Controller
             ->values();
 
         $ibu = $query
-            ->orderBy('id')
+            ->orderByDesc('id')
             ->paginate(10)
             ->withQueryString();
 
