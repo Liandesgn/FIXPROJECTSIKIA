@@ -39,6 +39,10 @@
     $formatTanggal = fn ($t) => $t ? \Carbon\Carbon::parse($t)->locale('id')->translatedFormat('l, d/m/Y') : '-';
     $formatWaktu   = fn ($w) => $w ? \Carbon\Carbon::parse($w)->format('H.i') : '-';
 
+    $totalHariIni = collect($jadwalPemeriksaan ?? [])->merge($jadwalPosyandu ?? [])
+        ->filter(fn ($j) => $j->tanggal && \Carbon\Carbon::parse($j->tanggal)->toDateString() === today()->toDateString())
+        ->count();
+
     $thClass = 'whitespace-nowrap px-3 py-3 text-xs font-bold uppercase tracking-wide text-[#542D3D] sm:px-4';
     $tdClass = 'px-3 py-3.5 text-sm text-slate-800 sm:px-4';
     $kontrol = 'min-h-11 w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
@@ -68,7 +72,7 @@
     <div class="inline-flex items-center rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 shadow-sm">
         <div class="leading-tight">
             <p class="text-xs font-semibold text-slate-700">Total data jadwal</p>
-            <p class="text-xl font-bold text-[#B83265]">{{ $jadwalPemeriksaan->count() + $jadwalPosyandu->count() }}</p>
+            <p class="text-xl font-bold text-[#B83265]">{{ $totalHariIni }}</p>
         </div>
     </div>
 
@@ -227,7 +231,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const cocokKata = (row.dataset.search || '').includes(kataKunci);
             const tanggalRow = row.dataset.date || '';
             const cocokTanggal = tanggalDipilih === ''
-                ? tanggalRow === hariIniJadwal
+                ? (kataKunci !== '' ? (tanggalRow !== '' && tanggalRow <= hariIniJadwal) : tanggalRow === hariIniJadwal)
                 : tanggalRow === tanggalDipilih;
 
             const rw = tipeAktif === 'posyandu' && filterRw ? filterRw.value : 'semua';
@@ -320,8 +324,18 @@ document.addEventListener('DOMContentLoaded', function () {
         tampilkan();
     }
 
-    searchInput.addEventListener('input', filterBerubah);
     document.getElementById('btn-cari').addEventListener('click', filterBerubah);
+    searchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); filterBerubah(); }
+    });
+    function resetCari() {
+        if (searchInput.value !== '') return;
+        filterTanggal.value = '';
+        if (filterRw) filterRw.value = 'semua';
+        filterBerubah();
+    }
+    searchInput.addEventListener('input', resetCari);
+    searchInput.addEventListener('search', resetCari);
     filterTanggal.addEventListener('input', filterBerubah);
     filterTanggal.addEventListener('change', filterBerubah);
 

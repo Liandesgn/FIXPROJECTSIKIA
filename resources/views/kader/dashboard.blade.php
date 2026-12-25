@@ -46,7 +46,7 @@
     <section aria-labelledby="judul-jadwal">
         <h2 id="judul-jadwal" class="mb-3 text-lg font-bold text-[#542D3D]">Jadwal Terdekat</h2>
         <ul class="grid gap-3 md:grid-cols-3">
-            @forelse (collect($jadwalTerdekat ?? [])->take(3) as $j)
+            @forelse (collect($jadwalTerdekat ?? [])->take(5) as $j)
                 @php $tgl = $j->tanggal ? \Carbon\Carbon::parse($j->tanggal) : null; @endphp
                 <li class="flex gap-3 rounded-2xl border border-[#E99AB7]/70 bg-white p-4 shadow-sm">
                     <div class="flex h-16 w-14 shrink-0 flex-col items-center justify-center rounded-xl {{ $loop->first ? 'bg-[#B83265] text-white' : 'bg-[#FCE7F0] text-[#8E2059]' }}">

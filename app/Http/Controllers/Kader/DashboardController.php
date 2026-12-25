@@ -58,7 +58,10 @@ class DashboardController extends Controller
             $jadwalTerdekat = KegiatanPosyandu::query()
                 ->with('rw')
                 ->whereHas('rw', $diDesa)
-                ->whereDate('tanggal', '>=', today())
+                ->whereBetween('tanggal', [
+                    today()->toDateString(),
+                    today()->copy()->addDays(3)->toDateString(),
+                ])
                 ->orderBy('tanggal')
                 ->orderBy('waktu')
                 ->limit(5)

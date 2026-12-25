@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\DB;
 use App\Models\Anak;
 use App\Models\Ibu;
+use App\Models\Jadwal;
 use App\Models\Konsultasi;
 use App\Models\KegiatanPosyandu;
 use App\Models\PemeriksaanIbu;
@@ -37,6 +38,7 @@ class DashboardController extends Controller
         ];
 
         $jadwalTerdekat = collect();
+        $jadwalPemeriksaan = collect();
         $grafikRisikoIbuPerRw = [];
         $grafikRisikoAnakPerRw = [];
         $grafikStuntingPerRw = [];
@@ -83,34 +85,50 @@ class DashboardController extends Controller
                 ->count();
 
             $konsultasiMenunggu = Konsultasi::query()
-                ->where('id_bidan', $user->bidan?->id)
                 ->whereHas('ibu.wilayahKerja', $diDesa)
-                ->with(['sesi.pesan'])
+                ->with([
+                    'pesan' => function ($query) {
+                        $query->where('jenis', 'manual')
+                            ->latest('id')
+                            ->limit(1);
+                    },
+                ])
                 ->get();
 
             $stats['konsultasi_menunggu'] = $konsultasiMenunggu
                 ->filter(function ($konsultasi) {
-                    $sesiAktif = $konsultasi->sesi
-                        ->where('status', 'aktif')
-                        ->sortByDesc('tanggal_sesi')
-                        ->first();
-
-                    if (!$sesiAktif) {
-                        return false;
-                    }
-
-                    $pesanTerakhir = $sesiAktif->pesan->sortByDesc('created_at')->first();
+                    $pesanTerakhir = $konsultasi->pesan->first();
 
                     return $pesanTerakhir
-                        && $pesanTerakhir->pengirim === 'ibu'
-                        && $pesanTerakhir->jenis !== 'otomatis';
+                        && $pesanTerakhir->pengirim === 'ibu';
                 })
                 ->count();
 
             $jadwalTerdekat = KegiatanPosyandu::query()
                 ->with(['wilayah', 'rw.kelurahanDesa'])
                 ->whereHas('rw', $diDesa)
-                ->whereDate('tanggal', '>=', today())
+                ->whereBetween('tanggal', [
+                    today()->toDateString(),
+                    today()->copy()->addDays(3)->toDateString(),
+                ])
+                ->orderBy('tanggal')
+                ->orderBy('waktu')
+                ->limit(5)
+                ->get();
+
+            $jadwalPemeriksaan = Jadwal::query()
+                ->with([
+                    'jadwalPemeriksaan.bidan.user',
+                    'jadwalPemeriksaan.wilayahKerja.kelurahanDesa',
+                ])
+                ->whereHas('jadwalPemeriksaan', function ($query) use ($user, $diDesa) {
+                    $query->where('id_bidan', $user->bidan?->id)
+                        ->whereHas('wilayahKerja', $diDesa);
+                })
+                ->whereBetween('tanggal', [
+                    today()->toDateString(),
+                    today()->copy()->addDays(3)->toDateString(),
+                ])
                 ->orderBy('tanggal')
                 ->orderBy('waktu')
                 ->limit(5)
@@ -122,6 +140,7 @@ class DashboardController extends Controller
             'wilayah' => $wilayah,
             'stats' => $stats,
             'jadwalTerdekat' => $jadwalTerdekat,
+            'jadwalPemeriksaan' => $jadwalPemeriksaan,
             'grafikRisikoIbuPerRw' => $grafikRisikoIbuPerRw,
             'grafikRisikoAnakPerRw' => $grafikRisikoAnakPerRw,
             'grafikStuntingPerRw' => $grafikStuntingPerRw,

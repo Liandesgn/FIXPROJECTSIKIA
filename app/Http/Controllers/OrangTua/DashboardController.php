@@ -107,7 +107,10 @@ class DashboardController extends Controller
             // Ibu hamil: jadwal Pemeriksaan Ibu Hamil.
             if ($statusKehamilan === 'hamil' && $profil->wilayah_kerja_id) {
                 $jadwalTerdekat = Jadwal::query()
-                    ->whereDate('tanggal', '>=', today())
+                    ->whereBetween('tanggal', [
+                        today()->toDateString(),
+                        today()->copy()->addDays(3)->toDateString(),
+                    ])
                     ->whereHas('jadwalPemeriksaan', function ($query) use ($profil) {
                         $query->where('id_wilayah_kerja', $profil->wilayah_kerja_id);
                     })
@@ -124,7 +127,10 @@ class DashboardController extends Controller
 
                 if ($rwId) {
                     $jadwalTerdekat = Jadwal::query()
-                        ->whereDate('tanggal', '>=', today())
+                        ->whereBetween('tanggal', [
+                            today()->toDateString(),
+                            today()->copy()->addDays(3)->toDateString(),
+                        ])
                         ->whereHas('jadwalPosyandu.kegiatan', fn ($q) => $q->where('rw_id', $rwId))
                         ->with([
                             'jadwalPosyandu.kegiatan.rw',

@@ -86,7 +86,7 @@
             @if ($sesiAktif)
                 <div class="flex justify-center py-1">
                     <span class="rounded-full bg-gray-200 px-4 py-1 text-[11px] font-medium text-gray-600">
-                        Sesi aktif - {{ $sesiAktif->created_at->translatedFormat('l, d/m/Y') }}
+                        Sesi aktif - {{ today()->translatedFormat('l, d/m/Y') }}
                     </span>
                 </div>
             @endif

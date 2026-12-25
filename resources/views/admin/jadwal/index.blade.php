@@ -17,6 +17,15 @@
     $kontrol = 'min-h-11 w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
 
     $formatWaktu = fn ($w) => $w ? \Carbon\Carbon::parse($w)->format('H.i') : '-';
+
+    $hariIniJadwal = now()->toDateString();
+    $batasHPlus3 = now()->copy()->addDays(3)->toDateString();
+    $totalJadwal = $jadwals
+        ->filter(function ($j) use ($hariIniJadwal, $batasHPlus3) {
+            $tgl = $j->tanggal ? \Carbon\Carbon::parse($j->tanggal)->toDateString() : '';
+            return $tgl >= $hariIniJadwal && $tgl <= $batasHPlus3;
+        })
+        ->count();
 @endphp
 
 <div class="mx-auto w-full max-w-7xl space-y-4 sm:space-y-5">
@@ -47,7 +56,7 @@
         <div class="inline-flex items-center gap-3 rounded-xl border border-[#F1D5E0] bg-white px-4 py-2.5 shadow-sm">
             <div class="leading-tight">
                 <p class="text-xs font-semibold text-slate-700">Total data jadwal</p>
-                <p class="text-xl font-bold text-[#B83265]">{{ $jadwals->count() }}</p>
+                <p class="text-xl font-bold text-[#B83265]">{{ $totalJadwal }}</p>
             </div>
         </div>
 
@@ -325,6 +334,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const hariIniJadwal = '{{ now()->toDateString() }}';
+    const batasHPlus3 = '{{ now()->copy()->addDays(3)->toDateString() }}';
 
     function tampilkan() {
         const kataKunci = searchInput.value.toLowerCase().trim();
@@ -338,7 +348,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const cocokKata = (row.dataset.search || '').includes(kataKunci);
             const tanggalRow = row.dataset.date || '';
             const cocokTanggal = tanggalDipilih === ''
-                ? tanggalRow === hariIniJadwal
+                ? (kataKunci !== ''
+                    ? (tanggalRow !== '' && tanggalRow <= hariIniJadwal)
+                    : (tanggalRow >= hariIniJadwal && tanggalRow <= batasHPlus3))
                 : tanggalRow === tanggalDipilih;
 
             return cocokKata && cocokTanggal;
@@ -431,8 +443,18 @@ document.addEventListener('DOMContentLoaded', function () {
         tampilkan();
     }
 
-    searchInput.addEventListener('input', filterBerubah);
     document.getElementById('btn-cari').addEventListener('click', filterBerubah);
+    searchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); filterBerubah(); }
+    });
+    function resetCari() {
+        if (searchInput.value !== '') return;
+        filterTanggal.value = '';
+        if (typeof filterRw !== 'undefined' && filterRw) filterRw.value = 'semua';
+        filterBerubah();
+    }
+    searchInput.addEventListener('input', resetCari);
+    searchInput.addEventListener('search', resetCari);
     filterTanggal.addEventListener('input', filterBerubah);
     filterTanggal.addEventListener('change', filterBerubah);
 
