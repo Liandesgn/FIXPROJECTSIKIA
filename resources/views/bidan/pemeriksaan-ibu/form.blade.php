@@ -45,6 +45,7 @@
               class="space-y-5 p-4 sm:p-6">
               @if (!empty($jadwalPemeriksaanId))
                 <input type="hidden" name="id_jadwal_pemeriksaan" value="{{ $jadwalPemeriksaanId }}">
+                <input type="hidden" name="tanggal" value="{{ $tanggalPemeriksaan->toDateString() }}">
             @endif
             @csrf
 

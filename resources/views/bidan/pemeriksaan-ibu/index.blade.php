@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Pemeriksaan Ibu Hamil')
@@ -8,8 +9,16 @@
         $ibu->appends(request()->query());
     }
 
+    // Tanggal yang dipilih pada kalender.
+    $tanggalDipilih = isset($tanggalDipilih)
+        ? \Illuminate\Support\Carbon::parse($tanggalDipilih)->startOfDay()
+        : \Illuminate\Support\Carbon::parse(request('tanggal', today()->toDateString()))->startOfDay();
+
     $nomorAwal     = $ibu->firstItem() ?? 1;
     $sedangMencari = request()->hasAny(['search', 'risiko', 'tanggal']);
+
+    // Tanggal lampau hanya dapat dilihat sebagai riwayat.
+    $tanggalLampau = $tanggalDipilih->lt(today());
 
     $kontrol = 'w-full rounded-xl border-2 border-[#C9517E]/60 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition hover:border-[#C9517E] focus:border-[#C9517E] focus:ring-4 focus:ring-[#E99AB7]/40';
 
@@ -36,15 +45,23 @@
     {{-- Kegiatan yang sedang berlangsung --}}
     <div class="flex flex-col gap-3">
         @forelse ($jadwalHariIni as $j)
-            @php $dipilih = $jadwalAktif?->id_jadwal_pemeriksaan === $j->id_jadwal_pemeriksaan; @endphp
+            @php
+                $dipilih = (int) ($jadwalAktif?->id_jadwal_pemeriksaan)
+                    === (int) $j->id_jadwal_pemeriksaan;
+            @endphp
 
-            <a href="{{ route('bidan.pemeriksaan-ibu.index', ['jadwal_pemeriksaan' => $j->id_jadwal_pemeriksaan]) }}"
+            <a href="{{ route('bidan.pemeriksaan-ibu.index', [
+                'jadwal_pemeriksaan' => $j->id_jadwal_pemeriksaan,
+                'tanggal' => \Illuminate\Support\Carbon::parse($j->jadwal->tanggal)->toDateString(),
+                'search' => request('search'),
+                'risiko' => request('risiko'),
+            ]) }}"
                @if ($dipilih) aria-current="true" @endif
                class="block flex-1 rounded-2xl border bg-white px-5 py-4 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md {{ $dipilih ? 'border-[#C9517E] ring-2 ring-[#E99AB7]/40' : 'border-[#F1D5E0]' }}">
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0">
                         <h2 class="break-words text-base font-bold text-[#542D3D]">{{ $j->jadwal->jenis_kegiatan }}</h2>
-                        <p class="mt-1 text-sm font-medium text-slate-700">Kegiatan {{ now()->format('d/m/Y') }} - {{ $j->jadwal->lokasi ?? '-' }}</p>
+                        <p class="mt-1 text-sm font-medium text-slate-700">Kegiatan {{ \Illuminate\Support\Carbon::parse($j->jadwal->tanggal)->format('d/m/Y') }} - {{ $j->jadwal->lokasi ?? '-' }}</p>
                         <p class="mt-0.5 text-xs font-medium text-slate-600">Pukul {{ \Illuminate\Support\Carbon::parse($j->jadwal->waktu)->format('H:i') }}</p>
                     </div>
                     <span class="inline-flex w-fit items-center gap-1.5 rounded-full border border-green-300 bg-green-50 px-3 py-1 text-xs font-bold text-green-700">
@@ -57,7 +74,7 @@
             <div class="flex flex-col gap-2 rounded-2xl border border-[#F1D5E0] bg-white px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 class="text-base font-bold text-[#542D3D]">Informasi Pemeriksaan Ibu Hamil Hari Ini</h2>
-                    <p class="mt-1 text-sm font-medium text-slate-700">Tidak ada jadwal pemeriksaan ibu hamil hari ini.</p>
+                    <p class="mt-1 text-sm font-medium text-slate-700">Tidak ada jadwal pemeriksaan ibu hamil pada tanggal yang dipilih.</p>
                 </div>
                 <span class="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">Tidak Ada Kegiatan</span>
             </div>
@@ -100,16 +117,16 @@
                 <div class="lg:w-44">
                     <label for="filterRisiko" class="sr-only">Filter risiko</label>
                     <x-filter-pink
-    :name="'risiko'"
-    placeholder="Semua Risiko"
-    :options="collect(['tinggi', 'sedang', 'rendah'])->map(fn ($r) => ['value' => $r, 'label' => 'Risiko ' . ucfirst($r)])->all()"
-    :selected="request('risiko')"
-    submit
-/>
+                        :name="'risiko'"
+                        placeholder="Semua Risiko"
+                        :options="collect(['tinggi', 'sedang', 'rendah'])->map(fn ($r) => ['value' => $r, 'label' => 'Risiko ' . ucfirst($r)])->all()"
+                        :selected="request('risiko')"
+                        submit
+                    />
                 </div>
 
                 <div class="lg:w-52">
-                    <input type="date" name="tanggal" value="{{ request('tanggal') }}" data-pink-date data-melayang
+                    <input type="date" name="tanggal" value="{{ $tanggalDipilih->toDateString() }}" data-pink-date data-melayang
                            aria-label="Filter tanggal" onchange="this.form.submit()">
                 </div>
 
@@ -140,13 +157,17 @@
                 <tbody class="divide-y divide-[#F7E6ED]">
                     @forelse ($ibu as $item)
                         @php
-                            // Relasi sudah diurutkan dari yang terbaru di controller.
-                            $terakhir = $item->pemeriksaanIbu->first();
-
-                            // Pemeriksaan hari ini: jika sudah ada, tombol menjadi Edit.
-                            $pemeriksaanHariIni = $item->pemeriksaanIbu->first(
-                                fn ($p) => $p->tgl_pemeriksaan->isToday()
+                            // Ambil pemeriksaan yang sesuai dengan tanggal kalender terpilih.
+                            $pemeriksaanTanggal = $item->pemeriksaanIbu->filter(
+                                fn ($p) => \Illuminate\Support\Carbon::parse($p->tgl_pemeriksaan)
+                                    ->isSameDay($tanggalDipilih)
                             );
+
+                            // Pemeriksaan terbaru pada tanggal yang dipilih.
+                            $terakhir = $pemeriksaanTanggal->sortByDesc('id')->first();
+
+                            // Jika ada pemeriksaan pada tanggal terpilih, tombol menjadi Edit.
+                            $pemeriksaanHariIni = $terakhir;
 
                             $usia = $item->usia_kehamilan_sekarang;
                             $hpl  = $item->hpl?->format('d/m/Y') ?? '-';
@@ -184,15 +205,19 @@
                                         Detail
                                     </a>
 
-                                    @if ($pemeriksaanHariIni)
-                                        {{-- Edit: sama dengan tombol Edit lain --}}
+                                    @if ($tanggalLampau)
+                                        {{-- Tanggal lampau hanya dapat dilihat sebagai riwayat. --}}
+                                    @elseif ($pemeriksaanHariIni)
                                         <a href="{{ route('bidan.pemeriksaan-ibu.edit', [$item->id, $pemeriksaanHariIni->id]) }}"
                                            class="sk-btn sk-btn-sm sk-btn-edit">
                                             Edit
                                         </a>
                                     @else
-                                        {{-- Input: bisa tiap hari; tautkan jadwal aktif bila ada --}}
-                                        <a href="{{ route('bidan.pemeriksaan-ibu.create', array_filter(['ibu' => $item->id, 'jadwal_pemeriksaan' => $jadwalAktif?->id_jadwal_pemeriksaan])) }}"
+                                        <a href="{{ route('bidan.pemeriksaan-ibu.create', array_filter([
+                                            'ibu' => $item->id,
+                                            'jadwal_pemeriksaan' => $jadwalAktif?->id_jadwal_pemeriksaan,
+                                            'tanggal' => $tanggalDipilih->toDateString(),
+                                        ])) }}"
                                            class="sk-btn sk-btn-sm sk-btn-input">
                                             Input
                                         </a>
@@ -214,7 +239,7 @@
         {{-- Pagination --}}
         <div class="rounded-b-2xl border-t border-[#F1D5E0] bg-white px-4 py-3">
             @php
-                $pg     = $ibu;
+                $pg = $ibu;
             @endphp
 
             <x-pagination :paginator="$pg" satuan="data" />

@@ -10,7 +10,6 @@ use App\Models\PemeriksaanIbu;
 use App\Services\NotifikasiRisikoService;
 use App\Services\PemeriksaanIbuService;
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -41,7 +40,7 @@ class PemeriksaanIbuController extends Controller
     ) {}
 
     /**
-     * Daftar ibu hamil di wilayah kerja bidan.
+     * Daftar ibu hamil berdasarkan tanggal yang dipilih.
      */
     public function index(Request $request)
     {
@@ -49,94 +48,164 @@ class PemeriksaanIbuController extends Controller
 
         abort_unless($bidan, 403, 'Akun bidan tidak ditemukan.');
 
-        // Jadwal yang sedang berlangsung (hari ini), dipilih otomatis.
-        $jadwalHariIni = $this->jadwalHariIni();
+        // Validasi tanggal dari kalender.
+        $request->validate([
+            'tanggal' => ['nullable', 'date'],
+        ]);
 
-        $jadwalAktif = $jadwalHariIni->firstWhere(
-            'id_jadwal_pemeriksaan',
-            (int) $request->query('jadwal_pemeriksaan')
-        ) ?? $jadwalHariIni->first();
+        // Ambil tanggal yang dipilih.
+        $tanggalDipilih = $request->filled('tanggal')
+            ? Carbon::parse($request->query('tanggal'))->startOfDay()
+            : Carbon::today();
 
-        // Data seluruh ibu hamil yang terdaftar di wilayah kerja Bidan.
+        // Ambil jadwal yang dipilih jika ada.
+        $jadwalTerpilih = null;
+
+        if ($request->filled('jadwal_pemeriksaan')) {
+            $jadwalTerpilih = JadwalPemeriksaan::with('jadwal')
+                ->where('id_bidan', $bidan->id)
+                ->findOrFail($request->query('jadwal_pemeriksaan'));
+
+            // Jika tanggal tidak dipilih secara manual,
+            // tanggal jadwal menjadi tanggal acuan.
+            if (!$request->filled('tanggal')) {
+                $tanggalDipilih = Carbon::parse(
+                    $jadwalTerpilih->jadwal->tanggal
+                )->startOfDay();
+            } else {
+                // Jika tanggal kalender berbeda dengan tanggal jadwal,
+                // jangan gunakan jadwal lama.
+                $tanggalJadwal = Carbon::parse(
+                    $jadwalTerpilih->jadwal->tanggal
+                )->startOfDay();
+
+                if (!$tanggalJadwal->isSameDay($tanggalDipilih)) {
+                    $jadwalTerpilih = null;
+                }
+            }
+        }
+
+        // Ambil semua jadwal Bidan pada tanggal terpilih.
+        $jadwalHariIni = $this->jadwalPadaTanggal(
+            $tanggalDipilih,
+            $bidan->id
+        );
+
+        // Jadwal aktif mengikuti jadwal yang dipilih.
+        // Jika tidak cocok, gunakan jadwal pertama pada tanggal tersebut.
+        $jadwalAktif = $jadwalTerpilih
+            ?? $jadwalHariIni->first();
+
+        // Ambil seluruh ibu hamil dalam wilayah Bidan.
         $ibuTerdaftar = Ibu::query()
             ->with('user')
             ->where('wilayah_kerja_id', $bidan->wilayah_kerja_id)
             ->where('status_kehamilan', 'hamil')
             ->get();
 
-        // Hitung ibu yang sudah dan belum diperiksa pada jadwal aktif.
-        $jumlahKedatangan = null;
-        $jumlahBelumDiperiksa = null;
-        $ibuBelumDiperiksa = collect();
+        // Query pemeriksaan berdasarkan tanggal terpilih.
+        $pemeriksaanTanggal = PemeriksaanIbu::query()
+            ->whereIn('ibu_id', $ibuTerdaftar->pluck('id'))
+            ->whereDate(
+                'tgl_pemeriksaan',
+                $tanggalDipilih->toDateString()
+            );
 
+        // Jika ada jadwal aktif, hitung pemeriksaan pada jadwal tersebut.
+        // Data lama tanpa ID jadwal tetap diperhitungkan pada tanggal yang sama.
         if ($jadwalAktif) {
-            $ibuSudahDiperiksaIds = PemeriksaanIbu::query()
-                ->whereIn('ibu_id', $ibuTerdaftar->pluck('id'))
-                ->where(function ($q) use ($jadwalAktif) {
-                    $q->where(
-                        'id_jadwal_pemeriksaan',
-                        $jadwalAktif->id_jadwal_pemeriksaan
-                    )->orWhere(function ($lama) {
-                        $lama->whereNull('id_jadwal_pemeriksaan')
-                            ->whereDate('tgl_pemeriksaan', today());
-                    });
-                })
-                ->distinct()
-                ->pluck('ibu_id');
-
-            $jumlahKedatangan = $ibuSudahDiperiksaIds->count();
-
-            $ibuBelumDiperiksa = $ibuTerdaftar
-                ->whereNotIn('id', $ibuSudahDiperiksaIds)
-                ->values();
-
-            $jumlahBelumDiperiksa = $ibuBelumDiperiksa->count();
+            $pemeriksaanTanggal->where(function ($q) use ($jadwalAktif) {
+                $q->where(
+                    'id_jadwal_pemeriksaan',
+                    $jadwalAktif->id_jadwal_pemeriksaan
+                )->orWhereNull('id_jadwal_pemeriksaan');
+            });
         }
 
+        // Ibu yang sudah diperiksa pada tanggal terpilih.
+        $ibuSudahDiperiksaIds = $pemeriksaanTanggal
+            ->distinct()
+            ->pluck('ibu_id');
+
+        $jumlahKedatangan = $ibuSudahDiperiksaIds->count();
+
+        // Ibu yang belum diperiksa pada tanggal terpilih.
+        $ibuBelumDiperiksa = $ibuTerdaftar
+            ->whereNotIn('id', $ibuSudahDiperiksaIds)
+            ->values();
+
+        $jumlahBelumDiperiksa = $ibuBelumDiperiksa->count();
+
+        // Daftar ibu beserta pemeriksaan pada tanggal terpilih.
         $query = Ibu::query()
             ->with([
                 'user',
                 'wilayahKerja',
-                'pemeriksaanIbu' => fn ($q) => $q
-                    ->orderByDesc('tgl_pemeriksaan')
-                    ->orderByDesc('id'),
+                'pemeriksaanIbu' => function ($q) use (
+                    $tanggalDipilih,
+                    $jadwalAktif
+                ) {
+                    $q->whereDate(
+                        'tgl_pemeriksaan',
+                        $tanggalDipilih->toDateString()
+                    );
+
+                    if ($jadwalAktif) {
+                        $q->where(function ($sub) use ($jadwalAktif) {
+                            $sub->where(
+                                'id_jadwal_pemeriksaan',
+                                $jadwalAktif->id_jadwal_pemeriksaan
+                            )->orWhereNull('id_jadwal_pemeriksaan');
+                        });
+                    }
+
+                    $q->orderByDesc('id');
+                },
             ])
             ->where('wilayah_kerja_id', $bidan->wilayah_kerja_id)
             ->where('status_kehamilan', 'hamil');
 
+        // Filter pencarian nama dan NIK.
         if ($request->filled('search')) {
-            $search = $request->search;
+            $search = trim($request->query('search'));
 
-            $query->where(function ($q) use ($search) {
-                $q->where('nik', 'like', "%{$search}%")
-                    ->orWhereHas('user', function ($userQuery) use ($search) {
-                        $userQuery->where('name', 'like', "%{$search}%");
-                    });
+            $query->whereHas('user', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%");
             });
         }
 
+        // Filter tingkat risiko berdasarkan pemeriksaan tanggal terpilih.
         if ($request->filled('risiko')) {
-            $query->whereHas('pemeriksaanIbu', function ($q) use ($request) {
-                $q->where('tingkat_risiko', $request->risiko)
-                    ->whereRaw('tgl_pemeriksaan = (
-                        SELECT MAX(pi2.tgl_pemeriksaan)
-                        FROM pemeriksaan_ibu AS pi2
-                        WHERE pi2.ibu_id = ibu.id
-                    )');
+            $risiko = $request->query('risiko');
+
+            $query->whereHas('pemeriksaanIbu', function ($q) use (
+                $risiko,
+                $tanggalDipilih,
+                $jadwalAktif
+            ) {
+                $q->whereDate(
+                    'tgl_pemeriksaan',
+                    $tanggalDipilih->toDateString()
+                )->where('tingkat_risiko', $risiko);
+
+                if ($jadwalAktif) {
+                    $q->where(function ($sub) use ($jadwalAktif) {
+                        $sub->where(
+                            'id_jadwal_pemeriksaan',
+                            $jadwalAktif->id_jadwal_pemeriksaan
+                        )->orWhereNull('id_jadwal_pemeriksaan');
+                    });
+                }
             });
         }
 
-        $periode = (string) $request->query('periode');
-
-        if (preg_match('/^(\d{4})-(\d{2})$/', $periode, $cocok)) {
-            $query->whereHas('pemeriksaanIbu', function ($q) use ($cocok) {
-                $q->whereYear('tgl_pemeriksaan', $cocok[1])
-                    ->whereMonth('tgl_pemeriksaan', $cocok[2]);
-            });
-        }
-
+        // Daftar periode pemeriksaan yang tersedia.
         $periodes = PemeriksaanIbu::whereHas('ibu', function ($q) use ($bidan) {
-                $q->where('wilayah_kerja_id', $bidan->wilayah_kerja_id);
+                $q->where(
+                    'wilayah_kerja_id',
+                    $bidan->wilayah_kerja_id
+                );
             })
             ->pluck('tgl_pemeriksaan')
             ->map(fn ($tanggal) => Carbon::parse($tanggal)->format('Y-m'))
@@ -156,7 +225,8 @@ class PemeriksaanIbuController extends Controller
             'jadwalAktif',
             'jumlahKedatangan',
             'jumlahBelumDiperiksa',
-            'ibuBelumDiperiksa'
+            'ibuBelumDiperiksa',
+            'tanggalDipilih'
         ));
     }
 
@@ -169,7 +239,10 @@ class PemeriksaanIbuController extends Controller
 
         $ibu->load(['user', 'wilayahKerja', 'anak']);
 
-        $riwayatPemeriksaanIbu = PemeriksaanIbu::with(['jadwalPemeriksaan.jadwal', 'jadwalPemeriksaan.bidan.user'])
+        $riwayatPemeriksaanIbu = PemeriksaanIbu::with([
+                'jadwalPemeriksaan.jadwal',
+                'jadwalPemeriksaan.bidan.user',
+            ])
             ->where('ibu_id', $ibu->id)
             ->orderByDesc('tgl_pemeriksaan')
             ->orderByDesc('id')
@@ -198,33 +271,73 @@ class PemeriksaanIbuController extends Controller
             ->orderByDesc('id')
             ->first();
 
-        return view('bidan.pemeriksaan-ibu.status', compact('ibu', 'pemeriksaan'));
+        return view('bidan.pemeriksaan-ibu.status', compact(
+            'ibu',
+            'pemeriksaan'
+        ));
     }
 
     /**
-     * Form pemeriksaan baru. Bisa input tiap hari; jika ada jadwal hari ini dapat ditautkan.
+     * Form pemeriksaan baru.
      */
     public function create(Request $request, Ibu $ibu)
     {
         $this->pastikanWilayahBidan($ibu);
 
-        abort_unless($ibu->sedangHamil(), 422, 'Ibu tidak sedang hamil.');
+        abort_unless(
+            $ibu->sedangHamil(),
+            422,
+            'Ibu tidak sedang hamil.'
+        );
+
+        $request->validate([
+            'tanggal' => ['nullable', 'date'],
+        ]);
 
         $jadwal = null;
+
+        // Ambil jadwal jika ID jadwal dikirim.
         if ($request->filled('jadwal_pemeriksaan')) {
-            $jadwal = $this->ambilJadwalPemeriksaan($request->query('jadwal_pemeriksaan'));
-        } else {
-            $jadwalHariIni = $this->jadwalHariIni();
-            if ($jadwalHariIni->count() === 1) {
-                $jadwal = $jadwalHariIni->first();
-            }
+            $jadwal = JadwalPemeriksaan::with('jadwal')
+                ->where('id_bidan', Auth::user()->bidan->id)
+                ->findOrFail($request->query('jadwal_pemeriksaan'));
         }
 
-        $pemeriksaanHariIni = $this->pemeriksaanHariIniUntukIbu($ibu);
-        if ($pemeriksaanHariIni) {
+        // Tentukan tanggal pemeriksaan.
+        if ($request->filled('tanggal')) {
+            $tanggal = Carbon::parse(
+                $request->query('tanggal')
+            )->startOfDay();
+        } elseif ($jadwal) {
+            $tanggal = Carbon::parse(
+                $jadwal->jadwal->tanggal
+            )->startOfDay();
+        } else {
+            $tanggal = Carbon::today();
+        }
+
+        // Pastikan jadwal sesuai dengan tanggal yang dipilih.
+        if ($jadwal) {
+            abort_unless(
+                Carbon::parse($jadwal->jadwal->tanggal)->isSameDay($tanggal),
+                422,
+                'Jadwal tidak sesuai dengan tanggal yang dipilih.'
+            );
+        }
+
+        // Tanggal lampau hanya dapat dilihat sebagai riwayat.
+        $this->pastikanTanggalBukanLampau($tanggal);
+
+        // Cegah pemeriksaan ganda pada tanggal yang sama.
+        $pemeriksaanPadaTanggal = $this->pemeriksaanPadaTanggalUntukIbu($ibu, $tanggal);
+
+        if ($pemeriksaanPadaTanggal) {
             return redirect()
-                ->route('bidan.pemeriksaan-ibu.edit', [$ibu->id, $pemeriksaanHariIni->id])
-                ->with('warning', 'Pemeriksaan hari ini sudah ada. Silakan edit data.');
+                ->route('bidan.pemeriksaan-ibu.edit', [
+                    $ibu->id,
+                    $pemeriksaanPadaTanggal->id,
+                ])
+                ->with('warning', 'Pemeriksaan pada tanggal tersebut sudah ada. Silakan edit data.');
         }
 
         if ($ibu->usia_kehamilan === null || !$ibu->tanggal_pemeriksaan_awal) {
@@ -233,7 +346,12 @@ class PemeriksaanIbuController extends Controller
                 ->with('warning', 'Data awal kehamilan ibu belum lengkap. Hubungi Admin.');
         }
 
-        return $this->tampilkanForm($ibu, null, $jadwal, Carbon::today());
+        return $this->tampilkanForm(
+            $ibu,
+            null,
+            $jadwal,
+            $tanggal
+        );
     }
 
     /**
@@ -243,30 +361,81 @@ class PemeriksaanIbuController extends Controller
     {
         $this->pastikanWilayahBidan($ibu);
 
-        abort_unless($ibu->sedangHamil(), 422, 'Ibu tidak sedang hamil.');
+        abort_unless(
+            $ibu->sedangHamil(),
+            422,
+            'Ibu tidak sedang hamil.'
+        );
+
+        $request->validate([
+            'tanggal' => ['nullable', 'date'],
+        ]);
+
+        $idJadwal = $request->input(
+            'id_jadwal_pemeriksaan',
+            $request->input('jadwal_pemeriksaan')
+        );
 
         $jadwal = null;
-        if ($request->filled('id_jadwal_pemeriksaan')) {
-            $jadwal = $this->ambilJadwalPemeriksaan($request->input('id_jadwal_pemeriksaan'));
-        } else {
-            $jadwalHariIni = $this->jadwalHariIni();
-            if ($jadwalHariIni->count() === 1) {
-                $jadwal = $jadwalHariIni->first();
-            }
+
+        if ($idJadwal) {
+            $jadwal = JadwalPemeriksaan::with('jadwal')
+                ->where('id_bidan', Auth::user()->bidan->id)
+                ->findOrFail($idJadwal);
         }
 
-        $data = $this->validasi($request);
+        // Tanggal dari formulir menjadi acuan.
+        if ($request->filled('tanggal')) {
+            $tanggal = Carbon::parse(
+                $request->input('tanggal')
+            )->startOfDay();
+        } elseif ($jadwal) {
+            $tanggal = Carbon::parse(
+                $jadwal->jadwal->tanggal
+            )->startOfDay();
+        } else {
+            $tanggal = Carbon::today();
+        }
 
-        $tanggal = Carbon::today();
+        if ($jadwal) {
+            abort_unless(
+                Carbon::parse($jadwal->jadwal->tanggal)->isSameDay($tanggal),
+                422,
+                'Jadwal tidak sesuai dengan tanggal pemeriksaan.'
+            );
+        }
+
+        // Tidak boleh menyimpan pemeriksaan pada tanggal lampau.
+        $this->pastikanTanggalBukanLampau($tanggal);
+
+        $data = $this->validasi($request);
 
         $data['tgl_pemeriksaan'] = $tanggal->toDateString();
         $data['id_jadwal_pemeriksaan'] = $jadwal?->id_jadwal_pemeriksaan;
 
-        [$data, $risiko, $hpl] = $this->hitungHasil($ibu, $data, $tanggal);
+        [$data, $risiko, $hpl] = $this->hitungHasil(
+            $ibu,
+            $data,
+            $tanggal
+        );
 
-        $pemeriksaan = DB::transaction(function () use ($ibu, $data, $hpl) {
-            $ada = $this->pemeriksaanHariIniUntukIbu($ibu, true);
-            abort_if($ada, 409, 'Ibu sudah diperiksa hari ini. Gunakan tombol Edit.');
+        $pemeriksaan = DB::transaction(function () use (
+            $ibu,
+            $data,
+            $hpl,
+            $tanggal
+        ) {
+            $ada = $this->pemeriksaanPadaTanggalUntukIbu(
+                $ibu,
+                $tanggal,
+                true
+            );
+
+            abort_if(
+                $ada,
+                409,
+                'Ibu sudah diperiksa pada tanggal tersebut. Gunakan tombol Edit.'
+            );
 
             $pemeriksaan = PemeriksaanIbu::create([
                 ...$data,
@@ -287,24 +456,31 @@ class PemeriksaanIbuController extends Controller
         });
 
         if ($risiko['tingkat_risiko'] === 'tinggi') {
-            $this->notifikasiRisikoService->kirimRisikoIbu($ibu, $risiko, $pemeriksaan->id);
+            $this->notifikasiRisikoService->kirimRisikoIbu(
+                $ibu,
+                $risiko,
+                $pemeriksaan->id
+            );
         }
 
         return redirect()
             ->route('bidan.pemeriksaan-ibu.index', array_filter([
                 'jadwal_pemeriksaan' => $jadwal?->id_jadwal_pemeriksaan,
+                'tanggal' => $tanggal->toDateString(),
             ]))
             ->with('success', 'Pemeriksaan ibu hamil berhasil disimpan.');
     }
 
     /**
-     * Form edit pemeriksaan (hanya di hari yang sama).
+     * Form edit pemeriksaan.
      */
     public function edit(Ibu $ibu, PemeriksaanIbu $pemeriksaan)
     {
         $this->pastikanWilayahBidan($ibu);
         $this->pastikanPemeriksaanMilikIbu($ibu, $pemeriksaan);
-        $this->pastikanPemeriksaanHariIni($pemeriksaan);
+
+        // Pemeriksaan tanggal lampau tidak boleh diedit.
+        $this->pastikanPemeriksaanBukanLampau($pemeriksaan);
 
         $pemeriksaan->load('jadwalPemeriksaan.jadwal');
 
@@ -312,29 +488,47 @@ class PemeriksaanIbuController extends Controller
             $ibu,
             $pemeriksaan,
             $pemeriksaan->jadwalPemeriksaan,
-            Carbon::parse($pemeriksaan->tgl_pemeriksaan)
+            Carbon::parse($pemeriksaan->tgl_pemeriksaan)->startOfDay()
         );
     }
 
     /**
      * Update pemeriksaan dan simpan log perubahan.
      */
-    public function update(Request $request, Ibu $ibu, PemeriksaanIbu $pemeriksaan)
-    {
+    public function update(
+        Request $request,
+        Ibu $ibu,
+        PemeriksaanIbu $pemeriksaan
+    ) {
         $this->pastikanWilayahBidan($ibu);
         $this->pastikanPemeriksaanMilikIbu($ibu, $pemeriksaan);
-        $this->pastikanPemeriksaanHariIni($pemeriksaan);
+
+        // Pemeriksaan tanggal lampau tidak boleh diubah.
+        $this->pastikanPemeriksaanBukanLampau($pemeriksaan);
 
         $data = $this->validasi($request);
 
-        $tanggal = Carbon::parse($pemeriksaan->tgl_pemeriksaan);
+        // Tanggal pemeriksaan tetap menggunakan tanggal aslinya.
+        $tanggal = Carbon::parse(
+            $pemeriksaan->tgl_pemeriksaan
+        )->startOfDay();
+
         $data['tgl_pemeriksaan'] = $tanggal->toDateString();
 
-        [$data, $risiko, $hpl] = $this->hitungHasil($ibu, $data, $tanggal);
+        [$data, $risiko, $hpl] = $this->hitungHasil(
+            $ibu,
+            $data,
+            $tanggal
+        );
 
         $risikoSebelumnya = $pemeriksaan->tingkat_risiko;
 
-        DB::transaction(function () use ($pemeriksaan, $ibu, $data, $hpl) {
+        DB::transaction(function () use (
+            $pemeriksaan,
+            $ibu,
+            $data,
+            $hpl
+        ) {
             $dataLama = $pemeriksaan->only(self::KOLOM_LOG);
 
             $pemeriksaan->update($data);
@@ -349,18 +543,29 @@ class PemeriksaanIbuController extends Controller
             );
         });
 
-        // Hanya kirim jika risiko berubah menjadi tinggi.
-        if ($risikoSebelumnya !== 'tinggi' && $risiko['tingkat_risiko'] === 'tinggi') {
-            $this->notifikasiRisikoService->kirimRisikoIbu($ibu, $risiko, $pemeriksaan->id);
+        // Notifikasi hanya dikirim jika risiko berubah menjadi tinggi.
+        if (
+            $risikoSebelumnya !== 'tinggi'
+            && $risiko['tingkat_risiko'] === 'tinggi'
+        ) {
+            $this->notifikasiRisikoService->kirimRisikoIbu(
+                $ibu,
+                $risiko,
+                $pemeriksaan->id
+            );
         }
 
         return redirect()
             ->route('bidan.pemeriksaan-ibu.index', array_filter([
                 'jadwal_pemeriksaan' => $pemeriksaan->id_jadwal_pemeriksaan,
+                'tanggal' => $tanggal->toDateString(),
             ]))
             ->with('success', 'Pemeriksaan ibu hamil berhasil diperbarui.');
     }
 
+    /**
+     * Menampilkan formulir pemeriksaan.
+     */
     private function tampilkanForm(
         Ibu $ibu,
         ?PemeriksaanIbu $pemeriksaan,
@@ -383,37 +588,38 @@ class PemeriksaanIbuController extends Controller
     }
 
     /**
-     * Semua jadwal pemeriksaan milik bidan ini untuk hari ini.
+     * Mengambil jadwal Bidan berdasarkan tanggal.
      */
-    private function jadwalHariIni(): Collection
-    {
+    private function jadwalPadaTanggal(
+        Carbon $tanggal,
+        int $idBidan
+    ): Collection {
         return JadwalPemeriksaan::with('jadwal')
-            ->where('id_bidan', Auth::user()->bidan->id)
-            ->whereHas('jadwal', fn ($q) => $q->whereDate('tanggal', today()))
+            ->where('id_bidan', $idBidan)
+            ->whereHas('jadwal', function ($q) use ($tanggal) {
+                $q->whereDate(
+                    'tanggal',
+                    $tanggal->toDateString()
+                );
+            })
             ->get()
             ->sortBy(fn ($item) => $item->jadwal->waktu)
             ->values();
     }
 
     /**
-     * Pemeriksaan ibu pada jadwal ini, termasuk data lama tanpa jadwal di hari yang sama.
+     * Pemeriksaan ibu pada tanggal tertentu.
      */
-    private function pemeriksaanPadaJadwal(Ibu $ibu, JadwalPemeriksaan $jadwal): Builder
-    {
-        return PemeriksaanIbu::where('ibu_id', $ibu->id)
-            ->where(function ($q) use ($jadwal) {
-                $q->where('id_jadwal_pemeriksaan', $jadwal->id_jadwal_pemeriksaan)
-                    ->orWhere(function ($lama) {
-                        $lama->whereNull('id_jadwal_pemeriksaan')
-                            ->whereDate('tgl_pemeriksaan', today());
-                    });
-            });
-    }
-
-    private function pemeriksaanHariIniUntukIbu(Ibu $ibu, bool $lock = false): ?PemeriksaanIbu
-    {
+    private function pemeriksaanPadaTanggalUntukIbu(
+        Ibu $ibu,
+        Carbon $tanggal,
+        bool $lock = false
+    ): ?PemeriksaanIbu {
         $query = PemeriksaanIbu::where('ibu_id', $ibu->id)
-            ->whereDate('tgl_pemeriksaan', today())
+            ->whereDate(
+                'tgl_pemeriksaan',
+                $tanggal->toDateString()
+            )
             ->latest('id');
 
         if ($lock) {
@@ -423,53 +629,46 @@ class PemeriksaanIbuController extends Controller
         return $query->first();
     }
 
-    private function ambilJadwalPemeriksaan($id): JadwalPemeriksaan
-    {
-        abort_if(blank($id), 422, 'ID jadwal pemeriksaan tidak ditemukan.');
-
-        $bidan = Auth::user()->bidan;
-
-        abort_unless($bidan, 403, 'Akun bidan tidak ditemukan.');
-
-        $jadwal = JadwalPemeriksaan::with('jadwal')->findOrFail($id);
-
-        abort_unless(
-            (int) $jadwal->id_bidan === (int) $bidan->id,
-            403,
-            'Jadwal bukan milik Anda.'
-        );
-
-        abort_unless(
-            $jadwal->jadwal && Carbon::parse($jadwal->jadwal->tanggal)->isToday(),
-            403,
-            'Pemeriksaan hanya dapat diinput pada tanggal pelaksanaan jadwal.'
-        );
-
-        return $jadwal;
-    }
-
-    private function hitungHasil(Ibu $ibu, array $data, Carbon $tanggal): array
-    {
+    /**
+     * Menghitung usia kehamilan, risiko, dan HPL.
+     */
+    private function hitungHasil(
+        Ibu $ibu,
+        array $data,
+        Carbon $tanggal
+    ): array {
         $usia = intdiv(
-            $this->pemeriksaanIbuService->hitungUsiaKehamilanDalamHari($ibu, $tanggal),
+            $this->pemeriksaanIbuService
+                ->hitungUsiaKehamilanDalamHari($ibu, $tanggal),
             7
         );
 
         $data['usia_kehamilan'] = $usia;
 
-        $risiko = $this->pemeriksaanIbuService->hitungRisiko($ibu, $data);
-        $hpl = $this->pemeriksaanIbuService->hitungHpl($usia, $tanggal);
+        $risiko = $this->pemeriksaanIbuService
+            ->hitungRisiko($ibu, $data);
+
+        $hpl = $this->pemeriksaanIbuService
+            ->hitungHpl($usia, $tanggal);
 
         $data['skor_risiko'] = $risiko['skor_risiko'];
         $data['tingkat_risiko'] = $risiko['tingkat_risiko'];
-        $data['faktor_risiko'] = implode('; ', $risiko['kode_faktor']);
-        $data['status_kesehatan'] = $risiko['tingkat_risiko'] === 'tinggi'
-            ? PemeriksaanIbu::PERLU_PERHATIAN
-            : PemeriksaanIbu::NORMAL;
+        $data['faktor_risiko'] = implode(
+            '; ',
+            $risiko['kode_faktor']
+        );
+
+        $data['status_kesehatan'] =
+            $risiko['tingkat_risiko'] === 'tinggi'
+                ? PemeriksaanIbu::PERLU_PERHATIAN
+                : PemeriksaanIbu::NORMAL;
 
         return [$data, $risiko, $hpl];
     }
 
+    /**
+     * Memperbarui HPL ibu.
+     */
     private function perbaruiHpl(Ibu $ibu, Carbon $hpl): void
     {
         DB::table('ibu')
@@ -480,6 +679,9 @@ class PemeriksaanIbuController extends Controller
             ]);
     }
 
+    /**
+     * Validasi data pemeriksaan.
+     */
     private function validasi(Request $request): array
     {
         return $request->validate(
@@ -499,31 +701,62 @@ class PemeriksaanIbuController extends Controller
         );
     }
 
+    /**
+     * Memastikan ibu berada di wilayah kerja Bidan.
+     */
     private function pastikanWilayahBidan(Ibu $ibu): void
     {
         $bidan = Auth::user()->bidan;
 
         abort_unless(
-            $bidan && (int) $ibu->wilayah_kerja_id === (int) $bidan->wilayah_kerja_id,
+            $bidan
+            && (int) $ibu->wilayah_kerja_id === (int) $bidan->wilayah_kerja_id,
             403,
             'Ibu tidak berada dalam wilayah kerja Anda.'
         );
     }
 
-    private function pastikanPemeriksaanMilikIbu(Ibu $ibu, PemeriksaanIbu $pemeriksaan): void
-    {
-        abort_unless((int) $pemeriksaan->ibu_id === (int) $ibu->id, 404);
+    /**
+     * Memastikan pemeriksaan memang milik ibu tersebut.
+     */
+    private function pastikanPemeriksaanMilikIbu(
+        Ibu $ibu,
+        PemeriksaanIbu $pemeriksaan
+    ): void {
+        abort_unless(
+            (int) $pemeriksaan->ibu_id === (int) $ibu->id,
+            404
+        );
     }
 
-    private function pastikanPemeriksaanHariIni(PemeriksaanIbu $pemeriksaan): void
+    /**
+     * Memastikan tanggal pemeriksaan bukan tanggal lampau.
+     */
+    private function pastikanTanggalBukanLampau(Carbon $tanggal): void
     {
-        abort_unless(
-            Carbon::parse($pemeriksaan->tgl_pemeriksaan)->isToday(),
+        abort_if(
+            $tanggal->copy()->startOfDay()->lt(today()),
             403,
             'Pemeriksaan tanggal sebelumnya hanya dapat dilihat sebagai riwayat.'
         );
     }
 
+    /**
+     * Memastikan pemeriksaan tidak berasal dari tanggal lampau.
+     */
+    private function pastikanPemeriksaanBukanLampau(
+        PemeriksaanIbu $pemeriksaan
+    ): void {
+        $tanggalPemeriksaan = Carbon::parse(
+            $pemeriksaan->tgl_pemeriksaan
+        )->startOfDay();
+
+        $this->pastikanTanggalBukanLampau($tanggalPemeriksaan);
+    }
+
+    /**
+     * Mencatat perubahan pemeriksaan.
+     */
     private function catatLog(
         PemeriksaanIbu $pemeriksaan,
         string $aksi,
