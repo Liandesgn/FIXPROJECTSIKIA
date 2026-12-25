@@ -23,320 +23,356 @@ class DataPosyanduController extends Controller
     /**
      * Halaman daftar anak untuk Admin, Bidan, dan Kader.
      */
-    public function index(Request $request): View
-    {
-        $base = $this->base($request);
-        $wilayahId = $this->wilayahId($request);
 
-        /*
-        |--------------------------------------------------------------------------
-        | BIDAN DAN KADER
-        |--------------------------------------------------------------------------
-        */
-        if (in_array($base, ['kader', 'bidan'], true)) {
-            $user = $request->user()->loadMissing([
-                'kader.wilayahKerja',
-                'bidan.wilayahKerja',
-            ]);
+public function index(Request $request): View
+{
+    $base = $this->base($request);
+    $wilayahId = $this->wilayahId($request);
 
-            $kelurahanDesaId = $base === 'kader'
-                ? $user->kader?->wilayahKerja?->kelurahan_desa_id
-                : $user->bidan?->wilayahKerja?->kelurahan_desa_id;
+    /*
+    |--------------------------------------------------------------------------
+    | BIDAN DAN KADER
+    |--------------------------------------------------------------------------
+    */
+    if (in_array($base, ['kader', 'bidan'], true)) {
+        $user = $request->user()->loadMissing([
+            'kader.wilayahKerja',
+            'bidan.wilayahKerja',
+        ]);
 
-          
-$periodeFilter = $this->periode($request->input('periode'));
+        $kelurahanDesaId = $base === 'kader'
+            ? $user->kader?->wilayahKerja?->kelurahan_desa_id
+            : $user->bidan?->wilayahKerja?->kelurahan_desa_id;
 
-// Jadwal untuk informasi kegiatan.
-$jadwalHariIni = null;
+        $periodeFilter = $this->periode($request->input('periode'));
 
-// Mengambil kegiatan Posyandu sesuai konteks:
-// - tanpa filter periode: jadwal hari ini
-// - dengan filter periode: jadwal pada bulan terpilih
-$jadwalPosyanduHariIni = collect();
+        $jadwalHariIni = null;
+        $jadwalPosyanduBanner = null;
 
-if ($kelurahanDesaId) {
-    $jadwalPosyanduHariIni = \App\Models\JadwalPosyandu::query()
-        ->with([
-            'jadwal',
-            'kegiatan.rw',
-        ])
-        ->whereHas('jadwal', function ($q) use ($periodeFilter) {
-            if ($periodeFilter) {
-                $q->whereYear('tanggal', $periodeFilter[0])
-                    ->whereMonth('tanggal', $periodeFilter[1]);
-            } else {
-                $q->whereDate('tanggal', today());
+        // Daftar kegiatan tetap mengikuti bulan yang dipilih.
+        $jadwalPosyanduHariIni = collect();
+
+        if ($kelurahanDesaId) {
+            $jadwalPosyanduHariIni = \App\Models\JadwalPosyandu::query()
+                ->with([
+                    'jadwal',
+                    'kegiatan.rw',
+                ])
+                ->whereHas('jadwal', function ($q) use ($periodeFilter) {
+                    if ($periodeFilter) {
+                        $q->whereYear('tanggal', $periodeFilter[0])
+                            ->whereMonth('tanggal', $periodeFilter[1]);
+                    } else {
+                        $q->whereDate('tanggal', today());
+                    }
+                })
+                ->whereHas('kegiatan.rw', function ($q) use ($kelurahanDesaId) {
+                    $q->where('kelurahan_desa_id', $kelurahanDesaId);
+                })
+                ->get()
+                ->sortByDesc(fn ($item) => $item->jadwal?->tanggal)
+                ->values();
+
+            // Pertahankan aturan Kader sebelumnya.
+            if ($base === 'kader' && ! $periodeFilter) {
+                $jadwalPosyanduHariIni = $jadwalPosyanduHariIni
+                    ->filter(function ($item) {
+                        if (
+                            ! $item->jadwal?->tanggal ||
+                            ! $item->jadwal?->waktu
+                        ) {
+                            return false;
+                        }
+
+                        $waktuMulai = Carbon::parse($item->jadwal->tanggal)
+                            ->setTimeFromTimeString($item->jadwal->waktu);
+
+                        return $waktuMulai->between(
+                            now()->copy()->subHours(24),
+                            now()
+                        );
+                    })
+                    ->values();
             }
-        })
-        ->whereHas('kegiatan.rw', function ($q) use ($kelurahanDesaId) {
-            $q->where('kelurahan_desa_id', $kelurahanDesaId);
-        })
-        ->get()
-        ->sortByDesc(fn ($item) => $item->jadwal?->tanggal)
-        ->values();
 
-    // Khusus Kader tanpa filter periode: hanya kegiatan yang sudah dimulai
-    // dan belum melewati 24 jam dari waktu mulai.
-    if ($base === 'kader' && ! $periodeFilter) {
-        $jadwalPosyanduHariIni = $jadwalPosyanduHariIni
-            ->filter(function ($item) {
-                if (! $item->jadwal?->tanggal || ! $item->jadwal?->waktu) {
-                    return false;
-                }
+            // Banner mengikuti bulan kalender dan hanya menampilkan
+            // kegiatan yang waktu mulainya sudah tiba.
+            $jadwalPosyanduBanner = \App\Models\JadwalPosyandu::query()
+                ->with([
+                    'jadwal',
+                    'kegiatan.rw',
+                ])
+                ->whereHas('jadwal', function ($q) use ($periodeFilter) {
+                    if ($periodeFilter) {
+                        $q->whereYear('tanggal', $periodeFilter[0])
+                            ->whereMonth('tanggal', $periodeFilter[1]);
+                    } else {
+                        $q->whereDate('tanggal', today());
+                    }
 
-                $waktuMulai = Carbon::parse($item->jadwal->tanggal)
-                    ->setTimeFromTimeString($item->jadwal->waktu);
+                    $q->where(function ($tanggalQuery) {
+                        $tanggalQuery
+                            ->whereDate('tanggal', '<', today())
+                            ->orWhere(function ($hariIniQuery) {
+                                $hariIniQuery
+                                    ->whereDate('tanggal', today())
+                                    ->whereTime(
+                                        'waktu',
+                                        '<=',
+                                        now()->format('H:i:s')
+                                    );
+                            });
+                    });
+                })
+                ->whereHas('kegiatan.rw', function ($q) use ($kelurahanDesaId) {
+                    $q->where('kelurahan_desa_id', $kelurahanDesaId);
+                })
+                ->get()
+                ->sortByDesc(function ($item) {
+                    if (
+                        ! $item->jadwal?->tanggal ||
+                        ! $item->jadwal?->waktu
+                    ) {
+                        return 0;
+                    }
 
-                return $waktuMulai->between(
-                    now()->copy()->subHours(24),
-                    now()
-                );
-            })
-            ->values();
-    }
-}
+                  return Carbon::parse($item->jadwal->tanggal)
+    ->setTimeFromTimeString($item->jadwal->waktu)
+    ->timestamp;
+                })
+                ->first();
 
-// Daftar kegiatan untuk dropdown.
-$kegiatanHariIni = $jadwalPosyanduHariIni
-    ->pluck('kegiatan')
-    ->filter()
-    ->unique('id')
-    ->values();
-
-// Bidan dan Kader sama-sama memilih kegiatan melalui dropdown.
-$selectedKegiatanId = $request->filled('kegiatan')
-    ? $request->integer('kegiatan')
-    : null;
-
-// Pastikan kegiatan yang dipilih memang tersedia di dropdown.
-if (
-    ! $selectedKegiatanId ||
-    ! $kegiatanHariIni->contains(
-        fn ($kegiatan) => (int) $kegiatan->id === (int) $selectedKegiatanId
-    )
-) {
-    // Otomatis pilih kegiatan yang sedang berlangsung.
-    $selectedKegiatanId = $kegiatanHariIni->first()?->id;
-}
-
-// Ambil jadwal sesuai kegiatan yang dipilih.
-$jadwalPosyanduTerpilih = $selectedKegiatanId
-    ? $jadwalPosyanduHariIni->first(
-        fn ($item) => (int) $item->kegiatan?->id === (int) $selectedKegiatanId
-    )
-    : null;
-
-// Jadwal yang dipilih untuk informasi kegiatan di halaman.
-$jadwalHariIni = $jadwalPosyanduTerpilih?->jadwal;
-
-// ID kegiatan 10 dan 11 tetap dihitung sebagai kegiatan berbeda.
-
-// Ambil pemeriksaan berdasarkan anak dan kegiatan terpilih.
-$pemeriksaanTerpilih = DB::table('pemeriksaan_posyandu')
-    ->selectRaw('
-        anak_id,
-        kegiatan_posyandu_id,
-        MAX(id) as pemeriksaan_id
-    ')
-    ->when(
-        $selectedKegiatanId,
-        fn ($q) => $q->where(
-            'kegiatan_posyandu_id',
-            $selectedKegiatanId
-        ),
-        fn ($q) => $q->whereRaw('1 = 0')
-    )
-    ->groupBy('anak_id', 'kegiatan_posyandu_id');
-
-$query = DB::table('anak as a')
-    ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
-    ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
-    ->where('wk.kelurahan_desa_id', $kelurahanDesaId)
-    ->when(
-        ! $kelurahanDesaId,
-        fn ($q) => $q->whereRaw('1 = 0')
-    )
-   ->leftJoinSub(
-    $pemeriksaanTerpilih,
-    'today_pp',
-    function ($join) use ($selectedKegiatanId) {
-        $join->on('today_pp.anak_id', '=', 'a.id')
-            ->where(
-                'today_pp.kegiatan_posyandu_id',
-                '=',
-                $selectedKegiatanId ?? 0
-            );
-    }
-)
-    ->leftJoin(
-        'pemeriksaan_posyandu as pp',
-        'pp.id',
-        '=',
-        'today_pp.pemeriksaan_id'
-    )
-    ->select([
-        'a.id as anak_id',
-        'a.nama_anak',
-        'a.nik_anak',
-        'a.tgl_lahir',
-        'a.jenis_kelamin',
-        'pp.id as pemeriksaan_id',
-        'pp.kegiatan_posyandu_id',
-        'pp.kader_id',
-        'pp.bidan_id',
-        'pp.tgl_pemeriksaan',
-        'pp.berat_badan',
-        'pp.tinggi_badan',
-        'pp.status_stunting',
-        'pp.tingkat_risiko',
-        'pp.jadwal_vitamin',
-    ]);
-
-
-// Pencarian nama anak atau NIK.
-$query->when($request->filled('search'), function ($q) use ($request) {
-    $search = '%' . trim($request->input('search')) . '%';
-
-    $q->where(function ($sub) use ($search) {
-        $sub->where('a.nama_anak', 'like', $search)
-            ->orWhere('a.nik_anak', 'like', $search);
-    });
-});
-
-// Filter status sesuai kegiatan yang dipilih.
-$query->when($request->filled('status'), function ($q) use ($request) {
-    $status = $request->input('status');
-
-    if ($status === 'belum_diperiksa') {
-        $q->whereNull('pp.id');
-    } elseif ($status === 'waspada') {
-        $q->where('pp.status_stunting', 'normal')
-            ->where('pp.tingkat_risiko', 'sedang');
-    } elseif ($status === 'normal') {
-        $q->where('pp.status_stunting', 'normal')
-            ->where('pp.tingkat_risiko', 'rendah');
-    } else {
-        $q->where('pp.status_stunting', $status);
-    }
-});
-
-// Filter periode memilih kegiatan posyandu pada bulan tersebut.
-// Saat dipilih, status dan ringkasan mengikuti kegiatan terpilih.
-
-$anakList = $query
-    ->orderByDesc('a.created_at')
-    ->orderByDesc('a.id')
-    ->paginate(10)
-    ->withQueryString();
-
-// Jumlah seluruh anak dalam kelurahan/desa tugas.
-$jumlahAnak = DB::table('anak as a')
-    ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
-    ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
-    ->where('wk.kelurahan_desa_id', $kelurahanDesaId)
-    ->when(
-        ! $kelurahanDesaId,
-        fn ($q) => $q->whereRaw('1 = 0')
-    )
-    ->count();
-
-// Jumlah anak yang diperiksa pada kegiatan terpilih.
-$jumlahSudahDiperiksa = 0;
-
-if ($selectedKegiatanId) {
-    $jumlahSudahDiperiksa = DB::table('pemeriksaan_posyandu')
-        ->where('kegiatan_posyandu_id', $selectedKegiatanId)
-        ->distinct()
-        ->count('anak_id');
-}
-
-$jumlahBelumDiperiksa = max(
-    0,
-    $jumlahAnak - $jumlahSudahDiperiksa
-);
-
-return view('kader.data-posyandu.index', [
-    'anakList' => $anakList,
-    'jumlahAnak' => $jumlahAnak,
-    'jumlahSudahDiperiksa' => $jumlahSudahDiperiksa,
-    'jumlahBelumDiperiksa' => $jumlahBelumDiperiksa,
-    'jadwalHariIni' => $jadwalHariIni,
-    'kegiatanHariIni' => $kegiatanHariIni,
-    'selectedKegiatanId' => $selectedKegiatanId,
-    'base' => $base,
-    'jadwalPosyanduTerpilih' => $jadwalPosyanduTerpilih
-]);
+            $jadwalHariIni = $jadwalPosyanduBanner?->jadwal;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | ADMIN - ALUR LAMA DIPERTAHANKAN
-        |--------------------------------------------------------------------------
-        */
+        // Dropdown tetap mengikuti filter kalender.
+        $kegiatanHariIni = $jadwalPosyanduHariIni
+            ->pluck('kegiatan')
+            ->filter()
+            ->unique('id')
+            ->values();
 
-        $periode = $this->periode($request->input('periode'));
+        $selectedKegiatanId = $request->filled('kegiatan')
+            ? $request->integer('kegiatan')
+            : null;
 
-        $queryDasar = KegiatanPosyandu::query()
-            ->with('wilayah')
-            ->when(
-                $wilayahId,
-                fn ($q) => $q->where('id_wilayah', $wilayahId)
+        if (
+            ! $selectedKegiatanId ||
+            ! $kegiatanHariIni->contains(
+                fn ($kegiatan) => (int) $kegiatan->id === (int) $selectedKegiatanId
             )
+        ) {
+            $selectedKegiatanId = $kegiatanHariIni->first()?->id;
+        }
+
+        $jadwalPosyanduTerpilih = $selectedKegiatanId
+            ? $jadwalPosyanduHariIni->first(
+                fn ($item) => (int) $item->kegiatan?->id === (int) $selectedKegiatanId
+            )
+            : null;
+
+        // Ambil pemeriksaan berdasarkan kegiatan terpilih.
+        $pemeriksaanTerpilih = DB::table('pemeriksaan_posyandu')
+            ->selectRaw('
+                anak_id,
+                kegiatan_posyandu_id,
+                MAX(id) as pemeriksaan_id
+            ')
             ->when(
-                ! $wilayahId,
+                $selectedKegiatanId,
+                fn ($q) => $q->where(
+                    'kegiatan_posyandu_id',
+                    $selectedKegiatanId
+                ),
                 fn ($q) => $q->whereRaw('1 = 0')
             )
-            ->when(
-                $periode,
-                fn ($q, $p) => $q
-                    ->whereYear('tanggal', $p[0])
-                    ->whereMonth('tanggal', $p[1])
-            );
+            ->groupBy('anak_id', 'kegiatan_posyandu_id');
 
-        $periodes = $this->daftarPeriode($wilayahId);
-
-        $jumlahAnak = DB::table('anak as a')
+        $query = DB::table('anak as a')
             ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
-            ->where('i.wilayah_kerja_id', $wilayahId)
-            ->count();
+            ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
+            ->where('wk.kelurahan_desa_id', $kelurahanDesaId)
+            ->when(
+                ! $kelurahanDesaId,
+                fn ($q) => $q->whereRaw('1 = 0')
+            )
+            ->leftJoinSub(
+                $pemeriksaanTerpilih,
+                'today_pp',
+                function ($join) use ($selectedKegiatanId) {
+                    $join->on('today_pp.anak_id', '=', 'a.id')
+                        ->where(
+                            'today_pp.kegiatan_posyandu_id',
+                            '=',
+                            $selectedKegiatanId ?? 0
+                        );
+                }
+            )
+            ->leftJoin(
+                'pemeriksaan_posyandu as pp',
+                'pp.id',
+                '=',
+                'today_pp.pemeriksaan_id'
+            )
+            ->select([
+                'a.id as anak_id',
+                'a.nama_anak',
+                'a.nik_anak',
+                'a.tgl_lahir',
+                'a.jenis_kelamin',
+                'pp.id as pemeriksaan_id',
+                'pp.kegiatan_posyandu_id',
+                'pp.kader_id',
+                'pp.bidan_id',
+                'pp.tgl_pemeriksaan',
+                'pp.berat_badan',
+                'pp.tinggi_badan',
+                'pp.status_stunting',
+                'pp.tingkat_risiko',
+                'pp.jadwal_vitamin',
+            ]);
 
-        $jumlahKegiatan = (clone $queryDasar)->count();
+        // Pencarian nama anak atau NIK.
+        $query->when($request->filled('search'), function ($q) use ($request) {
+            $search = '%' . trim($request->input('search')) . '%';
 
-        $idsKegiatan = (clone $queryDasar)->pluck('id');
+            $q->where(function ($sub) use ($search) {
+                $sub->where('a.nama_anak', 'like', $search)
+                    ->orWhere('a.nik_anak', 'like', $search);
+            });
+        });
 
-        $jumlahAnakDiperiksa = $this->jumlahAnakDiperiksa($idsKegiatan);
+        // Filter status.
+        $query->when($request->filled('status'), function ($q) use ($request) {
+            $status = $request->input('status');
 
-        $posyanduAktif = (clone $queryDasar)
-            ->whereNotNull('lokasi')
-            ->where('lokasi', '<>', '')
-            ->distinct()
-            ->count('lokasi');
+            if ($status === 'belum_diperiksa') {
+                $q->whereNull('pp.id');
+            } elseif ($status === 'waspada') {
+                $q->where('pp.status_stunting', 'normal')
+                    ->where('pp.tingkat_risiko', 'sedang');
+            } elseif ($status === 'normal') {
+                $q->where('pp.status_stunting', 'normal')
+                    ->where('pp.tingkat_risiko', 'rendah');
+            } else {
+                $q->where('pp.status_stunting', $status);
+            }
+        });
 
-        $kegiatans = (clone $queryDasar)
-            ->when($request->filled('search'), function ($q) use ($request) {
-                $search = '%' . $request->input('search') . '%';
-
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('jenis_kegiatan', 'like', $search)
-                        ->orWhere('lokasi', 'like', $search);
-                });
-            })
-            ->orderByDesc('tanggal')
-            ->orderByDesc('waktu')
+        $anakList = $query
+            ->orderByDesc('a.created_at')
+            ->orderByDesc('a.id')
             ->paginate(10)
             ->withQueryString();
 
-        return view('admin.data-posyandu.index', [
-            'kegiatans' => $kegiatans,
-            'periodes' => $periodes,
+        // Jumlah seluruh anak dalam kelurahan/desa tugas.
+        $jumlahAnak = DB::table('anak as a')
+            ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
+            ->join('wilayah_kerja as wk', 'wk.id', '=', 'i.wilayah_kerja_id')
+            ->where('wk.kelurahan_desa_id', $kelurahanDesaId)
+            ->when(
+                ! $kelurahanDesaId,
+                fn ($q) => $q->whereRaw('1 = 0')
+            )
+            ->count();
+
+        // Jumlah anak yang diperiksa pada kegiatan terpilih.
+        $jumlahSudahDiperiksa = 0;
+
+        if ($selectedKegiatanId) {
+            $jumlahSudahDiperiksa = DB::table('pemeriksaan_posyandu')
+                ->where('kegiatan_posyandu_id', $selectedKegiatanId)
+                ->distinct()
+                ->count('anak_id');
+        }
+
+        $jumlahBelumDiperiksa = max(
+            0,
+            $jumlahAnak - $jumlahSudahDiperiksa
+        );
+
+        return view('kader.data-posyandu.index', [
+            'anakList' => $anakList,
             'jumlahAnak' => $jumlahAnak,
-            'jumlahKegiatan' => $jumlahKegiatan,
-            'jumlahAnakDiperiksa' => $jumlahAnakDiperiksa,
-            'posyanduAktif' => $posyanduAktif,
+            'jumlahSudahDiperiksa' => $jumlahSudahDiperiksa,
+            'jumlahBelumDiperiksa' => $jumlahBelumDiperiksa,
+            'jadwalHariIni' => $jadwalHariIni,
+            'kegiatanHariIni' => $kegiatanHariIni,
+            'selectedKegiatanId' => $selectedKegiatanId,
             'base' => $base,
+            'jadwalPosyanduTerpilih' => $jadwalPosyanduTerpilih,
+            'jadwalPosyanduBanner' => $jadwalPosyanduBanner,
         ]);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | ADMIN - ALUR LAMA DIPERTAHANKAN
+    |--------------------------------------------------------------------------
+    */
+
+    $periode = $this->periode($request->input('periode'));
+
+    $queryDasar = KegiatanPosyandu::query()
+        ->with('wilayah')
+        ->when(
+            $wilayahId,
+            fn ($q) => $q->where('id_wilayah', $wilayahId)
+        )
+        ->when(
+            ! $wilayahId,
+            fn ($q) => $q->whereRaw('1 = 0')
+        )
+        ->when(
+            $periode,
+            fn ($q, $p) => $q
+                ->whereYear('tanggal', $p[0])
+                ->whereMonth('tanggal', $p[1])
+        );
+
+    $periodes = $this->daftarPeriode($wilayahId);
+
+    $jumlahAnak = DB::table('anak as a')
+        ->join('ibu as i', 'i.id', '=', 'a.ibu_id')
+        ->where('i.wilayah_kerja_id', $wilayahId)
+        ->count();
+
+    $jumlahKegiatan = (clone $queryDasar)->count();
+
+    $idsKegiatan = (clone $queryDasar)->pluck('id');
+
+    $jumlahAnakDiperiksa = $this->jumlahAnakDiperiksa($idsKegiatan);
+
+    $posyanduAktif = (clone $queryDasar)
+        ->whereNotNull('lokasi')
+        ->where('lokasi', '<>', '')
+        ->distinct()
+        ->count('lokasi');
+
+    $kegiatans = (clone $queryDasar)
+        ->when($request->filled('search'), function ($q) use ($request) {
+            $search = '%' . $request->input('search') . '%';
+
+            $q->where(function ($sub) use ($search) {
+                $sub->where('jenis_kegiatan', 'like', $search)
+                    ->orWhere('lokasi', 'like', $search);
+            });
+        })
+        ->orderByDesc('tanggal')
+        ->orderByDesc('waktu')
+        ->paginate(10)
+        ->withQueryString();
+
+    return view('admin.data-posyandu.index', [
+        'kegiatans' => $kegiatans,
+        'periodes' => $periodes,
+        'jumlahAnak' => $jumlahAnak,
+        'jumlahKegiatan' => $jumlahKegiatan,
+        'jumlahAnakDiperiksa' => $jumlahAnakDiperiksa,
+        'posyanduAktif' => $posyanduAktif,
+        'base' => $base,
+    ]);
+}
     /**
      * Detail kegiatan Posyandu.
      * Alur Admin dan halaman detail kegiatan lama tetap dipertahankan.

@@ -90,15 +90,11 @@
     <div class="rounded-2xl border border-[#F1D5E0] bg-white px-5 py-4 shadow-sm transition duration-200 hover:border-[#E99AB7] hover:shadow-md">
         @if ($jadwalPosyanduTerpilih)
             @php
-                $kegiatan = $jadwalPosyanduTerpilih->kegiatan;
-                $jadwal = $jadwalPosyanduTerpilih->jadwal;
+            $kegiatan = $jadwalPosyanduBanner->kegiatan;
+            $jadwal = $jadwalPosyanduBanner->jadwal;
 
-                $namaKegiatan = $kegiatan?->jenis_kegiatan
-                    ?? 'Kegiatan Posyandu';
-
-                $lokasi = $jadwal?->lokasi
-                    ?? $kegiatan?->lokasi
-                    ?? '-';
+            $lokasi = $jadwal?->lokasi ?? '-';
+            $namaKegiatan = $kegiatan?->nama_kegiatan ?? 'Kegiatan Posyandu';
             @endphp
 
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
